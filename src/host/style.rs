@@ -97,6 +97,12 @@ pub struct OperatorOverrides {
     pub minsize: Option<f32>,
     /// in px
     pub maxsize: Option<f32>,
+    /// `minsize` as a percentage, as a fraction (1.2 for `120%`). MathML Core resolves it against
+    /// the height of the unstretched glyph, which only the layout knows. Ignored if `minsize` is
+    /// set.
+    pub minsize_fraction: Option<f32>,
+    /// `maxsize` as a percentage, as a fraction; see `minsize_fraction`.
+    pub maxsize_fraction: Option<f32>,
 }
 
 /// Parses a MathML/CSS length such as `"0.5em"`, `"3px"` or `"thinmathspace"` into px.

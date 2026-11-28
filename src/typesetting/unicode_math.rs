@@ -127,16 +127,16 @@ const ASCII_WITH_NUMERALS_AND_GREEK_CHARACTERS: &'static [u32] = &[
 ];
 
 /*
- * Python code for generating these:
- def alphabet_from_point(point):
-     ascii = 'abcdefghijklmnopqrstuvwxyz'
-     unimath = []
-     for ltr in ascii:
-         unimath.append(ord(ltr)+point-ord(ascii[0]))
-     return unimath
+* Python code for generating these:
+def alphabet_from_point(point):
+    ascii = 'abcdefghijklmnopqrstuvwxyz'
+    unimath = []
+    for ltr in ascii:
+        unimath.append(ord(ltr)+point-ord(ascii[0]))
+    return unimath
 
- ", ".join("0x{:x}".format(num) for num in alphabet_from_point(<start_point>))
- */
+", ".join("0x{:x}".format(num) for num in alphabet_from_point(<start_point>))
+*/
 
 #[cfg_attr(rustfmt, rustfmt_skip)]
 const ITALICS: &'static [u32] = &[
@@ -421,33 +421,37 @@ const MONOSPACE: &'static [u32] = &[
     0x1d7fd, 0x1d7fe, 0x1d7ff,
 ];
 
-static FAMILY_TABLES: &'static [&'static [u32]] = &[ITALICS,
-                                                    BOLD,
-                                                    BOLD_ITALICS,
-                                                    SCRIPT,
-                                                    BOLD_SCRIPT,
-                                                    FRAKTUR,
-                                                    DOUBLE_STRUCK,
-                                                    BOLD_FRAKTUR,
-                                                    SANS_SERIF,
-                                                    SANS_SERIF_BOLD,
-                                                    SANS_SERIF_ITALICS,
-                                                    SANS_SERIF_BOLD_ITALICS,
-                                                    MONOSPACE];
+static FAMILY_TABLES: &'static [&'static [u32]] = &[
+    ITALICS,
+    BOLD,
+    BOLD_ITALICS,
+    SCRIPT,
+    BOLD_SCRIPT,
+    FRAKTUR,
+    DOUBLE_STRUCK,
+    BOLD_FRAKTUR,
+    SANS_SERIF,
+    SANS_SERIF_BOLD,
+    SANS_SERIF_ITALICS,
+    SANS_SERIF_BOLD_ITALICS,
+    MONOSPACE,
+];
 
-static CHARACTER_TABLES: &'static [&'static [u32]] = &[ASCII_WITH_GREEK_AND_DOTLESS_CHARACTERS,
-                                                       ASCII_WITH_NUMERALS_AND_GREEK_CHARACTERS,
-                                                       ASCII_WITH_GREEK_CHARACTERS,
-                                                       ASCII_CHARACTERS,
-                                                       ASCII_CHARACTERS,
-                                                       ASCII_CHARACTERS,
-                                                       ASCII_WITH_NUMERALS_CHARACTERS,
-                                                       ASCII_CHARACTERS,
-                                                       ASCII_WITH_NUMERALS_CHARACTERS,
-                                                       ASCII_WITH_NUMERALS_AND_GREEK_CHARACTERS,
-                                                       ASCII_CHARACTERS,
-                                                       ASCII_WITH_GREEK_CHARACTERS,
-                                                       ASCII_WITH_NUMERALS_CHARACTERS];
+static CHARACTER_TABLES: &'static [&'static [u32]] = &[
+    ASCII_WITH_GREEK_AND_DOTLESS_CHARACTERS,
+    ASCII_WITH_NUMERALS_AND_GREEK_CHARACTERS,
+    ASCII_WITH_GREEK_CHARACTERS,
+    ASCII_CHARACTERS,
+    ASCII_CHARACTERS,
+    ASCII_CHARACTERS,
+    ASCII_WITH_NUMERALS_CHARACTERS,
+    ASCII_CHARACTERS,
+    ASCII_WITH_NUMERALS_CHARACTERS,
+    ASCII_WITH_NUMERALS_AND_GREEK_CHARACTERS,
+    ASCII_CHARACTERS,
+    ASCII_WITH_GREEK_CHARACTERS,
+    ASCII_WITH_NUMERALS_CHARACTERS,
+];
 
 pub fn convert_character_to_family(c: char, family: Family) -> char {
     if let Family::Normal = family {
@@ -539,8 +543,10 @@ mod tests {
         assert_eq!(italic_a, convert_character_to_family('A', Family::Italics));
         let latin_dotless_i = '\u{131}';
         let mathematical_dotless_i = '\u{1d6a4}';
-        assert_eq!(mathematical_dotless_i,
-                   convert_character_to_family(latin_dotless_i, Family::Italics));
+        assert_eq!(
+            mathematical_dotless_i,
+            convert_character_to_family(latin_dotless_i, Family::Italics)
+        );
     }
 }
 

@@ -12,8 +12,10 @@
 //! an Op atom (The TeXbook, chapter 18, the table of inter-atom spacing): a thin space after it
 //! before an Ord, Op or (except in scripts) Inner atom, and before it after an Ord, Op, Close or
 //! Inner atom; none next to Open, Close (after), Punct or Rel, whose own spacing is the
-//! operator's `lspace`/`rspace`. A Bin atom right after an Op is a unary sign (Ord) in TeX, so
-//! such an `<mo>` gets the prefix form here, which in the dictionary has no space.
+//! operator's `lspace`/`rspace`. Unlike TeX, a fenced argument never gets a space, whatever the
+//! size of its fences (see [`TexClass::spaced_after_name`]). A Bin atom right after an Op is a
+//! unary sign (Ord) in TeX, so such an `<mo>` gets the prefix form here, which in the dictionary
+//! has no space.
 
 use super::Engine;
 use crate::host::{Form, MathElement, MathLayoutHost};
@@ -31,11 +33,40 @@ pub(crate) enum TexClass {
     Close,
     Punct,
     Inner,
+    /// A group from an opening to a closing fence, whatever their size: `( … )` as well as
+    /// `\left( … \right)`, which TeX makes an Inner atom. See [`TexClass::spaced_after_name`].
+    Fenced,
     /// An explicit space (`<mspace>`): the converter has spaced this place itself.
     Space,
 }
 
 const FUNCTION_APPLICATION: &str = "\u{2061}";
+
+impl TexClass {
+    /// Whether TeX puts a thin space between an operator name and an atom of this class after it
+    /// (`in_script`: in a script style, where the parenthesized entries of TeX's table are 0).
+    ///
+    /// One deliberate deviation from TeX: no space before a fenced argument, however large the
+    /// fences. TeX has none before `(x)` but a thin space before `\left(x\right)` (an Inner atom)
+    /// and before `\big(x\big)` (an Ord); `\sin(x)` and `\sin\left(\frac{a}{b}\right)` then look
+    /// different for no reason of the notation.
+    fn spaced_after_name(self, in_script: bool) -> bool {
+        match self {
+            // a Bin after an Op is a unary sign, an Ord (and gets the prefix form)
+            TexClass::Ord | TexClass::Op | TexClass::Bin => true,
+            TexClass::Inner => !in_script,
+            _ => false,
+        }
+    }
+
+    /// Whether TeX puts a thin space between an atom of this class and an operator name after it.
+    fn spaced_before_name(self) -> bool {
+        matches!(
+            self,
+            TexClass::Ord | TexClass::Op | TexClass::Close | TexClass::Inner | TexClass::Fenced
+        )
+    }
+}
 
 impl<'t, T: MathLayoutHost> Engine<'t, T> {
     /// The U+2061 `<mo>` that ends `node`, if `node` is a function name followed by it: the
@@ -101,24 +132,18 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             let in_script = style.math_depth > 0;
             // after the name (and its scripts)
             if let Some(&next) = children.get(i + 1) {
-                let spaced = match self.tex_class(next) {
-                    // a Bin after an Op is a unary sign, an Ord (and gets the prefix form)
-                    TexClass::Ord | TexClass::Op | TexClass::Bin => true,
-                    TexClass::Inner => !in_script,
-                    _ => false,
-                };
-                if spaced {
+                if self.tex_class(next).spaced_after_name(in_script) {
                     before[i + 1] = before[i + 1].max(thin);
                 }
             }
             // before the name: a lone U+2061 follows it, else the child is the name
-            let name = if apply == child { i.checked_sub(1) } else { Some(i) };
+            let name = if apply == child {
+                i.checked_sub(1)
+            } else {
+                Some(i)
+            };
             if let Some(previous) = name.and_then(|name| name.checked_sub(1)) {
-                let spaced = matches!(
-                    self.tex_class(children[previous]),
-                    TexClass::Ord | TexClass::Op | TexClass::Close | TexClass::Inner
-                );
-                if spaced {
+                if self.tex_class(children[previous]).spaced_before_name() {
                     let name = name.expect("there is a child before the name");
                     before[name] = before[name].max(thin);
                 }
@@ -152,15 +177,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                         if self.tex_class(*first) == TexClass::Open
                             && self.tex_class(*last) == TexClass::Close =>
                     {
-                        // `\left( … \right)` is an Inner atom, a plain `( … )` in a group stays
-                        // Open: fences that stretch are the former
-                        if self.tree.attribute(*first, "stretchy").is_some_and(|value| {
-                            value.trim().eq_ignore_ascii_case("false")
-                        }) {
-                            TexClass::Open
-                        } else {
-                            TexClass::Inner
-                        }
+                        TexClass::Fenced
                     }
                     [first, ..] if self.tex_class(*first) == TexClass::Open => TexClass::Open,
                     _ => TexClass::Ord,
@@ -198,7 +215,8 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         if prefix.is_some_and(|e| e.flags.intersects(Flags::LARGEOP | Flags::MOVABLE_LIMITS)) {
             return TexClass::Op;
         }
-        let is_fence = |e: Option<operator_dict::Entry>| e.is_some_and(|e| e.flags.contains(Flags::FENCE));
+        let is_fence =
+            |e: Option<operator_dict::Entry>| e.is_some_and(|e| e.flags.contains(Flags::FENCE));
         match explicit_form {
             Some(Form::Prefix) if is_fence(prefix) => return TexClass::Open,
             Some(Form::Postfix) if is_fence(entry(Form::Postfix)) => return TexClass::Close,

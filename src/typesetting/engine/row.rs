@@ -6,14 +6,18 @@ use super::operator::OperatorProperties;
 use super::{Box_, Ctx, Engine, StretchSize};
 use crate::host::{
     Form, GlyphCode, MathComputedStyle, MathConstant, MathFont, MathGlyph, MathLayoutHost,
-    MathStyle, ShapeOptions, SizeVariants, Vector,
-    parse_math_length,
+    MathStyle, ShapeOptions, SizeVariants, Vector, parse_math_length,
 };
 
 impl<'t, T: MathLayoutHost> Engine<'t, T> {
     /// Lays out `children` of `node` horizontally (MathML Core 3.3.1), with operator spacing and
     /// stretching of stretchy operators to the height of the row.
-    pub(crate) fn layout_row(&mut self, node: T::NodeId, children: &[T::NodeId], ctx: Ctx) -> Box_<T> {
+    pub(crate) fn layout_row(
+        &mut self,
+        node: T::NodeId,
+        children: &[T::NodeId],
+        ctx: Ctx,
+    ) -> Box_<T> {
         // If this row is an embellished operator, its core child takes the row's place for
         // operator form and stretch size.
         let core_child = self.embellished_row_child(node);
@@ -109,8 +113,6 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         row_box
     }
 
-
-
     /// Operators get the lspace/rspace of the operator dictionary except in scripts
     /// (`math-depth` > 0), as in TeX, where the spaces of binary operators and relations vanish
     /// in scripts. Explicit `lspace`/`rspace` attributes apply everywhere (see
@@ -128,7 +130,10 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             return (0.0, 0.0);
         };
         let overrides = self.tree.operator_overrides(op);
-        (overrides.lspace.unwrap_or(0.0), overrides.rspace.unwrap_or(0.0))
+        (
+            overrides.lspace.unwrap_or(0.0),
+            overrides.rspace.unwrap_or(0.0),
+        )
     }
 
     pub(crate) fn layout_text(
@@ -199,12 +204,37 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                     stretch.ascent + stretch.descent
                 };
                 let mut needed_height = needed_height;
-                if let Some(min) = properties.minsize {
+                // MathML Core 3.2.4.3: percentages are relative to the height of the glyph
+                let overrides = self.tree.operator_overrides(node);
+                let glyph_height = || {
+                    let shaped = font.font.shape(&text, Self::shape_options(style, ctx));
+                    shaped
+                        .first()
+                        .map_or(0.0, |g| g.extents.height() as f32 * font.scale)
+                };
+                let minsize = properties
+                    .minsize
+                    .or_else(|| overrides.minsize_fraction.map(|f| f * glyph_height()));
+                let maxsize = properties
+                    .maxsize
+                    .or_else(|| overrides.maxsize_fraction.map(|f| f * glyph_height()));
+                if let Some(min) = minsize {
                     needed_height = needed_height.max(min);
                 }
-                if let Some(max) = properties.maxsize {
-                    needed_height = needed_height.min(max);
+                if let Some(max) = maxsize {
+                    needed_height = needed_height.min(max.max(minsize.unwrap_or(0.0)));
                 }
+                // TeX's tolerance for delimiters (The TeXbook, Appendix G, rule 19, with plain TeX's
+                // \delimiterfactor=901 and \delimitershortfall=5pt): a delimiter may fall short of
+                // the size it should cover by 9.9%, but by no more than 0.5em. MathML Core takes
+                // the smallest variant that covers the size; we deliberately follow TeX. Fonts draw
+                // their variants just under round sizes (Latin Modern's parentheses are 1195, 1793,
+                // 2393 and 2991 units for \big to \Bigg at 1.2, 1.8, 2.4 and 3 em), so the Core
+                // rule takes one variant larger than TeX, for \big as well as for \left( … \right)
+                // around a fraction. (TeX's shortfall is 5pt whatever the style; here it is 0.5em of
+                // the operator's own font size, which is the same at the size of the text.)
+                let shortfall = 0.5 * style.font_size;
+                needed_height = (needed_height * 0.901).max(needed_height - shortfall);
                 self.layout_stretchy(
                     node,
                     &text,
@@ -221,7 +251,15 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 // usable value, scale the base glyph by sqrt(2).
                 let mut min_height = font.constant(MathConstant::DisplayOperatorMinHeight);
                 if min_height <= 0.0 {
-                    let base = self.layout_text(node, &text, style, Ctx { flat_accent: false, ..ctx });
+                    let base = self.layout_text(
+                        node,
+                        &text,
+                        style,
+                        Ctx {
+                            flat_accent: false,
+                            ..ctx
+                        },
+                    );
                     min_height = base.metrics.height() * std::f32::consts::SQRT_2;
                 }
                 self.layout_stretchy(
@@ -270,7 +308,11 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             matches!(c, '_' | '\u{203E}' | '\u{305}' | '\u{332}') || (c == '\u{AF}' && stretchy)
         };
         if let Some(c) = single.filter(|&c| is_line(c)) {
-            let line = if ctx.under_script { '\u{332}' } else { '\u{305}' };
+            let line = if ctx.under_script {
+                '\u{332}'
+            } else {
+                '\u{305}'
+            };
             if c == line {
                 return text.to_owned();
             }
@@ -279,29 +321,29 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         if ctx.under_script {
             // the combining forms below the base
             let replacement = match single {
-                Some('^' | '\u{2C6}') => '\u{32D}',  // circumflex below
-                Some('~' | '\u{2DC}') => '\u{330}',  // tilde below
-                Some('\u{2C7}') => '\u{32C}',        // caron below
-                Some('\u{2D8}') => '\u{32E}',        // breve below
-                Some('\u{2192}') => '\u{20EF}',      // right arrow below
-                Some('\u{2190}') => '\u{20EE}',      // left arrow below
-                Some('\u{2194}') => '\u{34D}',       // left right arrow below
+                Some('^' | '\u{2C6}') => '\u{32D}', // circumflex below
+                Some('~' | '\u{2DC}') => '\u{330}', // tilde below
+                Some('\u{2C7}') => '\u{32C}',       // caron below
+                Some('\u{2D8}') => '\u{32E}',       // breve below
+                Some('\u{2192}') => '\u{20EF}',     // right arrow below
+                Some('\u{2190}') => '\u{20EE}',     // left arrow below
+                Some('\u{2194}') => '\u{34D}',      // left right arrow below
                 _ => return text.to_owned(),
             };
             return self.if_drawable(font, replacement, text, style, ctx);
         }
         let mut chars = text.chars();
         let replacement = match (chars.next(), chars.next()) {
-            (Some('`'), None) => '\u{300}',                // grave
-            (Some('\u{B4}'), None) => '\u{301}',           // acute
-            (Some('^' | '\u{2C6}'), None) => '\u{302}',    // circumflex
-            (Some('~' | '\u{2DC}'), None) => '\u{303}',    // tilde
-            (Some('\u{AF}'), None) => '\u{304}',           // macron
-            (Some('\u{2D8}'), None) => '\u{306}',          // breve
-            (Some('\u{2D9}'), None) => '\u{307}',          // dot above
-            (Some('\u{A8}'), None) => '\u{308}',           // diaeresis
-            (Some('\u{2DA}'), None) => '\u{30A}',          // ring above
-            (Some('\u{2C7}'), None) => '\u{30C}',          // caron
+            (Some('`'), None) => '\u{300}',             // grave
+            (Some('\u{B4}'), None) => '\u{301}',        // acute
+            (Some('^' | '\u{2C6}'), None) => '\u{302}', // circumflex
+            (Some('~' | '\u{2DC}'), None) => '\u{303}', // tilde
+            (Some('\u{AF}'), None) => '\u{304}',        // macron
+            (Some('\u{2D8}'), None) => '\u{306}',       // breve
+            (Some('\u{2D9}'), None) => '\u{307}',       // dot above
+            (Some('\u{A8}'), None) => '\u{308}',        // diaeresis
+            (Some('\u{2DA}'), None) => '\u{30A}',       // ring above
+            (Some('\u{2C7}'), None) => '\u{30C}',       // caron
             (Some('\u{2192}'), None) => '\u{20D7}',     // right arrow
             (Some('\u{2190}'), None) => '\u{20D6}',     // left arrow
             (Some('\u{2194}'), None) => '\u{20E1}',     // left right arrow
@@ -318,7 +360,11 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         style: &MathComputedStyle,
         ctx: Ctx,
     ) -> bool {
-        match font.font.shape(text, Self::shape_options(style, ctx)).as_slice() {
+        match font
+            .font
+            .shape(text, Self::shape_options(style, ctx))
+            .as_slice()
+        {
             [glyph] => glyph.glyph_code != 0 && font.font.is_stretchable(glyph.glyph_code, true),
             _ => false,
         }
@@ -334,7 +380,9 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         ctx: Ctx,
     ) -> String {
         let replacement = replacement.to_string();
-        let glyphs = font.font.shape(&replacement, Self::shape_options(style, ctx));
+        let glyphs = font
+            .font
+            .shape(&replacement, Self::shape_options(style, ctx));
         match glyphs.as_slice() {
             [glyph] if glyph.glyph_code != 0 => replacement,
             _ => text.to_owned(),
@@ -359,12 +407,19 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         target: i32,
         options: ShapeOptions,
     ) -> Option<TexAccent> {
-        let SizeVariants { variants, has_assembly } = font.font.size_variants(glyph, true);
+        let SizeVariants {
+            variants,
+            has_assembly,
+        } = font.font.size_variants(glyph, true);
         if has_assembly || !variants.iter().any(|&(_, advance)| advance > target) {
             return None;
         }
         Some(
-            match variants.iter().rev().find(|&&(_, advance)| advance <= target) {
+            match variants
+                .iter()
+                .rev()
+                .find(|&&(_, advance)| advance <= target)
+            {
                 Some(&(variant, _)) if variant != glyph => {
                     TexAccent::Variant(font.font.glyph(variant, options))
                 }
@@ -386,7 +441,13 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         symmetric: bool,
     ) -> Box_<T> {
         let font = self.font(node, style);
-        let unflat = Self::shape_options(style, Ctx { flat_accent: false, ..ctx });
+        let unflat = Self::shape_options(
+            style,
+            Ctx {
+                flat_accent: false,
+                ..ctx
+            },
+        );
         let options = Self::shape_options(style, ctx);
         let mut text = std::borrow::Cow::Borrowed(text);
         let mut shaped = font.font.shape(&text, unflat);
@@ -409,8 +470,10 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 match self.tex_accent_variant(&font, base_glyph, target, options) {
                     Some(TexAccent::Base) => return self.layout_text(node, &text, style, ctx),
                     Some(TexAccent::Variant(glyph)) => {
-                        let mut accent = LBox::glyphs(font.run(node, vec![(Vector::default(), glyph)]));
-                        accent.metrics.italic_correction = glyph.italic_correction as f32 * font.scale;
+                        let mut accent =
+                            LBox::glyphs(font.run(node, vec![(Vector::default(), glyph)]));
+                        accent.metrics.italic_correction =
+                            glyph.italic_correction as f32 * font.scale;
                         return accent;
                     }
                     None => {}
@@ -418,8 +481,9 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             }
             if font.font.is_stretchable(base_glyph, true) {
                 let glyph = base_glyph;
-                let (parts, italic_correction) =
-                    font.font.stretch_with_italic_correction(glyph, true, target, options);
+                let (parts, italic_correction) = font
+                    .font
+                    .stretch_with_italic_correction(glyph, true, target, options);
                 let mut stretched = LBox::glyphs(font.run(node, parts));
                 stretched.metrics.italic_correction = italic_correction as f32 * font.scale;
                 // A bar that the font could not stretch far enough is better drawn as a rule.

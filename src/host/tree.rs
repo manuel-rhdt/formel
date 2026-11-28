@@ -198,6 +198,11 @@ pub fn default_operator_overrides<T: MathTree + ?Sized>(
         tree.attribute(node, name)
             .and_then(|value| parse_math_length(&value, &style))
     };
+    let fraction = |name| {
+        let value = tree.attribute(node, name)?;
+        let percent = value.trim().strip_suffix('%')?.trim().parse::<f32>().ok()?;
+        percent.is_finite().then_some(percent / 100.0)
+    };
     let form = match tree.attribute(node, "form").as_deref().map(str::trim) {
         Some("prefix") => Some(Form::Prefix),
         Some("infix") => Some(Form::Infix),
@@ -214,6 +219,8 @@ pub fn default_operator_overrides<T: MathTree + ?Sized>(
         rspace: length("rspace"),
         minsize: length("minsize"),
         maxsize: length("maxsize"),
+        minsize_fraction: fraction("minsize"),
+        maxsize_fraction: fraction("maxsize"),
     }
 }
 

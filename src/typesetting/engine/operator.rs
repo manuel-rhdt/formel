@@ -46,18 +46,18 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         let em = self.tree.style(op).font_size;
         let flags = entry.flags;
         OperatorProperties {
-            stretchy: overrides.stretchy.unwrap_or(flags.contains(Flags::STRETCHY)),
-            symmetric: overrides.symmetric.unwrap_or(flags.contains(Flags::SYMMETRIC)),
+            stretchy: overrides
+                .stretchy
+                .unwrap_or(flags.contains(Flags::STRETCHY)),
+            symmetric: overrides
+                .symmetric
+                .unwrap_or(flags.contains(Flags::SYMMETRIC)),
             largeop: overrides.largeop.unwrap_or(flags.contains(Flags::LARGEOP)),
             movablelimits: overrides
                 .movablelimits
                 .unwrap_or(flags.contains(Flags::MOVABLE_LIMITS)),
-            lspace: overrides
-                .lspace
-                .unwrap_or(entry.lspace as f32 / 18.0 * em),
-            rspace: overrides
-                .rspace
-                .unwrap_or(entry.rspace as f32 / 18.0 * em),
+            lspace: overrides.lspace.unwrap_or(entry.lspace as f32 / 18.0 * em),
+            rspace: overrides.rspace.unwrap_or(entry.rspace as f32 / 18.0 * em),
             minsize: overrides.minsize,
             maxsize: overrides.maxsize,
         }
@@ -111,9 +111,10 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         use MathElement::*;
         match self.element(node) {
             Some(Mtext | Mspace | Maligngroup | Malignmark) => true,
-            Some(Mrow | Mstyle | Mphantom | Mpadded) => {
-                self.tree.children(node).all(|child| self.is_space_like(child))
-            }
+            Some(Mrow | Mstyle | Mphantom | Mpadded) => self
+                .tree
+                .children(node)
+                .all(|child| self.is_space_like(child)),
             _ => false,
         }
     }

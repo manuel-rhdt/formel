@@ -240,3 +240,17 @@ sqrt-index-n	t	1567.5	800.5	239.5
 sqrt-index-p	t	1497.0	800.5	239.5
 sqrt-index-two	t	1467.5	800.5	239.5
 sqrt-index-g	t	1477.5	800.5	239.5
+size-big	t	1416.0	847.6	347.6
+size-big-pandoc	t	1416.0	847.6	347.6
+size-big-l	t	1416.0	847.6	347.6
+size-big-l-pandoc	t	1416.0	847.6	347.6
+size-big-cap	t	1766.0	1146.4	646.4
+size-big-cap-pandoc	t	1766.0	1146.4	646.4
+size-bigg	t	2044.0	1446.0	946.0
+size-bigg-pandoc	t	2044.0	1446.0	946.0
+size-bigg-cap	t	2322.0	1745.0	1245.0
+size-bigg-cap-pandoc	t	2322.0	1745.0	1245.0
+size-big-bracket	t	1252.0	847.6	347.6
+size-big-bracket-pandoc	t	1252.0	847.6	347.6
+size-big-bar	t	1128.0	851.0	351.0
+size-big-bar-pandoc	t	1128.0	851.0	351.0

@@ -242,3 +242,17 @@ sqrt-index-n	t	\sqrt[n]{x}
 sqrt-index-p	t	\sqrt[p]{x}
 sqrt-index-two	t	\sqrt[2]{x}
 sqrt-index-g	t	\sqrt[g]{x}
+size-big	t	\big(x\big)
+size-big-pandoc	t	\big(x\big)
+size-big-l	t	\bigl(x\bigr)
+size-big-l-pandoc	t	\bigl(x\bigr)
+size-big-cap	t	\Big(x\Big)
+size-big-cap-pandoc	t	\Big(x\Big)
+size-bigg	t	\bigg(x\bigg)
+size-bigg-pandoc	t	\bigg(x\bigg)
+size-bigg-cap	t	\Bigg(x\Bigg)
+size-bigg-cap-pandoc	t	\Bigg(x\Bigg)
+size-big-bracket	t	\big[x\big]
+size-big-bracket-pandoc	t	\big[x\big]
+size-big-bar	t	\big|x\big|
+size-big-bar-pandoc	t	\big|x\big|

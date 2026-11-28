@@ -45,11 +45,22 @@ pub(crate) enum Content<Id> {
     Empty,
     Glyphs(GlyphRun<Id>),
     /// A horizontal rule of the given width, centered vertically on the baseline.
-    Rule { width: f32, thickness: f32 },
+    Rule {
+        width: f32,
+        thickness: f32,
+    },
     /// A filled rectangle extending `height` above the origin and `width` to the right.
-    Rect { width: f32, height: f32, dashed: bool },
+    Rect {
+        width: f32,
+        height: f32,
+        dashed: bool,
+    },
     /// A line from the origin to the origin plus `(dx, dy)` (y down).
-    Line { dx: f32, dy: f32, thickness: f32 },
+    Line {
+        dx: f32,
+        dy: f32,
+        thickness: f32,
+    },
     Boxes(Vec<LBox<Id>>),
 }
 
@@ -138,7 +149,9 @@ impl<Id: Copy> LBox<Id> {
     pub fn is_single_glyph(&self) -> bool {
         match &self.content {
             Content::Glyphs(run) => run.glyphs.len() == 1,
-            Content::Boxes(children) => matches!(children.as_slice(), [only] if only.is_single_glyph()),
+            Content::Boxes(children) => {
+                matches!(children.as_slice(), [only] if only.is_single_glyph())
+            }
             _ => false,
         }
     }
@@ -155,7 +168,11 @@ impl<Id: Copy> LBox<Id> {
             let y = pen.y + glyph.offset.y;
             advance = advance.max(pen.x + glyph.advance_width);
             ascent = Some(ascent.map_or(i32::MIN, |a| a).max(glyph.extents.ascent - y));
-            descent = Some(descent.map_or(i32::MIN, |d| d).max(glyph.extents.descent + y));
+            descent = Some(
+                descent
+                    .map_or(i32::MIN, |d| d)
+                    .max(glyph.extents.descent + y),
+            );
             let left = x + glyph.extents.left_side_bearing;
             ink_left = Some(ink_left.map_or(left, |l| l.min(left)));
             let right = left + glyph.extents.width;

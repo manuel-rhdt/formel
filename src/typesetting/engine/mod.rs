@@ -28,7 +28,14 @@ pub fn layout_math<T: MathLayoutHost>(tree: &mut T, root: T::NodeId) -> NodeLayo
     let root_box = engine.layout_node_with_margin(root, Ctx::default(), false);
     let border_origin = Point::new(0.0, -root_box.metrics.ascent);
     engine
-        .emit(root_box, Point::ZERO, border_origin, &mut Vec::new(), false, true)
+        .emit(
+            root_box,
+            Point::ZERO,
+            border_origin,
+            &mut Vec::new(),
+            false,
+            true,
+        )
         .expect("the root box belongs to the root node")
 }
 
@@ -403,7 +410,11 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
 
 /// Applies the CSS box model (MathML Core 3.1.1): adds padding, border and (unless this is the
 /// root) margin around a node's content box.
-fn inflate<Id: Copy>(content: LBox<Id>, style: &MathComputedStyle, include_margin: bool) -> LBox<Id> {
+fn inflate<Id: Copy>(
+    content: LBox<Id>,
+    style: &MathComputedStyle,
+    include_margin: bool,
+) -> LBox<Id> {
     let margin = if include_margin {
         style.margin
     } else {

@@ -154,9 +154,10 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         for (i, child) in table_children.into_iter().enumerate() {
             let (row_node, cell_nodes) = match self.element(child) {
                 Some(MathElement::Mtr) => (Some(child), self.children(child)),
-                Some(MathElement::Mlabeledtr) => {
-                    (Some(child), self.children(child).into_iter().skip(1).collect())
-                }
+                Some(MathElement::Mlabeledtr) => (
+                    Some(child),
+                    self.children(child).into_iter().skip(1).collect(),
+                ),
                 _ => (None, vec![child]),
             };
             let label = match self.element(child) {
@@ -171,7 +172,11 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 .map(|r| self.list_attribute(r, "columnalign", ColumnAlign::parse))
                 .unwrap_or_default();
             let row_row_align = row_node
-                .and_then(|r| self.list_attribute(r, "rowalign", RowAlign::parse).first().copied())
+                .and_then(|r| {
+                    self.list_attribute(r, "rowalign", RowAlign::parse)
+                        .first()
+                        .copied()
+                })
                 .unwrap_or(nth(&row_aligns, i, RowAlign::Baseline));
 
             let mut column = 0;
@@ -183,7 +188,10 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                     .list_attribute(cell_node, "columnalign", ColumnAlign::parse)
                     .first()
                     .copied()
-                    .or(row_column_aligns.get(column).or(row_column_aligns.last()).copied())
+                    .or(row_column_aligns
+                        .get(column)
+                        .or(row_column_aligns.last())
+                        .copied())
                     .unwrap_or(nth(&column_aligns, column, ColumnAlign::Center));
                 let row_align = self
                     .list_attribute(cell_node, "rowalign", RowAlign::parse)
@@ -254,11 +262,15 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             }
         }
         // Cells spanning rows: the rows they cover share any missing height.
-        let mut spanning: Vec<&Cell<T::NodeId, Box_<T>>> = cells.iter().filter(|c| c.row_span > 1).collect();
+        let mut spanning: Vec<&Cell<T::NodeId, Box_<T>>> =
+            cells.iter().filter(|c| c.row_span > 1).collect();
         spanning.sort_by_key(|c| c.row_span);
         for cell in spanning {
             let covered = cell.row..cell.row + cell.row_span;
-            let available: f32 = covered.clone().map(|r| rows[r].ascent + rows[r].descent).sum();
+            let available: f32 = covered
+                .clone()
+                .map(|r| rows[r].ascent + rows[r].descent)
+                .sum();
             let missing = cell.lbox.metrics.height() - available;
             if missing > 0.0 {
                 for r in covered {
@@ -267,12 +279,17 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             }
         }
 
-        let column_count = cells.iter().map(|c| c.column + c.column_span).max().unwrap_or(0);
+        let column_count = cells
+            .iter()
+            .map(|c| c.column + c.column_span)
+            .max()
+            .unwrap_or(0);
         let mut column_widths = vec![0.0f32; column_count];
         for cell in cells.iter().filter(|c| c.column_span == 1) {
             column_widths[cell.column] = column_widths[cell.column].max(cell.lbox.metrics.advance);
         }
-        let mut spanning: Vec<&Cell<T::NodeId, Box_<T>>> = cells.iter().filter(|c| c.column_span > 1).collect();
+        let mut spanning: Vec<&Cell<T::NodeId, Box_<T>>> =
+            cells.iter().filter(|c| c.column_span > 1).collect();
         spanning.sort_by_key(|c| c.column_span);
         for cell in spanning {
             let covered = cell.column..cell.column + cell.column_span;
@@ -292,7 +309,11 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             .map(|label| label.metrics.advance)
             .fold(0.0, f32::max);
         let has_labels = labels.iter().any(Option::is_some);
-        let label_column = if has_labels { label_width + label_spacing } else { 0.0 };
+        let label_column = if has_labels {
+            label_width + label_spacing
+        } else {
+            0.0
+        };
         // how far the table is moved right to make room for labels on the left
         let shift = if label_on_left { label_column } else { 0.0 };
 
@@ -301,8 +322,14 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         let frame_thickness = if has_frame { thickness } else { 0.0 };
         let (frame_space_x, frame_space_y) = if has_frame {
             (
-                frame_spacing.first().copied().unwrap_or(0.4 * style.font_size),
-                frame_spacing.get(1).copied().unwrap_or(0.25 * style.font_size),
+                frame_spacing
+                    .first()
+                    .copied()
+                    .unwrap_or(0.4 * style.font_size),
+                frame_spacing
+                    .get(1)
+                    .copied()
+                    .unwrap_or(0.25 * style.font_size),
             )
         } else {
             (0.0, 0.0)
@@ -367,11 +394,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             .collect();
         let column_bands: Vec<(f32, f32)> = (0..column_count)
             .map(|j| {
-                let left = if j == 0 {
-                    inner_left
-                } else {
-                    column_x[j]
-                };
+                let left = if j == 0 { inner_left } else { column_x[j] };
                 let right = if j + 1 == column_count {
                     inner_left + inner_width
                 } else {
@@ -432,7 +455,8 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
 
         // Rows span the table; cells fill their grid area. A cell belongs to the row it starts
         // in.
-        let mut row_cells: Vec<Vec<Cell<T::NodeId, Box_<T>>>> = (0..rows.len()).map(|_| Vec::new()).collect();
+        let mut row_cells: Vec<Vec<Cell<T::NodeId, Box_<T>>>> =
+            (0..rows.len()).map(|_| Vec::new()).collect();
         for cell in cells {
             row_cells[cell.row].push(cell);
         }
@@ -529,8 +553,10 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
     /// Markers nested deeper than the cell's children, and cells that span columns, are not
     /// aligned.
     fn align_groups(&self, cells: &mut [Cell<T::NodeId, Box_<T>>]) {
-        let all_groups: Vec<Option<Vec<Group>>> =
-            cells.iter_mut().map(|cell| self.cell_groups(cell)).collect();
+        let all_groups: Vec<Option<Vec<Group>>> = cells
+            .iter_mut()
+            .map(|cell| self.cell_groups(cell))
+            .collect();
 
         // for every column and group index: the largest extent left and right of the point
         let mut columns: Vec<Vec<(f32, f32)>> = Vec::new();
@@ -556,7 +582,9 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             let nested = has_nested_row(&cell.lbox);
             let row = cell_row_mut(&mut cell.lbox);
             let delta = total - row.metrics.advance;
-            let Content::Boxes(boxes) = &mut row.content else { continue };
+            let Content::Boxes(boxes) = &mut row.content else {
+                continue;
+            };
             let mut slot_start = 0.0;
             for (group, &(left, right)) in groups.iter().zip(column) {
                 let dx = slot_start + (left - group.left) - group.start;
@@ -586,7 +614,9 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         }
         let row = cell_row_mut(&mut cell.lbox);
         let advance = row.metrics.advance;
-        let Content::Boxes(boxes) = &row.content else { return None };
+        let Content::Boxes(boxes) = &row.content else {
+            return None;
+        };
         if boxes.len() != children.len() {
             return None;
         }
@@ -594,7 +624,9 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         for (g, &marker) in markers.iter().enumerate() {
             let end = markers.get(g + 1).copied().unwrap_or(boxes.len());
             let start = if g == 0 { 0.0 } else { boxes[marker].origin.x };
-            let end_x = markers.get(g + 1).map_or(advance, |&next| boxes[next].origin.x);
+            let end_x = markers
+                .get(g + 1)
+                .map_or(advance, |&next| boxes[next].origin.x);
             let width = end_x - start;
             let mark = (marker..end).find(|&i| self.element(children[i]) == Some(Malignmark));
             let point = match mark {

@@ -12,8 +12,8 @@ mod ua_style;
 use std::borrow::Cow;
 
 use crate::host::{
-    FontFeatures, LayoutCollector, MathComputedStyle, MathElement, MathFont, MathStyle, MathTree, NodeKind,
-    layout_math,
+    FontFeatures, LayoutCollector, MathComputedStyle, MathElement, MathFont, MathStyle, MathTree,
+    NodeKind, layout_math,
 };
 
 /// Index of a node in a [`MathDocument`].
