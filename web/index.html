@@ -333,14 +333,12 @@
         </select>
       </div>
     </div>
-    <p class="hint">Text size is the size of the text the formula sits next to: a downloaded SVG comes out at
-      exactly that size, a PNG at that size times the resolution. On a slide, just scale the image.</p>
+    <p class="hint">Text size will determine the size of the exported image.</p>
     <div class="opt fallback"><span class="optlabel">If pasting fails</span>
       <button id="copysvg" class="btn" type="button" disabled>Copy SVG source</button>
       <button id="copyhtml" class="btn" type="button" disabled>Copy as rich text</button>
     </div>
-    <p class="hint">The SVG source is plain text, for an editor or a file. Rich text is HTML with the
-      image embedded; whether an app keeps it as a vector image depends on the app.</p>
+    <p class="hint">The SVG source is plain text.</p>
   </div>
 
   <div id="fontgrid" hidden aria-label="The formula in every font"></div>
@@ -348,11 +346,11 @@
 </section>
 
 <details class="card panel" id="embed">
-  <summary>Embed in a web page <span class="sub">inline SVG, image tag or MathML</span></summary>
+  <summary>Embed <span class="sub">inline SVG, image tag or MathML</span></summary>
   <div class="panelbody">
     <div class="bar">
       <select id="snippetkind" aria-label="Snippet type">
-        <option value="svg">Inline &lt;svg&gt; (follows the text color)</option>
+        <option value="svg">Inline &lt;svg&gt;</option>
         <option value="img">&lt;img&gt; with a data URI</option>
         <option value="mathml">MathML (drawn by the browser)</option>
       </select>
@@ -367,10 +365,9 @@
 <section class="about" id="about" aria-labelledby="aboutheading">
   <h2 id="aboutheading">How it works</h2>
   <p>This page is a demo of <a href="https://github.com/manuel-rhdt/formel">formel</a>, a Rust library
-    that typesets math. Good math typesetting usually means installing a TeX distribution; formel does
-    it without one. The layout follows the rules XeTeX and LuaTeX use, read from the font’s OpenType
-    MATH table, with <a href="https://github.com/harfbuzz/harfrust">harfrust</a> for shaping. Any
-    font that works with those engines works here, so drop in your own.</p>
+    that typesets math. Good math typesetting usually requires installing a TeX distribution; formel is
+    a small standalone utility and runs without TeX. The layout follows the rules XeTeX and LuaTeX use. Any
+    font that works with those engines works with formel, too.</p>
   <div class="facts">
     <div class="fact"><p class="big" id="rendertime">–</p><p>to typeset the formula above</p></div>
     <div class="fact"><p class="moduleinfo" id="moduleinfo">1.0 MB of WebAssembly (424 KB gzipped)</p><p>the whole engine, no server</p></div>
