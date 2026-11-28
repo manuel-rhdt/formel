@@ -204,7 +204,7 @@ fn assert_close(a: f32, b: f32) {
     assert!((a - b).abs() < 1e-3, "{} != {}", a, b);
 }
 
-use MathElement::{Math, Mfrac, Mi, Mn, Mo, Mrow, Mroot, Mspace, Msqrt, Msup, Mtable, Mtd, Mtr, Munderover};
+use MathElement::{Math, Mfrac, Mi, Mn, Mo, Mrow, Mroot, Mspace, Msqrt, Msup, Mtable, Mtd, Mtr, Munder, Munderover};
 
 #[test]
 fn padding_and_border_inflate_the_box() {
@@ -1280,7 +1280,15 @@ fn ascii_accents_are_replaced_by_combining_accents() {
         let drawn = |is_accent: bool| {
             let mut doc = Doc::new();
             let base = doc.tok(Mi, "x");
-            let (_, mo) = accent_over(&mut doc, base, plain, is_accent);
+            let mo = doc.tok(Mo, plain);
+            // not stretchy: then only `accent` decides
+            doc.set_attr(mo, "stretchy", "false");
+            let mover = doc.el(Mover, &[base, mo]);
+            if is_accent {
+                doc.set_attr(mover, "accent", "true");
+            }
+            let root = doc.el(Math, &[mover]);
+            doc.run(root);
             doc.glyph_ids(mo)
         };
         // without `accent`, the character is an ordinary operator and is left alone
@@ -1296,8 +1304,10 @@ fn ascii_accents_are_replaced_by_combining_accents() {
     assert_eq!(drawn("^"), drawn("\u{302}"));
 }
 
+/// Under a base, an accent becomes its combining form below (U+0330 for `~`), never the form
+/// above it.
 #[test]
-fn accents_under_a_base_are_not_replaced() {
+fn accents_under_a_base_are_not_replaced_by_the_forms_above() {
     let mut doc = Doc::new();
     let base = doc.tok(Mi, "x");
     let mo = doc.tok(Mo, "~");
@@ -1313,6 +1323,47 @@ fn accents_under_a_base_are_not_replaced() {
     let root = other.el(Math, &[munder]);
     other.run(root);
     assert_ne!(doc.glyph_ids(mo), other.glyph_ids(mo2));
+    let mut below = Doc::new();
+    let base = below.tok(Mi, "x");
+    let mo3 = below.tok(Mo, "\u{330}");
+    // `~` is stretchy by the operator dictionary, a bare U+0330 is not
+    below.set_attr(mo3, "stretchy", "true");
+    let munder = below.el(MathElement::Munder, &[base, mo3]);
+    below.set_attr(munder, "accentunder", "true");
+    let root = below.el(Math, &[munder]);
+    below.run(root);
+    assert_eq!(doc.glyph_ids(mo), below.glyph_ids(mo3));
+}
+
+/// Over- and underscripts stretched across their base without `accent`, as Temml writes
+/// `\widehat`, use the combining form when the font can stretch only that, and keep a character
+/// the font can stretch itself (the arrows). A narrow accent (`\hat`, not stretchy) is untouched.
+#[test]
+fn stretched_scripts_use_the_stretchable_combining_form() {
+    let drawn = |text: &str, accent: bool, stretchy: bool| {
+        let mut doc = Doc::new();
+        let letters: Vec<Id> = "abcdef".chars().map(|c| doc.tok(Mi, &c.to_string())).collect();
+        let base = doc.el(Mrow, &letters);
+        let mo = doc.tok(Mo, text);
+        doc.set_attr(mo, "stretchy", if stretchy { "true" } else { "false" });
+        let mover = doc.el(Mover, &[base, mo]);
+        if accent {
+            doc.set_attr(mover, "accent", "true");
+        }
+        let root = doc.el(Math, &[mover]);
+        doc.run(root);
+        (doc.glyph_ids(mo), doc.layout(mo).size.width, doc.layout(base).size.width)
+    };
+    // `\widehat` without `accent` stretches like U+0302
+    let (spacing, width, base_width) = drawn("\u{2C6}", false, true);
+    assert_eq!(spacing, drawn("\u{302}", false, true).0);
+    assert!(width > 0.6 * base_width, "{width} is most of {base_width}");
+    // the font stretches the spacing arrow itself: not replaced
+    assert_ne!(drawn("\u{2192}", false, true).0, drawn("\u{20D7}", false, true).0);
+    // `\hat` stays the narrow accent
+    let (hat, hat_width, _) = drawn("\u{2C6}", true, false);
+    assert_eq!(hat, drawn("\u{302}", true, false).0);
+    assert!(hat_width < 0.3 * base_width, "{hat_width} is narrow");
 }
 
 #[test]
@@ -1332,18 +1383,73 @@ fn wide_accents_stretch_to_the_width_of_the_base() {
     assert!(narrow.layout(small_hat).size.width < hat_width);
 }
 
-/// MathML Core 5.3.2: a stretchy glyph is the first size variant that is at least as large as
-/// the target, so a wide accent is not narrower than a base it can cover.
+/// A stretchy accent takes the variant TeX takes: the largest that is no wider than the base.
+/// MathML Core (5.3.2) takes the first that covers the base; formel deviates on purpose.
 #[test]
-fn stretching_picks_the_first_variant_that_is_large_enough() {
+fn stretchy_accents_take_the_largest_variant_that_fits_the_base() {
     let mut doc = Doc::new();
     let h = doc.tok(Mi, "H");
     let (_, hat) = accent_over(&mut doc, h, "^", true);
     let base_width = doc.layout(h).size.width;
     let hat_width = doc.layout(hat).size.width;
+    assert!(hat_width <= base_width, "{hat_width} fits in {base_width}");
+    // a size variant, not the plain accent
+    let mut plain = Doc::new();
+    let h = plain.tok(Mi, "H");
+    let mo = plain.tok(Mo, "\u{302}");
+    plain.set_attr(mo, "stretchy", "false");
+    let mover = plain.el(Mover, &[h, mo]);
+    plain.set_attr(mover, "accent", "true");
+    let root = plain.el(Math, &[mover]);
+    plain.run(root);
+    assert!(hat_width > plain.layout(mo).size.width);
+}
+
+/// Stretchy scripts that are not accents keep the rule of MathML Core 5.3.2: the first size
+/// variant that is at least as wide as the base.
+#[test]
+fn stretchy_scripts_take_the_first_variant_that_covers_the_base() {
+    let mut doc = Doc::new();
+    let h = doc.tok(Mi, "H");
+    let (_, hat) = accent_over(&mut doc, h, "^", false);
+    let base_width = doc.layout(h).size.width;
+    let hat_width = doc.layout(hat).size.width;
     assert!(hat_width >= base_width, "{hat_width} covers {base_width}");
     // but it is the smallest such variant: not wider than twice the base
     assert!(hat_width < 2.0 * base_width);
+}
+
+/// As in MathML 3, an `accent` attribute on the core operator of the script makes it an accent
+/// when the under/over element has no `accent`/`accentunder` of its own, which wins if present.
+/// MathML Core reads only the latter.
+#[test]
+fn accent_on_the_operator_makes_an_accent() {
+    // (accent on the mover, accent on the mo, under) -> the script's rectangle
+    let script = |on_mover: Option<&str>, on_mo: Option<&str>, under: bool| {
+        let mut doc = Doc::new();
+        let base = doc.tok(Mi, "x");
+        let mo = doc.tok(Mo, "\u{2192}");
+        if let Some(value) = on_mo {
+            doc.set_attr(mo, "accent", value);
+        }
+        // embellished: the core operator counts
+        let script = doc.el(Mrow, &[mo]);
+        let element = doc.el(if under { Munder } else { Mover }, &[base, script]);
+        if let Some(value) = on_mover {
+            doc.set_attr(element, if under { "accentunder" } else { "accent" }, value);
+        }
+        let root = doc.el(Math, &[element]);
+        doc.run(root);
+        doc.absolute_rect(root, mo)
+    };
+    for under in [false, true] {
+        let accent = script(Some("true"), None, under);
+        let not_accent = script(None, None, under);
+        assert_ne!(accent, not_accent);
+        assert_eq!(script(None, Some("true"), under), accent);
+        assert_eq!(script(Some("false"), Some("true"), under), not_accent);
+        assert_eq!(script(None, Some("false"), under), not_accent);
+    }
 }
 
 /// Row `sin <op> <next>`; returns (sin, next, root) after layout.

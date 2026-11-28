@@ -311,12 +311,26 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
 
     /// Whether the script of an under/over element is an accent. As in MathML Core, only the
     /// `accent`/`accentunder` attribute decides; the operator dictionary is not consulted.
+    /// Whether `script` of the under/over element `node` is an accent: the `accent` (over) or
+    /// `accentunder` (under) attribute of `node`, and without it the `accent` attribute of the
+    /// script's core operator.
+    ///
+    /// The second part is MathML 3 (3.4.4.2, 3.4.5.2), which MathML Core dropped: Core reads only
+    /// the attribute of the under/over element. We keep it deliberately, since converters still
+    /// write `<mo accent="true">` (pandoc does) and the author's intent is unambiguous. Unlike
+    /// MathML 3 we don't take the accent property from the operator dictionary, which would turn
+    /// braces and arrows over a base into accents.
     fn is_accent(&self, node: T::NodeId, attribute: &str, script: Option<T::NodeId>) -> bool {
-        script.is_some()
-            && self
-                .tree
-                .attribute(node, attribute)
-                .is_some_and(|value| value.trim().eq_ignore_ascii_case("true"))
+        let Some(script) = script else {
+            return false;
+        };
+        let is_true = |value: &str| value.trim().eq_ignore_ascii_case("true");
+        if let Some(value) = self.tree.attribute(node, attribute) {
+            return is_true(&value);
+        }
+        self.core_operator(script)
+            .and_then(|op| self.tree.attribute(op, "accent"))
+            .is_some_and(|value| is_true(&value))
     }
 
     pub(crate) fn layout_under_over(
@@ -346,12 +360,18 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         // (node, context, is accent)
         let over_ctx = Ctx {
             accent_over: over_is_accent,
+            over_script: true,
+            ..script_ctx
+        };
+        let under_ctx = Ctx {
+            accent_under: under_is_accent,
+            under_script: true,
             ..script_ctx
         };
         let slots = [
             (Some(base), Self::base_ctx(ctx), false),
             (over, over_ctx, over_is_accent),
-            (under, script_ctx, under_is_accent),
+            (under, under_ctx, under_is_accent),
         ];
         let is_stretchy = |engine: &Self, slot: &(Option<T::NodeId>, Ctx, bool)| {
             slot.0.is_some_and(|n| {

@@ -29,7 +29,8 @@ use read_fonts::tables::math::{
 use read_fonts::types::{GlyphId, Tag};
 
 use crate::host::{
-    CornerPosition, Extents, GlyphCode, MathConstant, MathFont, MathGlyph, ShapeOptions, Vector,
+    CornerPosition, Extents, GlyphCode, MathConstant, MathFont, MathGlyph, ShapeOptions,
+    SizeVariants, Vector,
 };
 
 /// The font bytes, shared with the parsed font.
@@ -599,6 +600,13 @@ impl MathFont for Shaper {
 
     fn is_stretchable(&self, glyph: GlyphCode, horizontal: bool) -> bool {
         self.has_variants_or_assembly(glyph, horizontal)
+    }
+
+    fn size_variants(&self, glyph: GlyphCode, horizontal: bool) -> SizeVariants {
+        SizeVariants {
+            variants: self.variants(glyph, horizontal),
+            has_assembly: !self.assembly_parts(glyph, horizontal).is_empty(),
+        }
     }
 
     fn stretch(

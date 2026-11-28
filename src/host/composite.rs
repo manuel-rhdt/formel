@@ -31,7 +31,7 @@ use std::ops::RangeInclusive;
 
 use super::font::{
     CornerPosition, Extents, FontFeatures, GlyphCode, MathConstant, MathFont, MathGlyph,
-    ShapeOptions, Vector,
+    ShapeOptions, SizeVariants, Vector,
 };
 
 /// A set of Unicode codepoints, as the `unicode-range` descriptor of CSS. Ranges may overlap.
@@ -439,6 +439,22 @@ impl<F: MathFont> MathFont for CompositeFont<F> {
         options: ShapeOptions,
     ) -> (Vec<(Vector<i32>, MathGlyph)>, i32) {
         self.stretch_in_face(glyph, horizontal, target_size, options)
+    }
+
+    fn size_variants(&self, glyph: GlyphCode, horizontal: bool) -> SizeVariants {
+        let Some(decoded) = self.decode_glyph(glyph) else {
+            return SizeVariants::default();
+        };
+        let s = self.faces[decoded.face].scale;
+        let inner = decoded.font.size_variants(decoded.glyph, horizontal);
+        SizeVariants {
+            variants: inner
+                .variants
+                .into_iter()
+                .map(|(variant, advance)| (self.encode(decoded.face, variant), scaled(advance, s)))
+                .collect(),
+            has_assembly: inner.has_assembly,
+        }
     }
 
     fn math_kerning(

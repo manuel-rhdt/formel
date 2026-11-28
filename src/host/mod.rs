@@ -24,7 +24,7 @@ pub use self::composite::{
 };
 pub use self::font::{
     CornerPosition, Extents, FontFeatures, GlyphCode, MathConstant, MathFont, MathGlyph,
-    ShapeOptions, Vector,
+    ShapeOptions, SizeVariants, Vector,
 };
 pub use self::geometry::{Edges, Point, Rect, Size};
 pub use self::output::{ForeignMetrics, Fragment, NodeLayout, PositionedGlyph};

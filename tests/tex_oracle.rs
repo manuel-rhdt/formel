@@ -103,6 +103,26 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
     // combining low line reaches down to -143 below the 205 of the base, which is 348.
     ("overline", "verified: accent glyph top 803 vs TeX's rule at 783"),
     ("underline", "verified: accent glyph bottom 348 vs TeX's rule at 405"),
+    // math-core writes `\overline` with U+0332 COMBINING LOW LINE, the one line MathML Core
+    // stretches horizontally; drawn above a base it becomes U+0305, exactly as in `overline`.
+    ("overline-mathcore", "verified: as `overline`, accent glyph top 803 vs TeX's rule at 783"),
+    // Temml writes `\widehat` and its kin as stretchy over- and underscripts without `accent`, with
+    // `math-depth:0` to keep them at the size of the base. Not being accents, they are placed with
+    // OverbarVerticalGap/UnderbarVerticalGap rather than as accents, take the variant that covers
+    // the base (MathML Core's rule, which formel keeps for scripts that are not accents), and make
+    // the box as wide as the widest child: the variant covering `abc` (1405) is 1581 wide for the
+    // hat and caron (+176), 1599 for the tildes (+194).
+    ("accent-widehat-temml", "verified: not an accent in the MathML: box as wide as the 1581 variant (+176)"),
+    ("accent-widetilde-temml", "verified: not an accent in the MathML: box as wide as the 1599 variant (+194), overscript gap (+41)"),
+    ("accent-widecheck-temml", "verified: not an accent in the MathML: box as wide as the 1581 variant (+176), overscript gap (+6)"),
+    ("accent-wideutilde-temml", "verified: not an accent in the MathML: box as wide as the 1599 variant (+194), underscript gap (+114)"),
+    // pandoc writes the letters of `abc` as adjacent `<mi>`s (math-core separates them by
+    // `<mspace/>`). By MathML Core 3.3.1.2 the italic correction of `b` (14) is dropped before the
+    // slanted `c`; TeX keeps it. pandoc also writes `\widetilde` as `\tilde` would be written, a
+    // U+0303 with only `accent="true"`, and the operator dictionary does not make U+0303 stretchy:
+    // the narrow tilde, 20 lower than TeX's wide one.
+    ("accent-widehat-pandoc", "verified: italic correction of `b` (14) dropped between adjacent letters"),
+    ("accent-widetilde-pandoc", "verified: italic correction of `b` (14) dropped, and the narrow tilde (U+0303 is not stretchy)"),
     // `cases` is `\left\{ … \right.` in amsmath: TeX adds the null delimiter space (120 units) for the
     // empty `\right.` too, and the MathML has no delimiter there. (`bar-evaluation` has the same.)
     ("cases", "verified: 120 units of null delimiter space for the empty `\right.`"),
@@ -133,13 +153,17 @@ const KNOWN_GLYPH_DIFFERENCES: &[(&str, &str)] = &[
     ("sqrt-index-n", "verified: the index `n` hangs 5.5 units below its baseline, TeX puts the baseline there"),
     ("sqrt-index-p", "verified: the index `p` hangs 97 units below its baseline, TeX puts the baseline there"),
     ("sqrt-index-g", "verified: the index `g` hangs 102.5 units below its baseline, TeX puts the baseline there"),
-    // The combining circumflex has variants 365, 645, 769, 920, 1101, 1321, 1582 and 1897 wide.
-    // TeX takes the largest that is not wider than the base, MathML Core the smallest that is at
-    // least as wide. `abc` is 1405 wide: TeX takes 1321 (glyph 2315), here 1582 (glyph 2325); `ab`
-    // is 958 wide: 920 (2295) against 1101 (2305). Where the base is wider than the largest
-    // variant both take that one.
-    ("accent-widehat", "verified: wide hat variant 1582 (covers the base) vs TeX's 1321 (fits in it)"),
-    ("accent-widehat-two", "verified: wide hat variant 1101 (covers the base) vs TeX's 920 (fits in it)"),
+    // Wide accents take the variant TeX takes (the largest no wider than the base), and so match
+    // TeX; Temml's markup is not an accent, and takes the one that covers the base. The circumflex
+    // has variants 365, 645, 769, 920, 1101, 1321, 1582 and 1897 wide, the tildes slightly wider.
+    // pandoc's markup (see `KNOWN_DIFFERENCES`): `c` 14 units to the left, and for the tilde the
+    // accent glyph itself instead of a variant.
+    ("accent-widehat-pandoc", "verified: `c` at 958 vs 972, without the italic correction of `b`"),
+    ("accent-widetilde-pandoc", "verified: the unstretched tilde (U+0303 is not stretchy), and `c` at 958 vs 972"),
+    ("accent-widehat-temml", "verified: variant 1581 vs TeX's 1320, placed as an overscript (no `accent`)"),
+    ("accent-widetilde-temml", "verified: variant 1599 vs TeX's 1335, placed as an overscript (no `accent`)"),
+    ("accent-widecheck-temml", "verified: variant 1581 vs TeX's 1320, placed as an overscript (no `accent`)"),
+    ("accent-wideutilde-temml", "verified: variant 1599 vs TeX's 1335, placed as an underscript (no `accent`)"),
 ];
 
 #[derive(Debug, Clone, Copy)]

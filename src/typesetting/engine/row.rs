@@ -5,8 +5,8 @@ use super::lbox::{LBox, ScaledFont};
 use super::operator::OperatorProperties;
 use super::{Box_, Ctx, Engine, StretchSize};
 use crate::host::{
-    Form, MathComputedStyle, MathConstant, MathFont, MathGlyph, MathLayoutHost,
-    MathStyle,
+    Form, GlyphCode, MathComputedStyle, MathConstant, MathFont, MathGlyph, MathLayoutHost,
+    MathStyle, ShapeOptions, SizeVariants, Vector,
     parse_math_length,
 };
 
@@ -149,8 +149,23 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         let properties = self.operator_properties(node, ctx.form);
         let text = self.tree.text(node).unwrap_or_default().into_owned();
         let font = self.font(node, style);
-        let text = if ctx.accent_over {
-            self.accent_text(&font, &text, style, ctx)
+        let stretched_across = properties.stretchy
+            && (ctx.over_script || ctx.under_script)
+            && ctx.stretch.is_some_and(|stretch| stretch.width > 0.0);
+        let text = if ctx.accent_over || ctx.accent_under {
+            self.accent_text(&font, &text, style, ctx, properties.stretchy)
+        } else if stretched_across && !self.stretches_horizontally(&font, &text, style, ctx) {
+            // An over- or underscript stretched across its base that the font cannot stretch, such
+            // as `\widehat` written with U+02C6 and no `accent`: math fonts have stretch variants
+            // for the combining forms of accents, not for the spacing forms. Going beyond MathML
+            // Core, which stretches only the character as written, use the combining form if the
+            // font can stretch that.
+            let combining = self.accent_text(&font, &text, style, ctx, properties.stretchy);
+            if self.stretches_horizontally(&font, &combining, style, ctx) {
+                combining
+            } else {
+                text
+            }
         } else {
             text
         };
@@ -204,18 +219,57 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         }
     }
 
-    /// The text to draw for an accent over a base. Fonts draw the spacing forms of accents (`^`,
-    /// `~`, `¯`, `´`, `˙`, ...) and the arrows in their normal position on the line, not as
-    /// accents above a base, so they are replaced by the combining accents. Those have the right
-    /// shapes, sit higher (in Latin Modern Math `\u{304}` is 20 units above `¯`, `\u{301}` 35 above
-    /// `´`), and have the wide variants for stretching. Characters the font doesn't have are kept.
+    /// The text to draw for an accent over or under a base, or for an over- or underscript that
+    /// is stretched across it. Fonts draw the spacing forms of
+    /// accents (`^`, `~`, `¯`, `´`, `˙`, ...) and the arrows in their normal position on the line,
+    /// not as accents above a base, so they are replaced by the combining accents. Those have the
+    /// right shapes, sit higher (in Latin Modern Math `\u{304}` is 20 units above `¯`, `\u{301}` 35
+    /// above `´`), and have the wide variants for stretching. Characters the font doesn't have are
+    /// kept.
+    ///
+    /// Horizontal lines become the combining line on the side of the base they are drawn on:
+    /// U+0305 COMBINING OVERLINE above and U+0332 COMBINING LOW LINE below, as in the combining
+    /// character equivalences of MathML Core. Math fonts commonly have stretch variants for these
+    /// two and for none of the spacing lines, and MathML Core lists only U+0332 among the
+    /// characters that stretch horizontally, so converters write U+0332 for overlines as well.
+    /// A stretchy macron is an overline; a non-stretchy one (`\bar`) stays the short macron.
     fn accent_text(
         &self,
         font: &ScaledFont<T::Font>,
         text: &str,
         style: &MathComputedStyle,
         ctx: Ctx,
+        stretchy: bool,
     ) -> String {
+        let mut chars = text.chars();
+        let single = match (chars.next(), chars.next()) {
+            (Some(c), None) => Some(c),
+            _ => None,
+        };
+        let is_line = |c: char| {
+            matches!(c, '_' | '\u{203E}' | '\u{305}' | '\u{332}') || (c == '\u{AF}' && stretchy)
+        };
+        if let Some(c) = single.filter(|&c| is_line(c)) {
+            let line = if ctx.under_script { '\u{332}' } else { '\u{305}' };
+            if c == line {
+                return text.to_owned();
+            }
+            return self.if_drawable(font, line, text, style, ctx);
+        }
+        if ctx.under_script {
+            // the combining forms below the base
+            let replacement = match single {
+                Some('^' | '\u{2C6}') => '\u{32D}',  // circumflex below
+                Some('~' | '\u{2DC}') => '\u{330}',  // tilde below
+                Some('\u{2C7}') => '\u{32C}',        // caron below
+                Some('\u{2D8}') => '\u{32E}',        // breve below
+                Some('\u{2192}') => '\u{20EF}',      // right arrow below
+                Some('\u{2190}') => '\u{20EE}',      // left arrow below
+                Some('\u{2194}') => '\u{34D}',       // left right arrow below
+                _ => return text.to_owned(),
+            };
+            return self.if_drawable(font, replacement, text, style, ctx);
+        }
         let mut chars = text.chars();
         let replacement = match (chars.next(), chars.next()) {
             (Some('`'), None) => '\u{300}',                // grave
@@ -233,12 +287,70 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             (Some('\u{2194}'), None) => '\u{20E1}',     // left right arrow
             _ => return text.to_owned(),
         };
+        self.if_drawable(font, replacement, text, style, ctx)
+    }
+
+    /// Whether `text` is a single glyph that the font can stretch horizontally.
+    fn stretches_horizontally(
+        &self,
+        font: &ScaledFont<T::Font>,
+        text: &str,
+        style: &MathComputedStyle,
+        ctx: Ctx,
+    ) -> bool {
+        match font.font.shape(text, Self::shape_options(style, ctx)).as_slice() {
+            [glyph] => glyph.glyph_code != 0 && font.font.is_stretchable(glyph.glyph_code, true),
+            _ => false,
+        }
+    }
+
+    /// `replacement` if the font has a glyph for it, else `text` unchanged.
+    fn if_drawable(
+        &self,
+        font: &ScaledFont<T::Font>,
+        replacement: char,
+        text: &str,
+        style: &MathComputedStyle,
+        ctx: Ctx,
+    ) -> String {
         let replacement = replacement.to_string();
         let glyphs = font.font.shape(&replacement, Self::shape_options(style, ctx));
         match glyphs.as_slice() {
             [glyph] if glyph.glyph_code != 0 => replacement,
             _ => text.to_owned(),
         }
+    }
+
+    /// The variant of a stretchy accent as TeX chooses it (The TeXbook, Appendix G, rule 12, and
+    /// LuaTeX for OpenType fonts): the largest of the glyph and its size variants that is no wider
+    /// than the base, so an accent never sticks out beyond a base it could fit. MathML Core instead
+    /// takes the smallest variant that covers the base, so a wide hat over a single letter is wider
+    /// than the letter, and over a few letters it overshoots by up to one variant. We deliberately
+    /// follow TeX here.
+    ///
+    /// `None` leaves the choice to [`stretch`](crate::host::MathFont::stretch): when the font has a
+    /// glyph assembly (arrows and bars, which TeX also builds to the width of the base), when no
+    /// variant is wider than the base (then both take the largest), or when the font does not
+    /// report its variants.
+    fn tex_accent_variant(
+        &self,
+        font: &ScaledFont<T::Font>,
+        glyph: GlyphCode,
+        target: i32,
+        options: ShapeOptions,
+    ) -> Option<TexAccent> {
+        let SizeVariants { variants, has_assembly } = font.font.size_variants(glyph, true);
+        if has_assembly || !variants.iter().any(|&(_, advance)| advance > target) {
+            return None;
+        }
+        Some(
+            match variants.iter().rev().find(|&&(_, advance)| advance <= target) {
+                Some(&(variant, _)) if variant != glyph => {
+                    TexAccent::Variant(font.font.glyph(variant, options))
+                }
+                _ => TexAccent::Base,
+            },
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -273,6 +385,17 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             let target = font.units(needed_width);
             let too_narrow = base.advance_width.max(base.extents.width) < target;
             let is_bar = fallback::is_bar(&text);
+            if (ctx.accent_over || ctx.accent_under) && !is_bar {
+                match self.tex_accent_variant(&font, base_glyph, target, options) {
+                    Some(TexAccent::Base) => return self.layout_text(node, &text, style, ctx),
+                    Some(TexAccent::Variant(glyph)) => {
+                        let mut accent = LBox::glyphs(font.run(node, vec![(Vector::default(), glyph)]));
+                        accent.metrics.italic_correction = glyph.italic_correction as f32 * font.scale;
+                        return accent;
+                    }
+                    None => {}
+                }
+            }
             if font.font.is_stretchable(base_glyph, true) {
                 let glyph = base_glyph;
                 let (parts, italic_correction) =
@@ -317,6 +440,14 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
 
         self.layout_text(node, &text, style, ctx)
     }
+}
+
+/// What [`tex_accent_variant`](Engine::tex_accent_variant) chose.
+enum TexAccent {
+    /// The accent glyph itself, as for a non-stretchy accent.
+    Base,
+    /// A size variant.
+    Variant(MathGlyph),
 }
 
 /// A combining mark with nothing before it to attach to (an accent drawn on its own, or the
