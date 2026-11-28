@@ -31,9 +31,9 @@ pub fn parse<R: BufRead>(input: R) -> Result<MathDocument> {
     let mut top_level: Vec<NodeId> = Vec::new();
 
     loop {
-        let event = reader.read_event_into(&mut buffer).map_err(|error| {
-            ParsingError::at(reader.error_position(), ErrorType::XmlError(error))
-        })?;
+        let event = reader
+            .read_event_into(&mut buffer)
+            .map_err(|error| ParsingError::at(reader.error_position(), ErrorType::XmlError(error)))?;
         match event {
             Event::Start(ref element) => {
                 if let Some(token) = stack.last() {

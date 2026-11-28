@@ -1,4 +1,5 @@
-use super::operator::{Flags, Form};
+use super::operator::{Form, Flags};
+
 
 pub type Entry = _Entry<Flags>;
 
@@ -26,6 +27,7 @@ impl<T: Default> std::default::Default for _Entry<T> {
 impl<T: std::cmp::Eq> Ord for _Entry<T> {
     fn cmp(&self, other: &_Entry<T>) -> std::cmp::Ordering {
         self.character.cmp(&other.character)
+
     }
 }
 
@@ -1261,12 +1263,10 @@ mod tests {
         assert_eq!(hat.form, Form::Postfix);
         assert!(hat.flags.contains(Flags::STRETCHY));
         assert_eq!(find_entry('^', Form::Infix).unwrap().form, Form::Infix);
-        assert!(
-            find_entry('\u{2211}', Form::Postfix)
-                .unwrap()
-                .flags
-                .contains(Flags::from_bits(LARGEOP).unwrap())
-        );
+        assert!(find_entry('\u{2211}', Form::Postfix)
+                    .unwrap()
+                    .flags
+                    .contains(Flags::from_bits(LARGEOP).unwrap()));
     }
 
     /// Entries of MathML Core's table (see `resources/generate_operator_dict.py`), with the values
@@ -1296,18 +1296,10 @@ mod tests {
     /// no space.
     #[test]
     fn large_operators_have_a_thin_space_on_both_sides() {
-        let large: Vec<_> = DICTIONARY
-            .iter()
-            .filter(|e| e.flags & LARGEOP != 0)
-            .collect();
+        let large: Vec<_> = DICTIONARY.iter().filter(|e| e.flags & LARGEOP != 0).collect();
         assert!(large.len() > 40);
         for entry in large {
-            assert_eq!(
-                (entry.lspace, entry.rspace),
-                (3, 3),
-                "{:?}",
-                entry.character
-            );
+            assert_eq!((entry.lspace, entry.rspace), (3, 3), "{:?}", entry.character);
         }
     }
 }

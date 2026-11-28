@@ -213,7 +213,12 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             bar(0.0, -axis + thickness / 2.0, width, thickness);
         }
         if notation.vertical_strike {
-            bar((width - thickness) / 2.0, descent, thickness, height);
+            bar(
+                (width - thickness) / 2.0,
+                descent,
+                thickness,
+                height,
+            );
         }
         let mut line = |from: Point, dx: f32, dy: f32| {
             let mut line = LBox::line(dx, dy, thickness);

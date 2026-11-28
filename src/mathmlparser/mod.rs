@@ -60,10 +60,7 @@ mod tests {
             doc.node(token).text.clone().unwrap()
         };
         assert_eq!(token_text("<mtext>a &lt; b &amp; c</mtext>"), "a < b & c");
-        assert_eq!(
-            token_text("<mtext>if &amp;\n  only</mtext>"),
-            "if &\n  only"
-        );
+        assert_eq!(token_text("<mtext>if &amp;\n  only</mtext>"), "if &\n  only");
         assert_eq!(token_text("<mtext>  &amp;  </mtext>"), "&");
         assert_eq!(token_text("<mi>\n  x\n</mi>"), "x");
         assert_eq!(token_text("<mtext>a<!-- c --> b</mtext>"), "a b");
@@ -80,11 +77,8 @@ mod tests {
 
     #[test]
     fn mfenced_expands_to_a_row() {
-        let doc = parse(
-            r#"<mfenced open="[" separators=";,"><mi>a</mi><mi>b</mi><mi>c</mi></mfenced>"#
-                .as_bytes(),
-        )
-        .unwrap();
+        let doc = parse(r#"<mfenced open="[" separators=";,"><mi>a</mi><mi>b</mi><mi>c</mi></mfenced>"#.as_bytes())
+            .unwrap();
         let row = doc.node(doc.root().unwrap()).children[0];
         assert_eq!(doc.node(row).element, MathElement::Mrow);
         let text = |id: usize| doc.node(id).text.clone().unwrap();
@@ -95,10 +89,8 @@ mod tests {
 
     #[test]
     fn mfenced_with_empty_fences_and_no_separators() {
-        let doc = parse(
-            r#"<mfenced open="" close="" separators=""><mi>a</mi><mi>b</mi></mfenced>"#.as_bytes(),
-        )
-        .unwrap();
+        let doc = parse(r#"<mfenced open="" close="" separators=""><mi>a</mi><mi>b</mi></mfenced>"#.as_bytes())
+            .unwrap();
         let row = doc.node(doc.root().unwrap()).children[0];
         assert_eq!(doc.node(row).children.len(), 2);
     }
