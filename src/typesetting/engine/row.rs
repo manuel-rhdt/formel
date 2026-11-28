@@ -5,16 +5,10 @@ use super::lbox::{LBox, ScaledFont};
 use super::operator::OperatorProperties;
 use super::{Box_, Ctx, Engine, StretchSize};
 use crate::host::{
-    Form, MathComputedStyle, MathConstant, MathElement, MathFont, MathGlyph, MathLayoutHost,
-    MathStyle,
+    Form, GlyphCode, MathComputedStyle, MathConstant, MathFont, MathGlyph, MathLayoutHost,
+    MathStyle, ShapeOptions, SizeVariants, Vector,
     parse_math_length,
 };
-use crate::mathmlparser::Flags;
-use crate::mathmlparser::operator_dict;
-
-/// The space after a function application, as a fraction of the font size (3/18 em, TeX's
-/// thin space).
-const THIN_SPACE: f32 = 3.0 / 18.0;
 
 impl<'t, T: MathLayoutHost> Engine<'t, T> {
     /// Lays out `children` of `node` horizontally (MathML Core 3.3.1), with operator spacing and
@@ -33,6 +27,9 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             .map(|(i, &child)| {
                 let form = if Some(child) == core_child {
                     ctx.form
+                } else if self.follows_implicit_function_application(children, i) {
+                    // TeX: a binary operator after an operator name is a sign (see `function`)
+                    Form::Prefix
                 } else if in_flow.len() > 1 && in_flow.first() == Some(&i) {
                     Form::Prefix
                 } else if in_flow.len() > 1 && in_flow.last() == Some(&i) {
@@ -77,46 +74,18 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             boxes[i] = Some(self.layout_node(children[i], child_ctx));
         }
 
+        let function_spaces = self.function_application_spaces(children);
         let mut cursor = 0.0;
         let mut previous_italic_correction = 0.0;
         let mut row = Vec::with_capacity(children.len());
-        // Whether the last child placed was a function application that still owes its space.
-        let mut owes_function_space = false;
         for (i, child_box) in boxes.into_iter().enumerate() {
             let mut child_box = child_box.expect("every child was laid out");
-            // A row that ends with an unpaid function application says so on its own box.
-            let owes_from_box = child_box.metrics.ends_with_function_application;
-            let (lspace, mut rspace) = match properties[i] {
+            let (lspace, rspace) = match properties[i] {
                 Some(p) if self.applies_operator_spacing(children[i]) => (p.lspace, p.rspace),
-                _ => (0.0, 0.0),
+                Some(_) => self.explicit_operator_spacing(children[i]),
+                None => (0.0, 0.0),
             };
-            if self.is_function_application(children[i])
-                && self.applies_operator_spacing(children[i])
-                && children.get(i + 1).is_some_and(|&next| !self.starts_with_fence(next))
-            {
-                // `sin x`: a thin space after the function, but none before an opening fence
-                // as in `sin(x)`. An explicit `rspace` wins.
-                if self.tree.operator_overrides(children[i]).rspace.is_none() {
-                    rspace = rspace.max(THIN_SPACE * self.tree.style(children[i]).font_size);
-                }
-            }
-            // The previous child was a row that ended with a function application: its space is
-            // owed here, before this child, unless this child starts with an opening fence.
-            if owes_function_space
-                && !self.starts_with_fence(children[i])
-                && self.applies_operator_spacing(children[i])
-            {
-                cursor += THIN_SPACE * self.tree.style(children[i]).font_size;
-            }
-            // An explicit `rspace` is the author's answer: whatever it says has already been
-            // applied above, so nothing is owed.
-            let explicit_rspace = self.tree.operator_overrides(children[i]).rspace.is_some();
-            owes_function_space = owes_from_box
-                || (self.is_function_application(children[i])
-                    && self.applies_operator_spacing(children[i])
-                    && rspace == 0.0
-                    && !explicit_rspace);
-            cursor += lspace;
+            cursor += function_spaces[i] + lspace;
             // MathML Core 3.3.1.2: a child is slanted if it is not an embellished operator and has
             // an italic correction. The one before a slanted child is dropped, an operator is never
             // slanted: the correction of a large operator (the integral sign has a big one) is
@@ -135,47 +104,31 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             row.push(child_box);
         }
 
-        // A row that ends with a row that ends with a function application: the flag keeps
-        // travelling up until something follows it.
-        let nested_owes = row.last().is_some_and(|box_| box_.metrics.ends_with_function_application);
         let mut row_box = LBox::boxes(row);
         row_box.metrics.advance = row_box.metrics.advance.max(cursor);
-        row_box.metrics.ends_with_function_application = owes_function_space || nested_owes;
         row_box
     }
 
-    /// Whether `node` is the invisible function application operator U+2061.
-    fn is_function_application(&self, node: T::NodeId) -> bool {
-        self.element(node) == Some(MathElement::Mo)
-            && self.tree.text(node).is_some_and(|text| text == "\u{2061}")
-    }
 
-    /// Whether the first thing drawn by `node` is an opening fence, looking through rows and
-    /// similar wrappers.
-    fn starts_with_fence(&self, node: T::NodeId) -> bool {
-        use MathElement::*;
-        match self.element(node) {
-            Some(Mo) => {
-                let mut chars = self.tree.text(node).unwrap_or_default().chars().collect::<Vec<_>>();
-                match (chars.pop(), chars.is_empty()) {
-                    (Some(c), true) => operator_dict::find_entry(c, Form::Prefix).is_some_and(
-                        |entry| entry.form == Form::Prefix && entry.flags.contains(Flags::FENCE),
-                    ),
-                    _ => false,
-                }
-            }
-            Some(Mrow | Mstyle | Mpadded | Mphantom | Semantics) => self
-                .tree
-                .children(node)
-                .find(|&child| !self.is_space_like(child))
-                .is_some_and(|first| self.starts_with_fence(first)),
-            _ => false,
-        }
-    }
 
-    /// Operators get their lspace/rspace except in scripts (`math-depth` > 0), as in TeX.
+    /// Operators get the lspace/rspace of the operator dictionary except in scripts
+    /// (`math-depth` > 0), as in TeX, where the spaces of binary operators and relations vanish
+    /// in scripts. Explicit `lspace`/`rspace` attributes apply everywhere (see
+    /// [`explicit_operator_spacing`](Self::explicit_operator_spacing)).
     fn applies_operator_spacing(&self, embellished_op: T::NodeId) -> bool {
         self.tree.style(embellished_op).math_depth <= 0
+    }
+
+    /// The `lspace` and `rspace` attributes of the core operator of `embellished_op` (0 where
+    /// absent). In scripts, these are the only spacing an operator gets: a converter that writes
+    /// them means them (math-core writes the thin space after `\sin` in `x_{\sin x}` this way,
+    /// and TeX keeps that space in scripts).
+    fn explicit_operator_spacing(&self, embellished_op: T::NodeId) -> (f32, f32) {
+        let Some(op) = self.core_operator(embellished_op) else {
+            return (0.0, 0.0);
+        };
+        let overrides = self.tree.operator_overrides(op);
+        (overrides.lspace.unwrap_or(0.0), overrides.rspace.unwrap_or(0.0))
     }
 
     pub(crate) fn layout_text(
@@ -216,8 +169,23 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         let properties = self.operator_properties(node, ctx.form);
         let text = self.tree.text(node).unwrap_or_default().into_owned();
         let font = self.font(node, style);
-        let text = if ctx.accent_over {
-            self.accent_text(&font, &text, style, ctx)
+        let stretched_across = properties.stretchy
+            && (ctx.over_script || ctx.under_script)
+            && ctx.stretch.is_some_and(|stretch| stretch.width > 0.0);
+        let text = if ctx.accent_over || ctx.accent_under {
+            self.accent_text(&font, &text, style, ctx, properties.stretchy)
+        } else if stretched_across && !self.stretches_horizontally(&font, &text, style, ctx) {
+            // An over- or underscript stretched across its base that the font cannot stretch, such
+            // as `\widehat` written with U+02C6 and no `accent`: math fonts have stretch variants
+            // for the combining forms of accents, not for the spacing forms. Going beyond MathML
+            // Core, which stretches only the character as written, use the combining form if the
+            // font can stretch that.
+            let combining = self.accent_text(&font, &text, style, ctx, properties.stretchy);
+            if self.stretches_horizontally(&font, &combining, style, ctx) {
+                combining
+            } else {
+                text
+            }
         } else {
             text
         };
@@ -231,12 +199,37 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                     stretch.ascent + stretch.descent
                 };
                 let mut needed_height = needed_height;
-                if let Some(min) = properties.minsize {
+                // MathML Core 3.2.4.3: percentages are relative to the height of the glyph
+                let overrides = self.tree.operator_overrides(node);
+                let glyph_height = || {
+                    let shaped = font.font.shape(&text, Self::shape_options(style, ctx));
+                    shaped
+                        .first()
+                        .map_or(0.0, |g| g.extents.height() as f32 * font.scale)
+                };
+                let minsize = properties
+                    .minsize
+                    .or_else(|| overrides.minsize_fraction.map(|f| f * glyph_height()));
+                let maxsize = properties
+                    .maxsize
+                    .or_else(|| overrides.maxsize_fraction.map(|f| f * glyph_height()));
+                if let Some(min) = minsize {
                     needed_height = needed_height.max(min);
                 }
-                if let Some(max) = properties.maxsize {
-                    needed_height = needed_height.min(max);
+                if let Some(max) = maxsize {
+                    needed_height = needed_height.min(max.max(minsize.unwrap_or(0.0)));
                 }
+                // TeX's tolerance for delimiters (The TeXbook, Appendix G, rule 19, with plain TeX's
+                // \delimiterfactor=901 and \delimitershortfall=5pt): a delimiter may fall short of
+                // the size it should cover by 9.9%, but by no more than 0.5em. MathML Core takes
+                // the smallest variant that covers the size; we deliberately follow TeX. Fonts draw
+                // their variants just under round sizes (Latin Modern's parentheses are 1195, 1793,
+                // 2393 and 2991 units for \big to \Bigg at 1.2, 1.8, 2.4 and 3 em), so the Core
+                // rule takes one variant larger than TeX, for \big as well as for \left( … \right)
+                // around a fraction. (TeX's shortfall is 5pt whatever the style; here it is 0.5em of
+                // the operator's own font size, which is the same at the size of the text.)
+                let shortfall = 0.5 * style.font_size;
+                needed_height = (needed_height * 0.901).max(needed_height - shortfall);
                 self.layout_stretchy(
                     node,
                     &text,
@@ -271,18 +264,57 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         }
     }
 
-    /// The text to draw for an accent over a base. Fonts draw the spacing forms of accents (`^`,
-    /// `~`, `¯`, `´`, `˙`, ...) and the arrows in their normal position on the line, not as
-    /// accents above a base, so they are replaced by the combining accents. Those have the right
-    /// shapes, sit higher (in Latin Modern Math `\u{304}` is 20 units above `¯`, `\u{301}` 35 above
-    /// `´`), and have the wide variants for stretching. Characters the font doesn't have are kept.
+    /// The text to draw for an accent over or under a base, or for an over- or underscript that
+    /// is stretched across it. Fonts draw the spacing forms of
+    /// accents (`^`, `~`, `¯`, `´`, `˙`, ...) and the arrows in their normal position on the line,
+    /// not as accents above a base, so they are replaced by the combining accents. Those have the
+    /// right shapes, sit higher (in Latin Modern Math `\u{304}` is 20 units above `¯`, `\u{301}` 35
+    /// above `´`), and have the wide variants for stretching. Characters the font doesn't have are
+    /// kept.
+    ///
+    /// Horizontal lines become the combining line on the side of the base they are drawn on:
+    /// U+0305 COMBINING OVERLINE above and U+0332 COMBINING LOW LINE below, as in the combining
+    /// character equivalences of MathML Core. Math fonts commonly have stretch variants for these
+    /// two and for none of the spacing lines, and MathML Core lists only U+0332 among the
+    /// characters that stretch horizontally, so converters write U+0332 for overlines as well.
+    /// A stretchy macron is an overline; a non-stretchy one (`\bar`) stays the short macron.
     fn accent_text(
         &self,
         font: &ScaledFont<T::Font>,
         text: &str,
         style: &MathComputedStyle,
         ctx: Ctx,
+        stretchy: bool,
     ) -> String {
+        let mut chars = text.chars();
+        let single = match (chars.next(), chars.next()) {
+            (Some(c), None) => Some(c),
+            _ => None,
+        };
+        let is_line = |c: char| {
+            matches!(c, '_' | '\u{203E}' | '\u{305}' | '\u{332}') || (c == '\u{AF}' && stretchy)
+        };
+        if let Some(c) = single.filter(|&c| is_line(c)) {
+            let line = if ctx.under_script { '\u{332}' } else { '\u{305}' };
+            if c == line {
+                return text.to_owned();
+            }
+            return self.if_drawable(font, line, text, style, ctx);
+        }
+        if ctx.under_script {
+            // the combining forms below the base
+            let replacement = match single {
+                Some('^' | '\u{2C6}') => '\u{32D}',  // circumflex below
+                Some('~' | '\u{2DC}') => '\u{330}',  // tilde below
+                Some('\u{2C7}') => '\u{32C}',        // caron below
+                Some('\u{2D8}') => '\u{32E}',        // breve below
+                Some('\u{2192}') => '\u{20EF}',      // right arrow below
+                Some('\u{2190}') => '\u{20EE}',      // left arrow below
+                Some('\u{2194}') => '\u{34D}',       // left right arrow below
+                _ => return text.to_owned(),
+            };
+            return self.if_drawable(font, replacement, text, style, ctx);
+        }
         let mut chars = text.chars();
         let replacement = match (chars.next(), chars.next()) {
             (Some('`'), None) => '\u{300}',                // grave
@@ -300,12 +332,70 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             (Some('\u{2194}'), None) => '\u{20E1}',     // left right arrow
             _ => return text.to_owned(),
         };
+        self.if_drawable(font, replacement, text, style, ctx)
+    }
+
+    /// Whether `text` is a single glyph that the font can stretch horizontally.
+    fn stretches_horizontally(
+        &self,
+        font: &ScaledFont<T::Font>,
+        text: &str,
+        style: &MathComputedStyle,
+        ctx: Ctx,
+    ) -> bool {
+        match font.font.shape(text, Self::shape_options(style, ctx)).as_slice() {
+            [glyph] => glyph.glyph_code != 0 && font.font.is_stretchable(glyph.glyph_code, true),
+            _ => false,
+        }
+    }
+
+    /// `replacement` if the font has a glyph for it, else `text` unchanged.
+    fn if_drawable(
+        &self,
+        font: &ScaledFont<T::Font>,
+        replacement: char,
+        text: &str,
+        style: &MathComputedStyle,
+        ctx: Ctx,
+    ) -> String {
         let replacement = replacement.to_string();
         let glyphs = font.font.shape(&replacement, Self::shape_options(style, ctx));
         match glyphs.as_slice() {
             [glyph] if glyph.glyph_code != 0 => replacement,
             _ => text.to_owned(),
         }
+    }
+
+    /// The variant of a stretchy accent as TeX chooses it (The TeXbook, Appendix G, rule 12, and
+    /// LuaTeX for OpenType fonts): the largest of the glyph and its size variants that is no wider
+    /// than the base, so an accent never sticks out beyond a base it could fit. MathML Core instead
+    /// takes the smallest variant that covers the base, so a wide hat over a single letter is wider
+    /// than the letter, and over a few letters it overshoots by up to one variant. We deliberately
+    /// follow TeX here.
+    ///
+    /// `None` leaves the choice to [`stretch`](crate::host::MathFont::stretch): when the font has a
+    /// glyph assembly (arrows and bars, which TeX also builds to the width of the base), when no
+    /// variant is wider than the base (then both take the largest), or when the font does not
+    /// report its variants.
+    fn tex_accent_variant(
+        &self,
+        font: &ScaledFont<T::Font>,
+        glyph: GlyphCode,
+        target: i32,
+        options: ShapeOptions,
+    ) -> Option<TexAccent> {
+        let SizeVariants { variants, has_assembly } = font.font.size_variants(glyph, true);
+        if has_assembly || !variants.iter().any(|&(_, advance)| advance > target) {
+            return None;
+        }
+        Some(
+            match variants.iter().rev().find(|&&(_, advance)| advance <= target) {
+                Some(&(variant, _)) if variant != glyph => {
+                    TexAccent::Variant(font.font.glyph(variant, options))
+                }
+                _ => TexAccent::Base,
+            },
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -340,6 +430,17 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             let target = font.units(needed_width);
             let too_narrow = base.advance_width.max(base.extents.width) < target;
             let is_bar = fallback::is_bar(&text);
+            if (ctx.accent_over || ctx.accent_under) && !is_bar {
+                match self.tex_accent_variant(&font, base_glyph, target, options) {
+                    Some(TexAccent::Base) => return self.layout_text(node, &text, style, ctx),
+                    Some(TexAccent::Variant(glyph)) => {
+                        let mut accent = LBox::glyphs(font.run(node, vec![(Vector::default(), glyph)]));
+                        accent.metrics.italic_correction = glyph.italic_correction as f32 * font.scale;
+                        return accent;
+                    }
+                    None => {}
+                }
+            }
             if font.font.is_stretchable(base_glyph, true) {
                 let glyph = base_glyph;
                 let (parts, italic_correction) =
@@ -384,6 +485,14 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
 
         self.layout_text(node, &text, style, ctx)
     }
+}
+
+/// What [`tex_accent_variant`](Engine::tex_accent_variant) chose.
+enum TexAccent {
+    /// The accent glyph itself, as for a non-stretchy accent.
+    Base,
+    /// A size variant.
+    Variant(MathGlyph),
 }
 
 /// A combining mark with nothing before it to attach to (an accent drawn on its own, or the

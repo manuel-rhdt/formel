@@ -204,7 +204,7 @@ fn assert_close(a: f32, b: f32) {
     assert!((a - b).abs() < 1e-3, "{} != {}", a, b);
 }
 
-use MathElement::{Math, Mfrac, Mi, Mn, Mo, Mrow, Mroot, Mspace, Msqrt, Msup, Mtable, Mtd, Mtr, Munderover};
+use MathElement::{Math, Mfrac, Mi, Mn, Mo, Mrow, Mroot, Mspace, Msqrt, Msup, Mtable, Mtd, Mtr, Munder, Munderover};
 
 #[test]
 fn padding_and_border_inflate_the_box() {
@@ -702,11 +702,12 @@ fn menclose_defaults_to_longdiv_and_strikes_add_no_space() {
     assert_eq!(doc.layout(enclose).fragments.len(), 2);
     let (doc, enclose, content) = enclosed(Some("updiagonalstrike horizontalstrike"));
     assert_eq!(doc.layout(enclose).size, doc.layout(content).size);
-    assert!(doc
-        .layout(enclose)
-        .fragments
-        .iter()
-        .any(|f| matches!(f, Fragment::Line { .. })));
+    assert!(
+        doc.layout(enclose)
+            .fragments
+            .iter()
+            .any(|f| matches!(f, Fragment::Line { .. }))
+    );
 }
 
 #[test]
@@ -824,10 +825,8 @@ fn spanned_table(doc: &mut Doc, rows: &[Vec<(Id, u32, u32)>]) -> (Id, Vec<Id>) {
         }
         row_ids.push(doc.el(Mtr, &row_cells));
     }
-    let table = doc.el(Mtable, &row_ids);
     // MathML Core tables have no spacing between cells.
-    doc.set_attr(table, "columnspacing", "0");
-    doc.set_attr(table, "rowspacing", "0");
+    let table = doc.el(Mtable, &row_ids);
     (table, cells)
 }
 
@@ -860,7 +859,22 @@ fn squares(doc: &mut Doc, sizes: &[(f32, f32)]) -> Vec<Id> {
     sizes.iter().map(|&(w, d)| px_space(doc, w, 0.0, d)).collect()
 }
 
-/// table-001: cells of 2x2, 4x3 and 3x4 tables are in reading order.
+/// An `<mtd>` styled as the MathML Core UA style sheet does: `padding: 0.5ex 0.4em`, with 1ex
+/// approximated as 0.5em as in the standalone style resolver.
+fn ua_cell(doc: &mut Doc, content: Id) -> Id {
+    let mtd = doc.el(Mtd, &[content]);
+    let em = doc.style_mut(mtd).font_size;
+    doc.style_mut(mtd).padding = Edges {
+        top: 0.25 * em,
+        right: 0.4 * em,
+        bottom: 0.25 * em,
+        left: 0.4 * em,
+    };
+    mtd
+}
+
+/// table-001: cells of 2x2, 4x3 and 3x4 tables are in reading order. The cells carry the UA
+/// padding, which is the only space between them.
 #[test]
 fn wpt_table_001_basic_layout() {
     for (columns, rows) in [(2, 2), (4, 3), (3, 4)] {
@@ -872,7 +886,7 @@ fn wpt_table_001_basic_layout() {
             let mut tds = Vec::new();
             for _ in 0..columns {
                 let space = px_space(&mut doc, 20.0, 10.0, 0.0);
-                tds.push(doc.el(Mtd, &[space]));
+                tds.push(ua_cell(&mut doc, space));
                 spaces.push(space);
             }
             trs.push(doc.el(Mtr, &tds));
@@ -1267,7 +1281,15 @@ fn ascii_accents_are_replaced_by_combining_accents() {
         let drawn = |is_accent: bool| {
             let mut doc = Doc::new();
             let base = doc.tok(Mi, "x");
-            let (_, mo) = accent_over(&mut doc, base, plain, is_accent);
+            let mo = doc.tok(Mo, plain);
+            // not stretchy: then only `accent` decides
+            doc.set_attr(mo, "stretchy", "false");
+            let mover = doc.el(Mover, &[base, mo]);
+            if is_accent {
+                doc.set_attr(mover, "accent", "true");
+            }
+            let root = doc.el(Math, &[mover]);
+            doc.run(root);
             doc.glyph_ids(mo)
         };
         // without `accent`, the character is an ordinary operator and is left alone
@@ -1283,8 +1305,10 @@ fn ascii_accents_are_replaced_by_combining_accents() {
     assert_eq!(drawn("^"), drawn("\u{302}"));
 }
 
+/// Under a base, an accent becomes its combining form below (U+0330 for `~`), never the form
+/// above it.
 #[test]
-fn accents_under_a_base_are_not_replaced() {
+fn accents_under_a_base_are_not_replaced_by_the_forms_above() {
     let mut doc = Doc::new();
     let base = doc.tok(Mi, "x");
     let mo = doc.tok(Mo, "~");
@@ -1300,6 +1324,47 @@ fn accents_under_a_base_are_not_replaced() {
     let root = other.el(Math, &[munder]);
     other.run(root);
     assert_ne!(doc.glyph_ids(mo), other.glyph_ids(mo2));
+    let mut below = Doc::new();
+    let base = below.tok(Mi, "x");
+    let mo3 = below.tok(Mo, "\u{330}");
+    // `~` is stretchy by the operator dictionary, a bare U+0330 is not
+    below.set_attr(mo3, "stretchy", "true");
+    let munder = below.el(MathElement::Munder, &[base, mo3]);
+    below.set_attr(munder, "accentunder", "true");
+    let root = below.el(Math, &[munder]);
+    below.run(root);
+    assert_eq!(doc.glyph_ids(mo), below.glyph_ids(mo3));
+}
+
+/// Over- and underscripts stretched across their base without `accent`, as Temml writes
+/// `\widehat`, use the combining form when the font can stretch only that, and keep a character
+/// the font can stretch itself (the arrows). A narrow accent (`\hat`, not stretchy) is untouched.
+#[test]
+fn stretched_scripts_use_the_stretchable_combining_form() {
+    let drawn = |text: &str, accent: bool, stretchy: bool| {
+        let mut doc = Doc::new();
+        let letters: Vec<Id> = "abcdef".chars().map(|c| doc.tok(Mi, &c.to_string())).collect();
+        let base = doc.el(Mrow, &letters);
+        let mo = doc.tok(Mo, text);
+        doc.set_attr(mo, "stretchy", if stretchy { "true" } else { "false" });
+        let mover = doc.el(Mover, &[base, mo]);
+        if accent {
+            doc.set_attr(mover, "accent", "true");
+        }
+        let root = doc.el(Math, &[mover]);
+        doc.run(root);
+        (doc.glyph_ids(mo), doc.layout(mo).size.width, doc.layout(base).size.width)
+    };
+    // `\widehat` without `accent` stretches like U+0302
+    let (spacing, width, base_width) = drawn("\u{2C6}", false, true);
+    assert_eq!(spacing, drawn("\u{302}", false, true).0);
+    assert!(width > 0.6 * base_width, "{width} is most of {base_width}");
+    // the font stretches the spacing arrow itself: not replaced
+    assert_ne!(drawn("\u{2192}", false, true).0, drawn("\u{20D7}", false, true).0);
+    // `\hat` stays the narrow accent
+    let (hat, hat_width, _) = drawn("\u{2C6}", true, false);
+    assert_eq!(hat, drawn("\u{302}", true, false).0);
+    assert!(hat_width < 0.3 * base_width, "{hat_width} is narrow");
 }
 
 #[test]
@@ -1319,18 +1384,73 @@ fn wide_accents_stretch_to_the_width_of_the_base() {
     assert!(narrow.layout(small_hat).size.width < hat_width);
 }
 
-/// MathML Core 5.3.2: a stretchy glyph is the first size variant that is at least as large as
-/// the target, so a wide accent is not narrower than a base it can cover.
+/// A stretchy accent takes the variant TeX takes: the largest that is no wider than the base.
+/// MathML Core (5.3.2) takes the first that covers the base; formel deviates on purpose.
 #[test]
-fn stretching_picks_the_first_variant_that_is_large_enough() {
+fn stretchy_accents_take_the_largest_variant_that_fits_the_base() {
     let mut doc = Doc::new();
     let h = doc.tok(Mi, "H");
     let (_, hat) = accent_over(&mut doc, h, "^", true);
     let base_width = doc.layout(h).size.width;
     let hat_width = doc.layout(hat).size.width;
+    assert!(hat_width <= base_width, "{hat_width} fits in {base_width}");
+    // a size variant, not the plain accent
+    let mut plain = Doc::new();
+    let h = plain.tok(Mi, "H");
+    let mo = plain.tok(Mo, "\u{302}");
+    plain.set_attr(mo, "stretchy", "false");
+    let mover = plain.el(Mover, &[h, mo]);
+    plain.set_attr(mover, "accent", "true");
+    let root = plain.el(Math, &[mover]);
+    plain.run(root);
+    assert!(hat_width > plain.layout(mo).size.width);
+}
+
+/// Stretchy scripts that are not accents keep the rule of MathML Core 5.3.2: the first size
+/// variant that is at least as wide as the base.
+#[test]
+fn stretchy_scripts_take_the_first_variant_that_covers_the_base() {
+    let mut doc = Doc::new();
+    let h = doc.tok(Mi, "H");
+    let (_, hat) = accent_over(&mut doc, h, "^", false);
+    let base_width = doc.layout(h).size.width;
+    let hat_width = doc.layout(hat).size.width;
     assert!(hat_width >= base_width, "{hat_width} covers {base_width}");
     // but it is the smallest such variant: not wider than twice the base
     assert!(hat_width < 2.0 * base_width);
+}
+
+/// As in MathML 3, an `accent` attribute on the core operator of the script makes it an accent
+/// when the under/over element has no `accent`/`accentunder` of its own, which wins if present.
+/// MathML Core reads only the latter.
+#[test]
+fn accent_on_the_operator_makes_an_accent() {
+    // (accent on the mover, accent on the mo, under) -> the script's rectangle
+    let script = |on_mover: Option<&str>, on_mo: Option<&str>, under: bool| {
+        let mut doc = Doc::new();
+        let base = doc.tok(Mi, "x");
+        let mo = doc.tok(Mo, "\u{2192}");
+        if let Some(value) = on_mo {
+            doc.set_attr(mo, "accent", value);
+        }
+        // embellished: the core operator counts
+        let script = doc.el(Mrow, &[mo]);
+        let element = doc.el(if under { Munder } else { Mover }, &[base, script]);
+        if let Some(value) = on_mover {
+            doc.set_attr(element, if under { "accentunder" } else { "accent" }, value);
+        }
+        let root = doc.el(Math, &[element]);
+        doc.run(root);
+        doc.absolute_rect(root, mo)
+    };
+    for under in [false, true] {
+        let accent = script(Some("true"), None, under);
+        let not_accent = script(None, None, under);
+        assert_ne!(accent, not_accent);
+        assert_eq!(script(None, Some("true"), under), accent);
+        assert_eq!(script(Some("false"), Some("true"), under), not_accent);
+        assert_eq!(script(None, Some("false"), under), not_accent);
+    }
 }
 
 /// Row `sin <op> <next>`; returns (sin, next, root) after layout.
@@ -1350,63 +1470,124 @@ fn gap(doc: &Doc, left: Id, right: Id) -> f32 {
     doc.absolute_rect(root, right).origin.x - doc.absolute_rect(root, left).right()
 }
 
-#[test]
-fn function_application_adds_a_thin_space() {
-    let x = |doc: &mut Doc| doc.tok(Mi, "x");
-    let (apply, sin, a) = function_row("\u{2061}", x);
-    // invisible times is the same invisible character without the space
-    let (times, sin2, b) = function_row("\u{2062}", x);
-    assert_close(gap(&apply, sin, a) - gap(&times, sin2, b), 20.0 * 3.0 / 18.0);
+/// The thin space TeX puts between an operator name and what follows, in px at the test's 20px.
+const THIN: f32 = 20.0 * 3.0 / 18.0;
+
+/// The gap between `sin` and the argument with U+2061 minus the same with U+2062 (invisible
+/// times, which has no space).
+fn function_gap(next: impl Fn(&mut Doc) -> Id) -> f32 {
+    let (apply, sin, a) = function_row("\u{2061}", &next);
+    let (times, sin2, b) = function_row("\u{2062}", &next);
+    gap(&apply, sin, a) - gap(&times, sin2, b)
 }
 
-#[test]
-fn function_application_adds_no_space_before_a_fence() {
-    let fenced = |doc: &mut Doc| {
+fn fenced(stretchy: Option<&str>) -> impl Fn(&mut Doc) -> Id {
+    move |doc: &mut Doc| {
         let (open, x, close) = (doc.tok(Mo, "("), doc.tok(Mi, "x"), doc.tok(Mo, ")"));
+        if let Some(value) = stretchy {
+            doc.set_attr(open, "stretchy", value);
+            doc.set_attr(close, "stretchy", value);
+        }
         doc.el(Mrow, &[open, x, close])
-    };
-    let (apply, sin, a) = function_row("\u{2061}", fenced);
-    let (times, sin2, b) = function_row("\u{2062}", fenced);
-    assert_close(gap(&apply, sin, a), gap(&times, sin2, b));
+    }
 }
 
-/// `sin <apply>` in a row of its own, the argument in the enclosing row — how pandoc writes every
-/// function name. The space belongs between the operator and its argument, so it has to reach
-/// across the row boundary.
+/// A U+2061 without `lspace`/`rspace` gets the space TeX puts after an operator name, unlike in
+/// MathML Core: thin before an ordinary argument. None before a fenced argument, whether its
+/// fences stretch or not (TeX has a thin space before `\left( … \right)`).
 #[test]
-fn function_application_reaches_past_the_end_of_a_row() {
-    let gap_of = |nested: bool| {
+fn function_application_spaces_like_tex() {
+    assert_close(function_gap(|doc: &mut Doc| doc.tok(Mi, "x")), THIN);
+    assert_close(function_gap(fenced(None)), 0.0);
+    assert_close(function_gap(fenced(Some("false"))), 0.0);
+    // a fence as the next sibling, with an explicit size (pandoc's `\big(`)
+    assert_close(
+        function_gap(|doc: &mut Doc| {
+            let open = doc.tok(Mo, "(");
+            doc.set_attr(open, "minsize", "1.2em");
+            doc.set_attr(open, "maxsize", "1.2em");
+            open
+        }),
+        0.0,
+    );
+    // another function: `\sin\sin x`, one thin space between the two
+    assert_close(
+        function_gap(|doc: &mut Doc| {
+            let (sin, apply, x) = (doc.tok(Mi, "sin"), doc.tok(Mo, "\u{2061}"), doc.tok(Mi, "x"));
+            doc.el(Mrow, &[sin, apply, x])
+        }),
+        THIN,
+    );
+}
+
+/// pandoc's shape, `<mrow><mi>sin</mi><mo>⁡</mo></mrow>` followed by the argument, and an
+/// ordinary atom before the name: thin spaces on both sides of the name.
+#[test]
+fn function_application_spaces_around_a_wrapped_name() {
+    let gaps = |op: &str, before: &str| {
+        let mut doc = Doc::new();
+        let a = doc.tok(if before == "mspace" { Mspace } else { Mi }, if before == "mspace" { "" } else { "a" });
+        let sin = doc.tok(Mi, "sin");
+        let apply = doc.tok(Mo, op);
+        let name = doc.el(Mrow, &[sin, apply]);
+        let x = doc.tok(Mi, "x");
+        let root = doc.el(Mrow, &[a, name, x]);
+        doc.run(root);
+        let left = doc.absolute_rect(root, name).origin.x - doc.absolute_rect(root, a).right();
+        let right = doc.absolute_rect(root, x).origin.x - doc.absolute_rect(root, name).right();
+        (left, right)
+    };
+    let (left, right) = gaps("\u{2061}", "mi");
+    let (left_times, right_times) = gaps("\u{2062}", "mi");
+    assert_close(left - left_times, THIN);
+    assert_close(right - right_times, THIN);
+    // next to an explicit space, the converter has spaced it already
+    let (left, _) = gaps("\u{2061}", "mspace");
+    let (left_times, _) = gaps("\u{2062}", "mspace");
+    assert_close(left - left_times, 0.0);
+}
+
+/// A sign after an operator name is unary, as in TeX's `\sin -x`: the thin space before it and
+/// none around the minus.
+#[test]
+fn a_minus_after_a_function_name_is_a_sign() {
+    let mut doc = Doc::new();
+    let sin = doc.tok(Mi, "sin");
+    let apply = doc.tok(Mo, "\u{2061}");
+    let name = doc.el(Mrow, &[sin, apply]);
+    let minus = doc.tok(Mo, "\u{2212}");
+    let x = doc.tok(Mi, "x");
+    let root = doc.el(Mrow, &[name, minus, x]);
+    doc.run(root);
+    let minus_rect = doc.absolute_rect(root, minus);
+    assert_close(minus_rect.origin.x - doc.absolute_rect(root, name).right(), THIN);
+    assert_close(doc.absolute_rect(root, x).origin.x - minus_rect.right(), 0.0);
+}
+
+/// With `lspace` or `rspace` the converter has decided (math-core writes `lspace="0.1667em"`
+/// where TeX has the space and nothing where it has none): the attributes apply once and nothing
+/// is added.
+#[test]
+fn function_application_honours_explicit_spacing() {
+    let gap_with = |attribute: Option<(&str, &str)>| {
         let mut doc = Doc::new();
         let sin = doc.tok(Mi, "sin");
         let apply = doc.tok(Mo, "\u{2061}");
+        if let Some((name, value)) = attribute {
+            doc.set_attr(apply, name, value);
+        }
         let x = doc.tok(Mi, "x");
-        let (left, root) = if nested {
-            let row = doc.el(Mrow, &[sin, apply]);
-            (row, doc.el(Mrow, &[row, x]))
-        } else {
-            (apply, doc.el(Mrow, &[sin, apply, x]))
-        };
+        let row = doc.el(Mrow, &[sin, apply, x]);
+        let root = doc.el(Math, &[row]);
         doc.run(root);
-        doc.absolute_rect(root, x).origin.x - doc.absolute_rect(root, left).right()
+        gap(&doc, sin, x)
     };
-    assert_close(gap_of(true), gap_of(false));
-}
-
-/// The same shape, but the argument opens with a fence: no space, as in `sin(x)`.
-#[test]
-fn function_application_adds_no_space_before_a_fence_after_a_row() {
-    let gap_of = |op: &str| {
-        let mut doc = Doc::new();
-        let (sin, apply) = (doc.tok(Mi, "sin"), doc.tok(Mo, op));
-        let row = doc.el(Mrow, &[sin, apply]);
-        let (open, x, close) = (doc.tok(Mo, "("), doc.tok(Mi, "x"), doc.tok(Mo, ")"));
-        let fenced = doc.el(Mrow, &[open, x, close]);
-        let root = doc.el(Mrow, &[row, fenced]);
-        doc.run(root);
-        doc.absolute_rect(root, fenced).origin.x - doc.absolute_rect(root, row).right()
-    };
-    // invisible times is the same invisible character without the space
-    assert_close(gap_of("\u{2061}"), gap_of("\u{2062}"));
+    let (times, sin, x) = function_row("\u{2062}", |doc: &mut Doc| doc.tok(Mi, "x"));
+    let tight = gap(&times, sin, x);
+    assert_close(gap_with(Some(("lspace", "0.1667em"))) - tight, 20.0 * 0.1667);
+    assert_close(gap_with(Some(("rspace", "0.1667em"))) - tight, 20.0 * 0.1667);
+    assert_close(gap_with(Some(("lspace", "0"))) - tight, 0.0);
+    assert_close(gap_with(None) - tight, THIN);
 }
 
 #[test]

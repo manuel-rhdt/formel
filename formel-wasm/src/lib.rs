@@ -751,38 +751,15 @@ fn convert_latex_raw(latex: &str, display: bool) -> Result<LatexResult, String> 
         .map(|result| result.mathml))
 }
 
-/// math-core targets browsers implementing MathML Core. Three details differ from what this
+/// math-core targets browsers implementing MathML Core. One detail differs from what this
 /// renderer expects:
 ///
-/// - `\overline` is an accent over the base written with U+0332 COMBINING LOW LINE. That glyph
-///   sits below the baseline here and would be drawn through the base, so use U+0305
-///   COMBINING OVERLINE for accents over a base.
-/// - MathML Core tables have no spacing between rows and columns other than the cell padding,
-///   whereas the MathML 3 defaults used here add 0.8em and 0.5ex on top of it.
-/// - After `\sin`, `\lim` and the like it writes the thin space as `lspace="0.1667em"` on the
-///   invisible function application operator U+2061, which browsers need. This renderer already
-///   puts a thin space after that operator, so the attribute as it stands would add the space
-///   twice. However, the renderer omits its own space before every opening fence, which is
-///   not always right. TeX does not insert a space before a plain `(` (Op then Open) but does
-///   insert a thin space before a `\left( … \right)` group (Op then Inner), and in MathML both
-///   begin with a fence. math-core distinguishes the two cases, so we keep its attribute as
-///   `rspace="0.1667em"`, which the renderer treats as the author's choice and applies once,
-///   in place of its own.
 /// - TeX adds the italic correction of a letter before the next letter (`b` and `c` in `abc`).
 ///   MathML Core adds it before the next child of a row only if that child is not slanted, so
 ///   between two slanted letters there is none. [`separate_letters`] puts an empty `<mspace/>`
 ///   between them: it is not slanted, so it receives the correction, and it takes no room itself.
 fn adapt_for_this_renderer(mathml: String) -> String {
     separate_letters(&mathml)
-        .replace(
-            "<mo lspace=\"0.1667em\">&ApplyFunction;</mo>",
-            "<mo rspace=\"0.1667em\">&ApplyFunction;</mo>",
-        )
-        .replace("\u{332}</mo></mover>", "\u{305}</mo></mover>")
-        .replace(
-            "<mtable",
-            "<mtable columnspacing=\"0em\" rowspacing=\"0em\"",
-        )
 }
 
 /// Puts `<mspace/>` between two neighbouring single-character `<mi>`s of a row, as in `abc`, so
@@ -871,16 +848,19 @@ mod latex_tests {
             .unwrap_or_else(|_| panic!("render failed for {latex}"))
     }
 
-    fn view_box_width(svg: &str) -> f32 {
+    fn view_box(svg: &str) -> Vec<f32> {
         let start = svg.find("viewBox=\"").expect("viewBox") + "viewBox=\"".len();
-        let numbers: Vec<f32> = svg[start..]
+        svg[start..]
             .split('"')
             .next()
             .unwrap()
             .split_whitespace()
             .map(|n| n.parse().unwrap())
-            .collect();
-        numbers[2]
+            .collect()
+    }
+
+    fn view_box_width(svg: &str) -> f32 {
+        view_box(svg)[2]
     }
 
     #[test]
@@ -955,13 +935,18 @@ mod latex_tests {
     }
 
     #[test]
-    fn overline_is_an_accent_above_the_base() {
-        let mathml = convert_latex(r"\overline{AB}", true).unwrap();
-        assert!(mathml.contains("\u{305}</mo></mover>"), "{mathml}");
-        assert!(!mathml.contains("\u{332}"), "{mathml}");
-        // \underline keeps the low line
-        let under = convert_latex(r"\underline{AB}", true).unwrap();
-        assert!(under.contains("\u{332}"), "{under}");
+    fn overline_is_drawn_above_the_base() {
+        // math-core writes `\overline` with U+0332, the one line MathML Core stretches
+        // horizontally; the renderer draws it as U+0305 COMBINING OVERLINE.
+        let r = renderer();
+        let overline = svg(&r, r"\overline{AB}");
+        let combining = r
+            .render_svg(
+                "<math display=\"block\"><mover accent=\"true\"><mrow><mi>A</mi><mi>B</mi></mrow>\
+                 <mo stretchy=\"true\">\u{305}</mo></mover></math>",
+            )
+            .unwrap_or_else(|_| panic!());
+        assert_eq!(view_box(&overline), view_box(&combining));
     }
 
     #[test]

@@ -4,6 +4,7 @@
 mod enclose;
 mod fallback;
 mod fraction;
+mod function;
 mod lbox;
 mod operator;
 mod row;
@@ -64,6 +65,12 @@ pub(crate) struct Ctx {
     pub stretch: Option<StretchSize>,
     /// The node is the accent of an `<mover>` (not of an `<munder>`).
     pub accent_over: bool,
+    /// The node is the accent of an `<munder>`.
+    pub accent_under: bool,
+    /// The node is the overscript of an `<mover>` or `<munderover>`, accent or not.
+    pub over_script: bool,
+    /// The node is the underscript of an `<munder>` or `<munderover>`, accent or not.
+    pub under_script: bool,
     /// Use flattened accent glyphs.
     pub flat_accent: bool,
     /// Default operator form, from the node's position among its siblings.
@@ -75,6 +82,9 @@ impl Default for Ctx {
         Ctx {
             stretch: None,
             accent_over: false,
+            accent_under: false,
+            over_script: false,
+            under_script: false,
             flat_accent: false,
             form: Form::Infix,
         }
@@ -429,7 +439,6 @@ fn inflate<Id: Copy>(content: LBox<Id>, style: &MathComputedStyle, include_margi
             0.0
         },
         top_accent_attachment: inner_metrics.top_accent_attachment + edges.left,
-        ends_with_function_application: false,
     };
     outer.margin = margin;
     outer

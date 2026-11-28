@@ -53,35 +53,36 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
     ("italic-corr-upright-then-space", "verified: Core adds the italic correction of `n` (7) before the explicit space, TeX not"),
     ("italic-corr-upright-then-upright", "verified: TeX adds the italic correction of `n` (7) before an upright x, Core not"),
     ("italic-corr-italic-then-upright", "verified: TeX adds the italic correction of `f` (90) before an upright x, Core not"),
-    ("lim-text", "unexplained: TeX is 5 units wider"),
+    // TeX sets the letters of an operator name as separate characters and adds the italic
+    // correction of each before the next (math fonts have no interword space, so TeX keeps it);
+    // formel shapes the name as one run of text. `l` has 5 (`lim`, `log`), `m` 8 and `a` 11 (`max`).
+    ("lim-text", "verified: TeX adds the italic correction of `l` (5) inside `lim`"),
+    ("fn-log-base", "verified: TeX adds the italic correction of `l` (5) inside `log`"),
+    ("fn-log-base-pandoc", "verified: TeX adds the italic correction of `l` (5) inside `log`"),
+    ("fn-max-sub", "verified: TeX adds the italic corrections of `m` (8) and `a` (11) inside `max`"),
+    ("fn-max-sub-pandoc", "verified: TeX adds the italic corrections of `m` (8) and `a` (11) inside `max`"),
+    // Deliberate: no space between an operator name and a fenced argument, whatever the size of
+    // the fences. TeX makes `\left( … \right)` an Inner atom, with a thin space after an Op.
+    // (math-core writes that space as `lspace` on the U+2061, which formel honours.)
+    ("fn-sin-left-pandoc", "verified: deliberately no thin space (166.7) before \\left( … \\right)"),
+    // An upright `f` has an italic correction of 79. MathML Core adds it before an operator (here
+    // the U+2061), as an operator is never slanted; TeX adds none after `\operatorname{f}`.
+    ("fn-operatorname", "verified: Core adds `f`'s italic correction (79) before the U+2061, TeX not"),
+    ("fn-operatorname-pandoc", "verified: Core adds `f`'s italic correction (79) before the U+2061, TeX not"),
     ("italic-corr-italic-then-space", "verified: MathML Core adds `f`'s italic correction (90) before the explicit space, TeX adds none"),
     // TeX sets the limit of \lim like that of a large operator (LowerLimitGapMin, 167). `lim` is an
     // `<mi>`, so MathML uses UnderbarVerticalGap (120): 167 - 120 = 47.
     ("lim-display", "verified: lower limit gap 120 (UnderbarVerticalGap) vs 167 (LowerLimitGapMin)"),
-    // Delimiters. TeX takes the smallest variant of at least max(0.901 * 2D, 2D - 500) units, D
-    // being the larger distance of the content from the axis (\delimiterfactor and
-    // \delimitershortfall); MathML takes the smallest one that covers the content. For
-    // \left(\frac{a}{b}\right), 1816 units tall, TeX's target is 1706 and it picks the 1793 unit
-    // parenthesis, MathML picks the 2093 one: 150 more on each side. For the 2400 units of the
-    // matrix below the targets are 2162 (the 2393 parenthesis) and 2400 (the 2991 one): 295 more
-    // on each side.
-    ("paren-fraction", "verified: TeX picks the 1793 parenthesis (target 1706), MathML the 2093 one (content 1816)"),
-    ("paren-brace", "verified: TeX picks the 1801 brace, MathML the 2101 one (see paren-fraction)"),
-    ("bar-evaluation", "verified: TeX picks the 1735 bar, MathML the 2085 one (see paren-fraction)"),
-    ("fence-bar-tall", "verified: the variant choice of paren-fraction, for the bar"),
-    ("fence-doublebar-tall", "verified: the variant choice of paren-fraction, for the double bar"),
-    ("fence-floor-tall", "verified: the variant choice of paren-fraction, for the floor brackets"),
-    ("fence-ceil-tall", "verified: the variant choice of paren-fraction, for the ceiling brackets"),
-    ("fence-angle-tall", "verified: the variant choice of paren-fraction, for the angle brackets"),
-    ("fence-bracket-tall", "verified: the variant choice of paren-fraction, for the square brackets"),
+    // Delimiters take the variant TeX takes (the smallest of at least max(0.901 * T, T - 0.5em)
+    // for the size T they should cover), so the cases with \left … \right match. `bar-evaluation`
+    // is `\left. … \right|`: TeX adds the null delimiter space (120 units) for the empty `\left.`,
+    // the MathML has no delimiter there (as `cases` below).
+    ("bar-evaluation", "verified: 120 units of null delimiter space for the empty `\\left.`"),
     // \binom: TeX uses the 2991 unit parenthesis in display style, MathML the 2093 one that covers
     // the content. Why TeX's is so large (a fixed size for the delimiters of a fraction, not one
     // taken from the content) was not checked.
     ("binom", "suspected: TeX's 2991 unit parentheses vs the 2093 ones that cover the content"),
     ("binom-text", "suspected: a fixed delimiter size in TeX vs delimiters that cover the content"),
-    // The table of the matrix matches TeX (matrix-bare); its parentheses are the delimiter
-    // choice above, 2393 for TeX and 2991 here, and wider for the larger one.
-    ("matrix-2x2", "verified: the parentheses (2393 vs 2991 units), the table itself matches"),
     // Braces. TeX takes the largest brace variant not wider than the base (3503 units for a base
     // of 4000, reaching 845 above the baseline), MathML Core the smallest one at least as wide
     // (4007, reaching 854): 9 units. Labels: TeX sets them like the limits of a large operator
@@ -103,6 +104,42 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
     // combining low line reaches down to -143 below the 205 of the base, which is 348.
     ("overline", "verified: accent glyph top 803 vs TeX's rule at 783"),
     ("underline", "verified: accent glyph bottom 348 vs TeX's rule at 405"),
+    // math-core writes `\overline` with U+0332 COMBINING LOW LINE, the one line MathML Core
+    // stretches horizontally; drawn above a base it becomes U+0305, exactly as in `overline`.
+    ("overline-mathcore", "verified: as `overline`, accent glyph top 803 vs TeX's rule at 783"),
+    // Temml writes `\widehat` and its kin as stretchy over- and underscripts without `accent`, with
+    // `math-depth:0` to keep them at the size of the base. Not being accents, they are placed with
+    // OverbarVerticalGap/UnderbarVerticalGap rather than as accents, take the variant that covers
+    // the base (MathML Core's rule, which formel keeps for scripts that are not accents), and make
+    // the box as wide as the widest child: the variant covering `abc` (1405) is 1581 wide for the
+    // hat and caron (+176), 1599 for the tildes (+194).
+    ("accent-widehat-temml", "verified: not an accent in the MathML: box as wide as the 1581 variant (+176)"),
+    ("accent-widetilde-temml", "verified: not an accent in the MathML: box as wide as the 1599 variant (+194), overscript gap (+41)"),
+    ("accent-widecheck-temml", "verified: not an accent in the MathML: box as wide as the 1581 variant (+176), overscript gap (+6)"),
+    ("accent-wideutilde-temml", "verified: not an accent in the MathML: box as wide as the 1599 variant (+194), underscript gap (+114)"),
+    // pandoc writes the letters of `abc` as adjacent `<mi>`s (math-core separates them by
+    // `<mspace/>`). By MathML Core 3.3.1.2 the italic correction of `b` (14) is dropped before the
+    // slanted `c`; TeX keeps it. pandoc also writes `\widetilde` as `\tilde` would be written, a
+    // U+0303 with only `accent="true"`, and the operator dictionary does not make U+0303 stretchy:
+    // the narrow tilde, 20 lower than TeX's wide one.
+    ("accent-widehat-pandoc", "verified: italic correction of `b` (14) dropped between adjacent letters"),
+    ("accent-widetilde-pandoc", "verified: italic correction of `b` (14) dropped, and the narrow tilde (U+0303 is not stretchy)"),
+    // \big and its kin are `\left( \vcenter to s{} \right.` in amsmath: the box keeps the empty
+    // \vcenter, s tall and centred on the axis, which is a little taller than the delimiter TeX
+    // picks for it (1095 units for the 1200 of \big). MathML has only the delimiter.
+    ("size-big", "verified: TeX's box keeps the 1200 unit \\vcenter around the 1095 unit parenthesis"),
+    ("size-big-pandoc", "verified: TeX's box keeps the 1200 unit \\vcenter around the 1095 unit parenthesis"),
+    ("size-big-l", "verified: TeX's box keeps the 1200 unit \\vcenter around the 1095 unit parenthesis"),
+    ("size-big-l-pandoc", "verified: TeX's box keeps the 1200 unit \\vcenter around the 1095 unit parenthesis"),
+    ("size-big-bracket", "verified: TeX's box keeps the 1200 unit \\vcenter around the 1101 unit bracket"),
+    ("size-big-bracket-pandoc", "verified: TeX's box keeps the 1200 unit \\vcenter around the 1101 unit bracket"),
+    // math-core sizes \Big, \bigg and \Bigg as 1.623, 2.047 and 2.470em, in the ratios of plain
+    // TeX's \vbox heights (8.5 : 11.5 : 14.5 : 17.5pt). TeX measures a delimiter by twice its
+    // distance from the axis, 2 * (h - 2.5pt), which gives 1.2, 1.8, 2.4 and 3em (pandoc writes
+    // 120%, 180%, 240% and 300%, and matches). With 2.047 and 2.470em math-core's \bigg and \Bigg
+    // get the variant below TeX's.
+    ("size-bigg", "verified: math-core asks for 2.047em, TeX 2.4em: the 2093 parenthesis vs 2393"),
+    ("size-bigg-cap", "verified: math-core asks for 2.470em, TeX 3em: the 2393 parenthesis vs 2991"),
     // `cases` is `\left\{ … \right.` in amsmath: TeX adds the null delimiter space (120 units) for the
     // empty `\right.` too, and the MathML has no delimiter there. (`bar-evaluation` has the same.)
     ("cases", "verified: 120 units of null delimiter space for the empty `\right.`"),
@@ -117,7 +154,7 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
 /// integral. Roots: nor does the height of the index. Arrows: nor does how a
 /// stretched one is assembled from its parts. The other cases are not compared glyph by glyph yet.
 const GLYPH_CHECKED: &[&str] = &[
-    "accent-", "frac-", "paren-nested-fraction", "sqrt-", "sum-", "int-", "arrow-",
+    "accent-", "frac-", "paren-nested-fraction", "sqrt-", "sum-", "int-", "arrow-", "size-",
 ];
 
 /// Cases among those that are not where TeX puts their glyphs (see `glyph_positions_match_tex`),
@@ -133,13 +170,20 @@ const KNOWN_GLYPH_DIFFERENCES: &[(&str, &str)] = &[
     ("sqrt-index-n", "verified: the index `n` hangs 5.5 units below its baseline, TeX puts the baseline there"),
     ("sqrt-index-p", "verified: the index `p` hangs 97 units below its baseline, TeX puts the baseline there"),
     ("sqrt-index-g", "verified: the index `g` hangs 102.5 units below its baseline, TeX puts the baseline there"),
-    // The combining circumflex has variants 365, 645, 769, 920, 1101, 1321, 1582 and 1897 wide.
-    // TeX takes the largest that is not wider than the base, MathML Core the smallest that is at
-    // least as wide. `abc` is 1405 wide: TeX takes 1321 (glyph 2315), here 1582 (glyph 2325); `ab`
-    // is 958 wide: 920 (2295) against 1101 (2305). Where the base is wider than the largest
-    // variant both take that one.
-    ("accent-widehat", "verified: wide hat variant 1582 (covers the base) vs TeX's 1321 (fits in it)"),
-    ("accent-widehat-two", "verified: wide hat variant 1101 (covers the base) vs TeX's 920 (fits in it)"),
+    // Wide accents take the variant TeX takes (the largest no wider than the base), and so match
+    // TeX; Temml's markup is not an accent, and takes the one that covers the base. The circumflex
+    // has variants 365, 645, 769, 920, 1101, 1321, 1582 and 1897 wide, the tildes slightly wider.
+    // math-core's sizes for \bigg and \Bigg (see `KNOWN_DIFFERENCES`).
+    ("size-bigg", "verified: the 2093 parenthesis (math-core's 2.047em) vs TeX's 2393"),
+    ("size-bigg-cap", "verified: the 2393 parenthesis (math-core's 2.470em) vs TeX's 2991"),
+    // pandoc's markup (see `KNOWN_DIFFERENCES`): `c` 14 units to the left, and for the tilde the
+    // accent glyph itself instead of a variant.
+    ("accent-widehat-pandoc", "verified: `c` at 958 vs 972, without the italic correction of `b`"),
+    ("accent-widetilde-pandoc", "verified: the unstretched tilde (U+0303 is not stretchy), and `c` at 958 vs 972"),
+    ("accent-widehat-temml", "verified: variant 1581 vs TeX's 1320, placed as an overscript (no `accent`)"),
+    ("accent-widetilde-temml", "verified: variant 1599 vs TeX's 1335, placed as an overscript (no `accent`)"),
+    ("accent-widecheck-temml", "verified: variant 1581 vs TeX's 1320, placed as an overscript (no `accent`)"),
+    ("accent-wideutilde-temml", "verified: variant 1599 vs TeX's 1335, placed as an underscript (no `accent`)"),
 ];
 
 #[derive(Debug, Clone, Copy)]

@@ -43,6 +43,20 @@ accent-tilde-upper	t	\tilde{A}
 accent-bar	t	\bar{x}
 accent-vec	t	\vec{x}
 accent-widehat	t	\widehat{abc}
+accent-widetilde	t	\widetilde{abc}
+accent-widecheck	t	\widecheck{abc}
+accent-wideutilde	t	\wideutilde{abc}
+accent-widehat-temml	t	\widehat{abc}
+accent-widetilde-temml	t	\widetilde{abc}
+accent-widecheck-temml	t	\widecheck{abc}
+accent-wideutilde-temml	t	\wideutilde{abc}
+accent-widehat-x	t	\widehat{x}
+accent-widehat-cap-w	t	\widehat{W}
+accent-widetilde-cap-w	t	\widetilde{W}
+accent-widehat-pandoc	t	\widehat{abc}
+accent-hat-pandoc	t	\hat{x}
+accent-widetilde-pandoc	t	\widetilde{abc}
+overline-mathcore	t	\overline{x+y}
 accent-dot	t	\dot{x}
 accent-double	t	\hat{\hat{x}}
 overline	t	\overline{x+y}
@@ -57,6 +71,44 @@ space-after-relation	t	a=-b
 space-comma	t	a,b
 space-function	t	\sin x
 space-function-paren	t	\sin(x)
+fn-sin-x	t	\sin x
+fn-sin-x-pandoc	t	\sin x
+fn-sin-brace	t	\sin{x}
+fn-sin-brace-pandoc	t	\sin{x}
+fn-sin-paren	t	\sin(x)
+fn-sin-paren-pandoc	t	\sin(x)
+fn-sin-left	t	\sin\left(x\right)
+fn-sin-left-pandoc	t	\sin\left(x\right)
+fn-sin-bracket	t	\sin[x]
+fn-sin-bracket-pandoc	t	\sin[x]
+fn-sin-abs	t	\sin|x|
+fn-sin-abs-pandoc	t	\sin|x|
+fn-sin-two-x	t	\sin 2x
+fn-sin-two-x-pandoc	t	\sin 2x
+fn-sin-squared	t	\sin^2 x
+fn-sin-squared-pandoc	t	\sin^2 x
+fn-sin-squared-paren	t	\sin^2(x)
+fn-sin-squared-paren-pandoc	t	\sin^2(x)
+fn-log-base	t	\log_2 x
+fn-log-base-pandoc	t	\log_2 x
+fn-sin-sin	t	\sin\sin x
+fn-sin-sin-pandoc	t	\sin\sin x
+fn-sin-minus	t	\sin -x
+fn-sin-minus-pandoc	t	\sin -x
+fn-sin-frac	t	\sin\frac{a}{b}
+fn-sin-frac-pandoc	t	\sin\frac{a}{b}
+fn-a-sin	t	a\sin x
+fn-a-sin-pandoc	t	a\sin x
+fn-a-sin-paren	t	a\sin(x)
+fn-a-sin-paren-pandoc	t	a\sin(x)
+fn-sin-cos	t	\sin x\cos y
+fn-sin-cos-pandoc	t	\sin x\cos y
+fn-max-sub	t	\max_i a_i
+fn-max-sub-pandoc	t	\max_i a_i
+fn-in-script	t	x_{\sin x}
+fn-in-script-pandoc	t	x_{\sin x}
+fn-operatorname	t	\operatorname{f} x
+fn-operatorname-pandoc	t	\operatorname{f} x
 space-cdot	t	a\cdot b
 space-ellipsis	t	a,\ldots,b
 binom	d	\binom{n}{k}
@@ -190,3 +242,17 @@ sqrt-index-n	t	\sqrt[n]{x}
 sqrt-index-p	t	\sqrt[p]{x}
 sqrt-index-two	t	\sqrt[2]{x}
 sqrt-index-g	t	\sqrt[g]{x}
+size-big	t	\big(x\big)
+size-big-pandoc	t	\big(x\big)
+size-big-l	t	\bigl(x\bigr)
+size-big-l-pandoc	t	\bigl(x\bigr)
+size-big-cap	t	\Big(x\Big)
+size-big-cap-pandoc	t	\Big(x\Big)
+size-bigg	t	\bigg(x\bigg)
+size-bigg-pandoc	t	\bigg(x\bigg)
+size-bigg-cap	t	\Bigg(x\Bigg)
+size-bigg-cap-pandoc	t	\Bigg(x\Bigg)
+size-big-bracket	t	\big[x\big]
+size-big-bracket-pandoc	t	\big[x\big]
+size-big-bar	t	\big|x\big|
+size-big-bar-pandoc	t	\big|x\big|

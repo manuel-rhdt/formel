@@ -144,6 +144,16 @@ pub struct MathGlyph {
     pub top_accent_attachment: i32,
 }
 
+/// The size variants of a glyph in one direction and whether it also has a glyph assembly, as the
+/// `MathGlyphConstruction` of the font's MathVariants table says.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SizeVariants {
+    /// The variants in increasing size, as glyphs with their advance in the direction asked for.
+    pub variants: Vec<(GlyphCode, i32)>,
+    /// Whether the font has a glyph assembly for the glyph in that direction.
+    pub has_assembly: bool,
+}
+
 /// Possible positions of multiscripts relative to the base. The values match HarfBuzz'
 /// `hb_ot_math_kern_t`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -359,6 +369,16 @@ pub trait MathFont {
         (parts, italic_correction)
     }
 
+    /// The size variants of `glyph` in the given direction and whether it has a glyph assembly.
+    /// The engine needs them for accents, whose variant it chooses as TeX does rather than by
+    /// [`stretch`](Self::stretch): the largest one that is no wider than the base.
+    ///
+    /// The default reports none, and the engine then uses [`stretch`](Self::stretch).
+    fn size_variants(&self, glyph: GlyphCode, horizontal: bool) -> SizeVariants {
+        let _ = (glyph, horizontal);
+        SizeVariants::default()
+    }
+
     /// The MATH table kerning of `glyph` at `corner` for the given correction height.
     fn math_kerning(&self, glyph: GlyphCode, corner: CornerPosition, correction_height: i32)
     -> i32;
@@ -402,6 +422,9 @@ macro_rules! forward_math_font {
                 options: ShapeOptions,
             ) -> (Vec<(Vector<i32>, MathGlyph)>, i32) {
                 (**self).stretch_with_italic_correction(glyph, horizontal, target_size, options)
+            }
+            fn size_variants(&self, glyph: GlyphCode, horizontal: bool) -> SizeVariants {
+                (**self).size_variants(glyph, horizontal)
             }
             fn math_kerning(
                 &self,

@@ -90,6 +90,18 @@ impl<'a, F: MathFont> Resolver<'a, F> {
             }
         }
 
+        // math-depth in the inline style overrides the UA rules and `scriptlevel` (MathML Core
+        // 3.1.2: `auto-add`, `add(<integer>)` or an absolute `<integer>`, relative to the inherited
+        // value). LaTeX converters use it to keep an over- or underscript at the size of the base,
+        // as Temml does with `math-depth:0` for `\widehat`.
+        if let Some(depth) = doc
+            .attribute(node, "style")
+            .and_then(|inline| inline_style_property(inline, "math-depth"))
+            .and_then(|value| parse_math_depth(value, parent_style))
+        {
+            style.math_depth = depth;
+        }
+
         // font-feature-settings (inherited); an invalid value is ignored
         if let Some(settings) = doc
             .attribute(node, "style")
@@ -219,17 +231,59 @@ impl<'a, F: MathFont> Resolver<'a, F> {
         }
     }
 
-    /// Whether the script at `index` of an under/over element is an accent. As in MathML
-    /// Core, only the `accent`/`accentunder` attribute decides.
+    /// Whether the script at `index` of an under/over element is an accent: the
+    /// `accent`/`accentunder` attribute of the element, and without it, as in MathML 3, the
+    /// `accent` attribute of the script's core operator (see `Engine::is_accent`).
     fn script_is_accent(&self, parent: NodeId, index: usize) -> bool {
         let attribute = match (self.document.node(parent).element, index) {
             (MathElement::Mover, 1) | (MathElement::Munderover, 2) => "accent",
             (MathElement::Munder, 1) | (MathElement::Munderover, 1) => "accentunder",
             _ => return false,
         };
-        self.document
-            .attribute(parent, attribute)
-            .is_some_and(|value| value.trim().eq_ignore_ascii_case("true"))
+        let is_true = |value: &str| value.trim().eq_ignore_ascii_case("true");
+        if let Some(value) = self.document.attribute(parent, attribute) {
+            return is_true(value);
+        }
+        let Some(&script) = self.document.node(parent).children.get(index) else {
+            return false;
+        };
+        self.core_operator(script)
+            .and_then(|op| self.document.attribute(op, "accent"))
+            .is_some_and(is_true)
+    }
+
+    /// The `<mo>` at the core of `node` if it is an embellished operator (MathML Core 3.2.4.1).
+    fn core_operator(&self, node: NodeId) -> Option<NodeId> {
+        use MathElement::*;
+        let element = &self.document.node(node);
+        match element.element {
+            Mo => Some(node),
+            Msub | Msup | Msubsup | Munder | Mover | Munderover | Mmultiscripts | Mfrac
+            | Semantics => element.children.first().and_then(|&c| self.core_operator(c)),
+            Mrow | Mstyle | Mphantom | Mpadded => {
+                let mut candidates =
+                    element.children.iter().filter(|&&c| !self.is_space_like(c));
+                let only = *candidates.next()?;
+                if candidates.next().is_some() {
+                    return None;
+                }
+                self.core_operator(only)
+            }
+            _ => None,
+        }
+    }
+
+    /// Space-like elements (MathML Core 3.2.5.1).
+    fn is_space_like(&self, node: NodeId) -> bool {
+        use MathElement::*;
+        let element = &self.document.node(node);
+        match element.element {
+            Mtext | Mspace | Maligngroup | Malignmark => true,
+            Mrow | Mstyle | Mphantom | Mpadded => {
+                element.children.iter().all(|&c| self.is_space_like(c))
+            }
+            _ => false,
+        }
     }
 }
 
@@ -241,6 +295,20 @@ pub(super) fn inline_style_property<'a>(style_attribute: &'a str, property: &str
         .filter(|(name, _)| name.trim().eq_ignore_ascii_case(property))
         .map(|(_, value)| value.trim())
         .last()
+}
+
+/// The computed value of a CSS `math-depth` declaration; `None` if it is invalid.
+fn parse_math_depth(value: &str, parent_style: &MathComputedStyle) -> Option<i32> {
+    let value = value.trim();
+    if value.eq_ignore_ascii_case("auto-add") {
+        let compact = parent_style.math_style == MathStyle::Compact;
+        return Some(parent_style.math_depth + i32::from(compact));
+    }
+    let lower = value.to_ascii_lowercase();
+    if let Some(argument) = lower.strip_prefix("add(").and_then(|rest| rest.strip_suffix(')')) {
+        return argument.trim().parse::<i32>().ok().map(|n| parent_style.math_depth + n);
+    }
+    value.parse::<i32>().ok()
 }
 
 /// Applies the `padding` shorthand and the `padding-*` longhands of an inline style attribute.

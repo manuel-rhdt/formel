@@ -81,7 +81,9 @@ fn an_assembly_of_hanging_parts_has_the_size_of_one_of_upright_parts() {
         let (a, glyphs_a) = tall_integral(&upright, half_height);
         let (b, glyphs_b) = tall_integral(&hanging, half_height);
         assert_eq!(glyphs_a, glyphs_b, "{half_height}");
-        assert!(glyphs_a >= 3, "an assembly at {half_height}");
+        // At 1500 the integral covers 0.901 of what it should (TeX's \delimiterfactor), which
+        // its top and bottom reach without an extender: still more than its largest variant.
+        assert!(glyphs_a >= 2, "an assembly at {half_height}");
         assert_eq!((a.size, a.baseline), (b.size, b.baseline), "{half_height}");
         assert_eq!(
             (a.ink_left, a.ink_width),

@@ -121,6 +121,69 @@ fn table_cells_have_default_padding() {
     );
 }
 
+#[test]
+fn table_has_no_spacing_beyond_cell_padding() {
+    // MathML Core: neighbouring cells touch; the padding of `<mtd>` is the only space between
+    // their contents.
+    layout_xml(
+        "<mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>2</mn></mtd></mtr>\
+         <mtr><mtd><mn>3</mn></mtd><mtd><mn>4</mn></mtd></mtr></mtable>",
+        |doc, layout| {
+            let find_all = |element| {
+                (0..doc.len())
+                    .filter(|&id| doc.node(id).element == element)
+                    .collect::<Vec<_>>()
+            };
+            let table = layout(find_all(MathElement::Mtable)[0]);
+            let cells: Vec<_> = find_all(MathElement::Mtd).into_iter().map(&layout).collect();
+            assert!((table.size.width - cells[0].size.width - cells[1].size.width).abs() < 1e-2);
+            assert!((table.size.height - cells[0].size.height - cells[2].size.height).abs() < 1e-2);
+        },
+    );
+}
+
+/// An inline `math-depth` overrides the automatic one (MathML Core 3.1.2), as Temml uses
+/// `math-depth:0` to keep a stretched overscript at the size of the base.
+#[test]
+fn inline_math_depth_sets_the_script_size() {
+    let height_of_y = |style: &str| {
+        let xml = format!("<msup><mi>x</mi><mi style=\"{style}\">y</mi></msup>");
+        let mut height = 0.0;
+        layout_xml(&xml, |doc, layout| {
+            let y = (0..doc.len()).rev().find(|&id| doc.node(id).element == MathElement::Mi).unwrap();
+            height = layout(y).size.height;
+        });
+        height
+    };
+    let base = height_of_y("math-depth: 0");
+    let script = height_of_y("");
+    assert!(script < 0.9 * base, "{script} is smaller than {base}");
+    // relative to the inherited depth 0 of `<msup>`
+    assert_eq!(height_of_y("math-depth: add(1)"), script);
+    assert_eq!(height_of_y("math-depth: 1"), script);
+    // invalid: the automatic depth stays
+    assert_eq!(height_of_y("math-depth: big"), script);
+}
+
+/// An `accent` on the script's operator (MathML 3, as pandoc writes it) makes an accent in the
+/// standalone styles too: the accent stays at the size of the base instead of the script size.
+#[test]
+fn accent_on_the_operator_keeps_the_accent_at_full_size() {
+    let accent_height = |xml: &str| {
+        let mut height = 0.0;
+        layout_xml(xml, |doc, layout| {
+            let mo = (0..doc.len()).find(|&id| doc.node(id).element == MathElement::Mo).unwrap();
+            height = layout(mo).size.height;
+        });
+        height
+    };
+    let on_mover = accent_height("<mover accent=\"true\"><mi>x</mi><mo>\u{302}</mo></mover>");
+    let on_mo = accent_height("<mover><mi>x</mi><mo accent=\"true\">\u{302}</mo></mover>");
+    let neither = accent_height("<mover><mi>x</mi><mo>\u{302}</mo></mover>");
+    assert_eq!(on_mo, on_mover);
+    assert!(neither < on_mover, "{neither} is at script size");
+}
+
 /// The SVG's `viewBox` covers the ink even where it reaches past the advance width, and keeps the
 /// margin on every side.
 #[cfg(feature = "svg")]
@@ -149,20 +212,6 @@ fn view_box_covers_ink_overflow_and_margin() {
     let view = formel::svg_renderer::view_box(&inside, 5.0);
     assert_eq!(view.origin, Point::new(-5.0, -5.0));
     assert_eq!(view.size, Size::new(110.0, 50.0));
-}
-
-#[test]
-fn function_application_respects_an_explicit_rspace() {
-    let width = |xml: &str| {
-        let mut width = 0.0;
-        layout_xml(xml, |doc, layout| width = layout(doc.root().unwrap()).size.width);
-        width
-    };
-    let default = width("<mi>sin</mi><mo>&#x2061;</mo><mi>x</mi>");
-    let zero = width(r#"<mi>sin</mi><mo rspace="0">&#x2061;</mo><mi>x</mi>"#);
-    let times = width("<mi>sin</mi><mo>&#x2062;</mo><mi>x</mi>");
-    assert!(default > zero + 1.0);
-    assert!((zero - times).abs() < 1e-2);
 }
 
 /// MathML Core (layout of `<mtext>`, shared by `<mi>`, `<mn>` and `<ms>`): only text made of a
@@ -217,6 +266,35 @@ fn spacing_accents_are_drawn_as_combining_accents() {
     ] {
         assert_eq!(size(spacing), size(combining), "{spacing:?} vs {combining:?}");
     }
+}
+
+/// Horizontal lines over or under a base are drawn as the combining line of that side, which math
+/// fonts can stretch: U+0305 COMBINING OVERLINE above, U+0332 COMBINING LOW LINE below. math-core
+/// writes `\overline` with U+0332, which would otherwise sit below the baseline, through the base.
+#[test]
+fn lines_over_and_under_a_base_are_the_combining_lines() {
+    let layout_of = |element: &str, attribute: &str, line: char, stretchy: bool| {
+        let xml = format!(
+            "<{element} {attribute}=\"true\"><mrow><mi>A</mi><mi>B</mi></mrow>\
+             <mo stretchy=\"{stretchy}\">{line}</mo></{element}>"
+        );
+        let mut size = None;
+        layout_xml(&xml, |doc, layout| {
+            let layout = layout(doc.root().unwrap());
+            size = Some((layout.size.width, layout.size.height, layout.baseline));
+        });
+        size.unwrap()
+    };
+    let over = |line, stretchy| layout_of("mover", "accent", line, stretchy);
+    let under = |line, stretchy| layout_of("munder", "accentunder", line, stretchy);
+    for line in ['\u{332}', '\u{203E}', '_', '\u{AF}'] {
+        assert_eq!(over(line, true), over('\u{305}', true), "{line:?} over");
+    }
+    for line in ['\u{305}', '\u{203E}', '_', '\u{AF}'] {
+        assert_eq!(under(line, true), under('\u{332}', true), "{line:?} under");
+    }
+    // a non-stretchy macron is `\bar`, the short accent, not an overline
+    assert_ne!(over('\u{AF}', false), over('\u{305}', false));
 }
 
 /// MathML Core 3.3.1.2: a child of a row is slanted if it is not an embellished operator and has
