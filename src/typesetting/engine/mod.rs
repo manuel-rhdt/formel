@@ -4,6 +4,7 @@
 mod enclose;
 mod fallback;
 mod fraction;
+mod function;
 mod lbox;
 mod operator;
 mod row;

@@ -53,7 +53,18 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
     ("italic-corr-upright-then-space", "verified: Core adds the italic correction of `n` (7) before the explicit space, TeX not"),
     ("italic-corr-upright-then-upright", "verified: TeX adds the italic correction of `n` (7) before an upright x, Core not"),
     ("italic-corr-italic-then-upright", "verified: TeX adds the italic correction of `f` (90) before an upright x, Core not"),
-    ("lim-text", "unexplained: TeX is 5 units wider"),
+    // TeX sets the letters of an operator name as separate characters and adds the italic
+    // correction of each before the next (math fonts have no interword space, so TeX keeps it);
+    // formel shapes the name as one run of text. `l` has 5 (`lim`, `log`), `m` 8 and `a` 11 (`max`).
+    ("lim-text", "verified: TeX adds the italic correction of `l` (5) inside `lim`"),
+    ("fn-log-base", "verified: TeX adds the italic correction of `l` (5) inside `log`"),
+    ("fn-log-base-pandoc", "verified: TeX adds the italic correction of `l` (5) inside `log`"),
+    ("fn-max-sub", "verified: TeX adds the italic corrections of `m` (8) and `a` (11) inside `max`"),
+    ("fn-max-sub-pandoc", "verified: TeX adds the italic corrections of `m` (8) and `a` (11) inside `max`"),
+    // An upright `f` has an italic correction of 79. MathML Core adds it before an operator (here
+    // the U+2061), as an operator is never slanted; TeX adds none after `\operatorname{f}`.
+    ("fn-operatorname", "verified: Core adds `f`'s italic correction (79) before the U+2061, TeX not"),
+    ("fn-operatorname-pandoc", "verified: Core adds `f`'s italic correction (79) before the U+2061, TeX not"),
     ("italic-corr-italic-then-space", "verified: MathML Core adds `f`'s italic correction (90) before the explicit space, TeX adds none"),
     // TeX sets the limit of \lim like that of a large operator (LowerLimitGapMin, 167). `lim` is an
     // `<mi>`, so MathML uses UnderbarVerticalGap (120): 167 - 120 = 47.

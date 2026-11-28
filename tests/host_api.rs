@@ -1469,52 +1469,101 @@ fn gap(doc: &Doc, left: Id, right: Id) -> f32 {
     doc.absolute_rect(root, right).origin.x - doc.absolute_rect(root, left).right()
 }
 
-/// As in MathML Core, U+2061 is an ordinary operator with no space of its own (the operator
-/// dictionary gives it none). Typographic spacing after a function name is up to the author or
-/// converter, through `lspace`/`rspace` or `<mspace>`.
-#[test]
-fn function_application_adds_no_space_of_its_own() {
-    let x = |doc: &mut Doc| doc.tok(Mi, "x");
-    let fenced = |doc: &mut Doc| {
-        let (open, x, close) = (doc.tok(Mo, "("), doc.tok(Mi, "x"), doc.tok(Mo, ")"));
-        doc.el(Mrow, &[open, x, close])
-    };
-    // invisible times is another invisible operator without spacing
-    let (apply, sin, a) = function_row("\u{2061}", x);
-    let (times, sin2, b) = function_row("\u{2062}", x);
-    assert_close(gap(&apply, sin, a), gap(&times, sin2, b));
-    let (apply, sin, a) = function_row("\u{2061}", fenced);
-    let (times, sin2, b) = function_row("\u{2062}", fenced);
-    assert_close(gap(&apply, sin, a), gap(&times, sin2, b));
+/// The thin space TeX puts between an operator name and what follows, in px at the test's 20px.
+const THIN: f32 = 20.0 * 3.0 / 18.0;
+
+/// The gap between `sin` and the argument with U+2061 minus the same with U+2062 (invisible
+/// times, which has no space).
+fn function_gap(next: impl Fn(&mut Doc) -> Id) -> f32 {
+    let (apply, sin, a) = function_row("\u{2061}", &next);
+    let (times, sin2, b) = function_row("\u{2062}", &next);
+    gap(&apply, sin, a) - gap(&times, sin2, b)
 }
 
-/// `sin <apply>` in a row of its own and the argument in the enclosing row: nothing is carried
-/// across the row boundary either.
+fn fenced(stretchy: Option<&str>) -> impl Fn(&mut Doc) -> Id {
+    move |doc: &mut Doc| {
+        let (open, x, close) = (doc.tok(Mo, "("), doc.tok(Mi, "x"), doc.tok(Mo, ")"));
+        if let Some(value) = stretchy {
+            doc.set_attr(open, "stretchy", value);
+            doc.set_attr(close, "stretchy", value);
+        }
+        doc.el(Mrow, &[open, x, close])
+    }
+}
+
+/// A U+2061 without `lspace`/`rspace` gets the space TeX puts after an operator name, unlike in
+/// MathML Core: thin before an ordinary argument and before `\left( … \right)` (fences that
+/// stretch), none before a plain parenthesis.
 #[test]
-fn function_application_adds_no_space_past_the_end_of_a_row() {
-    let gap_of = |op: &str| {
+fn function_application_spaces_like_tex() {
+    assert_close(function_gap(|doc: &mut Doc| doc.tok(Mi, "x")), THIN);
+    assert_close(function_gap(fenced(None)), THIN);
+    assert_close(function_gap(fenced(Some("false"))), 0.0);
+    // another function: `\sin\sin x`, one thin space between the two
+    assert_close(
+        function_gap(|doc: &mut Doc| {
+            let (sin, apply, x) = (doc.tok(Mi, "sin"), doc.tok(Mo, "\u{2061}"), doc.tok(Mi, "x"));
+            doc.el(Mrow, &[sin, apply, x])
+        }),
+        THIN,
+    );
+}
+
+/// pandoc's shape, `<mrow><mi>sin</mi><mo>⁡</mo></mrow>` followed by the argument, and an
+/// ordinary atom before the name: thin spaces on both sides of the name.
+#[test]
+fn function_application_spaces_around_a_wrapped_name() {
+    let gaps = |op: &str, before: &str| {
         let mut doc = Doc::new();
+        let a = doc.tok(if before == "mspace" { Mspace } else { Mi }, if before == "mspace" { "" } else { "a" });
         let sin = doc.tok(Mi, "sin");
         let apply = doc.tok(Mo, op);
+        let name = doc.el(Mrow, &[sin, apply]);
         let x = doc.tok(Mi, "x");
-        let row = doc.el(Mrow, &[sin, apply]);
-        let root = doc.el(Mrow, &[row, x]);
+        let root = doc.el(Mrow, &[a, name, x]);
         doc.run(root);
-        doc.absolute_rect(root, x).origin.x - doc.absolute_rect(root, row).right()
+        let left = doc.absolute_rect(root, name).origin.x - doc.absolute_rect(root, a).right();
+        let right = doc.absolute_rect(root, x).origin.x - doc.absolute_rect(root, name).right();
+        (left, right)
     };
-    assert_close(gap_of("\u{2061}"), gap_of("\u{2062}"));
+    let (left, right) = gaps("\u{2061}", "mi");
+    let (left_times, right_times) = gaps("\u{2062}", "mi");
+    assert_close(left - left_times, THIN);
+    assert_close(right - right_times, THIN);
+    // next to an explicit space, the converter has spaced it already
+    let (left, _) = gaps("\u{2061}", "mspace");
+    let (left_times, _) = gaps("\u{2062}", "mspace");
+    assert_close(left - left_times, 0.0);
 }
 
-/// The thin space math-core writes for `\sin x`, `lspace="0.1667em"` on U+2061, is applied once,
-/// like the spacing attributes of any other operator, and so is an `rspace`.
+/// A sign after an operator name is unary, as in TeX's `\sin -x`: the thin space before it and
+/// none around the minus.
+#[test]
+fn a_minus_after_a_function_name_is_a_sign() {
+    let mut doc = Doc::new();
+    let sin = doc.tok(Mi, "sin");
+    let apply = doc.tok(Mo, "\u{2061}");
+    let name = doc.el(Mrow, &[sin, apply]);
+    let minus = doc.tok(Mo, "\u{2212}");
+    let x = doc.tok(Mi, "x");
+    let root = doc.el(Mrow, &[name, minus, x]);
+    doc.run(root);
+    let minus_rect = doc.absolute_rect(root, minus);
+    assert_close(minus_rect.origin.x - doc.absolute_rect(root, name).right(), THIN);
+    assert_close(doc.absolute_rect(root, x).origin.x - minus_rect.right(), 0.0);
+}
+
+/// With `lspace` or `rspace` the converter has decided (math-core writes `lspace="0.1667em"`
+/// where TeX has the space and nothing where it has none): the attributes apply once and nothing
+/// is added.
 #[test]
 fn function_application_honours_explicit_spacing() {
-    let gap_with = |attribute: Option<&str>| {
+    let gap_with = |attribute: Option<(&str, &str)>| {
         let mut doc = Doc::new();
         let sin = doc.tok(Mi, "sin");
         let apply = doc.tok(Mo, "\u{2061}");
-        if let Some(name) = attribute {
-            doc.set_attr(apply, name, "0.1667em");
+        if let Some((name, value)) = attribute {
+            doc.set_attr(apply, name, value);
         }
         let x = doc.tok(Mi, "x");
         let row = doc.el(Mrow, &[sin, apply, x]);
@@ -1522,26 +1571,12 @@ fn function_application_honours_explicit_spacing() {
         doc.run(root);
         gap(&doc, sin, x)
     };
-    let bare = gap_with(None);
-    assert_close(gap_with(Some("lspace")) - bare, 20.0 * 0.1667);
-    assert_close(gap_with(Some("rspace")) - bare, 20.0 * 0.1667);
-}
-
-/// The same shape, but the argument opens with a fence: no space, as in `sin(x)`.
-#[test]
-fn function_application_adds_no_space_before_a_fence_after_a_row() {
-    let gap_of = |op: &str| {
-        let mut doc = Doc::new();
-        let (sin, apply) = (doc.tok(Mi, "sin"), doc.tok(Mo, op));
-        let row = doc.el(Mrow, &[sin, apply]);
-        let (open, x, close) = (doc.tok(Mo, "("), doc.tok(Mi, "x"), doc.tok(Mo, ")"));
-        let fenced = doc.el(Mrow, &[open, x, close]);
-        let root = doc.el(Mrow, &[row, fenced]);
-        doc.run(root);
-        doc.absolute_rect(root, fenced).origin.x - doc.absolute_rect(root, row).right()
-    };
-    // invisible times is the same invisible character without the space
-    assert_close(gap_of("\u{2061}"), gap_of("\u{2062}"));
+    let (times, sin, x) = function_row("\u{2062}", |doc: &mut Doc| doc.tok(Mi, "x"));
+    let tight = gap(&times, sin, x);
+    assert_close(gap_with(Some(("lspace", "0.1667em"))) - tight, 20.0 * 0.1667);
+    assert_close(gap_with(Some(("rspace", "0.1667em"))) - tight, 20.0 * 0.1667);
+    assert_close(gap_with(Some(("lspace", "0"))) - tight, 0.0);
+    assert_close(gap_with(None) - tight, THIN);
 }
 
 #[test]

@@ -71,6 +71,44 @@ space-after-relation	t	a=-b
 space-comma	t	a,b
 space-function	t	\sin x
 space-function-paren	t	\sin(x)
+fn-sin-x	t	\sin x
+fn-sin-x-pandoc	t	\sin x
+fn-sin-brace	t	\sin{x}
+fn-sin-brace-pandoc	t	\sin{x}
+fn-sin-paren	t	\sin(x)
+fn-sin-paren-pandoc	t	\sin(x)
+fn-sin-left	t	\sin\left(x\right)
+fn-sin-left-pandoc	t	\sin\left(x\right)
+fn-sin-bracket	t	\sin[x]
+fn-sin-bracket-pandoc	t	\sin[x]
+fn-sin-abs	t	\sin|x|
+fn-sin-abs-pandoc	t	\sin|x|
+fn-sin-two-x	t	\sin 2x
+fn-sin-two-x-pandoc	t	\sin 2x
+fn-sin-squared	t	\sin^2 x
+fn-sin-squared-pandoc	t	\sin^2 x
+fn-sin-squared-paren	t	\sin^2(x)
+fn-sin-squared-paren-pandoc	t	\sin^2(x)
+fn-log-base	t	\log_2 x
+fn-log-base-pandoc	t	\log_2 x
+fn-sin-sin	t	\sin\sin x
+fn-sin-sin-pandoc	t	\sin\sin x
+fn-sin-minus	t	\sin -x
+fn-sin-minus-pandoc	t	\sin -x
+fn-sin-frac	t	\sin\frac{a}{b}
+fn-sin-frac-pandoc	t	\sin\frac{a}{b}
+fn-a-sin	t	a\sin x
+fn-a-sin-pandoc	t	a\sin x
+fn-a-sin-paren	t	a\sin(x)
+fn-a-sin-paren-pandoc	t	a\sin(x)
+fn-sin-cos	t	\sin x\cos y
+fn-sin-cos-pandoc	t	\sin x\cos y
+fn-max-sub	t	\max_i a_i
+fn-max-sub-pandoc	t	\max_i a_i
+fn-in-script	t	x_{\sin x}
+fn-in-script-pandoc	t	x_{\sin x}
+fn-operatorname	t	\operatorname{f} x
+fn-operatorname-pandoc	t	\operatorname{f} x
 space-cdot	t	a\cdot b
 space-ellipsis	t	a,\ldots,b
 binom	d	\binom{n}{k}

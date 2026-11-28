@@ -27,6 +27,9 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             .map(|(i, &child)| {
                 let form = if Some(child) == core_child {
                     ctx.form
+                } else if self.follows_implicit_function_application(children, i) {
+                    // TeX: a binary operator after an operator name is a sign (see `function`)
+                    Form::Prefix
                 } else if in_flow.len() > 1 && in_flow.first() == Some(&i) {
                     Form::Prefix
                 } else if in_flow.len() > 1 && in_flow.last() == Some(&i) {
@@ -71,6 +74,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             boxes[i] = Some(self.layout_node(children[i], child_ctx));
         }
 
+        let function_spaces = self.function_application_spaces(children);
         let mut cursor = 0.0;
         let mut previous_italic_correction = 0.0;
         let mut row = Vec::with_capacity(children.len());
@@ -78,9 +82,10 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             let mut child_box = child_box.expect("every child was laid out");
             let (lspace, rspace) = match properties[i] {
                 Some(p) if self.applies_operator_spacing(children[i]) => (p.lspace, p.rspace),
-                _ => (0.0, 0.0),
+                Some(_) => self.explicit_operator_spacing(children[i]),
+                None => (0.0, 0.0),
             };
-            cursor += lspace;
+            cursor += function_spaces[i] + lspace;
             // MathML Core 3.3.1.2: a child is slanted if it is not an embellished operator and has
             // an italic correction. The one before a slanted child is dropped, an operator is never
             // slanted: the correction of a large operator (the integral sign has a big one) is
@@ -106,9 +111,24 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
 
 
 
-    /// Operators get their lspace/rspace except in scripts (`math-depth` > 0), as in TeX.
+    /// Operators get the lspace/rspace of the operator dictionary except in scripts
+    /// (`math-depth` > 0), as in TeX, where the spaces of binary operators and relations vanish
+    /// in scripts. Explicit `lspace`/`rspace` attributes apply everywhere (see
+    /// [`explicit_operator_spacing`](Self::explicit_operator_spacing)).
     fn applies_operator_spacing(&self, embellished_op: T::NodeId) -> bool {
         self.tree.style(embellished_op).math_depth <= 0
+    }
+
+    /// The `lspace` and `rspace` attributes of the core operator of `embellished_op` (0 where
+    /// absent). In scripts, these are the only spacing an operator gets: a converter that writes
+    /// them means them (math-core writes the thin space after `\sin` in `x_{\sin x}` this way,
+    /// and TeX keeps that space in scripts).
+    fn explicit_operator_spacing(&self, embellished_op: T::NodeId) -> (f32, f32) {
+        let Some(op) = self.core_operator(embellished_op) else {
+            return (0.0, 0.0);
+        };
+        let overrides = self.tree.operator_overrides(op);
+        (overrides.lspace.unwrap_or(0.0), overrides.rspace.unwrap_or(0.0))
     }
 
     pub(crate) fn layout_text(
