@@ -371,12 +371,14 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
     /// than the base, so an accent never sticks out beyond a base it could fit. MathML Core instead
     /// takes the smallest variant that covers the base, so a wide hat over a single letter is wider
     /// than the letter, and over a few letters it overshoots by up to one variant. We deliberately
-    /// follow TeX here.
+    /// follow TeX here, also for the glyphs that have a glyph assembly: the sizes of a font are a
+    /// ladder (STIX Two Math's arrow: 0.44, 0.89, 1.34, ... em), and the next rung over a base that
+    /// is a little wider than one is up to twice as wide as the base.
     ///
-    /// `None` leaves the choice to [`stretch`](crate::host::MathFont::stretch): when the font has a
-    /// glyph assembly (arrows and bars, which TeX also builds to the width of the base), when no
-    /// variant is wider than the base (then both take the largest), or when the font does not
-    /// report its variants.
+    /// `None` leaves the choice to [`stretch`](crate::host::MathFont::stretch): when no variant is
+    /// wider than the base (then the base is wider than all of them, and the stretch is the
+    /// largest variant, or an assembly of the parts that is as wide as the base), or when the font
+    /// does not report its variants.
     fn tex_accent_variant(
         &self,
         font: &ScaledFont<T::Font>,
@@ -384,8 +386,8 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         target: i32,
         options: ShapeOptions,
     ) -> Option<TexAccent> {
-        let SizeVariants { variants, has_assembly } = font.font.size_variants(glyph, true);
-        if has_assembly || !variants.iter().any(|&(_, advance)| advance > target) {
+        let SizeVariants { variants, .. } = font.font.size_variants(glyph, true);
+        if !variants.iter().any(|&(_, advance)| advance > target) {
             return None;
         }
         Some(
@@ -428,9 +430,38 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
 
         if needed_width > 0.0 {
             let target = font.units(needed_width);
-            let too_narrow = base.advance_width.max(base.extents.width) < target;
-            let is_bar = fallback::is_bar(&text);
-            if (ctx.accent_over || ctx.accent_under) && !is_bar {
+            // A bar is a rule of the width of the base, as in TeX (`\overline` is a rule). The size
+            // variants of a bar make a ladder, and the smallest rung that covers the base is up to
+            // twice as wide as it (the bars of STIX Two Math over one letter), while the largest one
+            // that does not is shorter than the base: a rule is as wide as the base, in every font.
+            // Its thickness is the one the font gives the rules over and under a base
+            // (`OverbarRuleThickness`, `UnderbarRuleThickness`), as for the fraction bars and the
+            // radical rules, not that of the bar glyph, which can be thinner (STIX Two Math: 47 to
+            // 55 units against 68). The edge that faces the base stays where the glyph has it, so
+            // that the gap to the base is the same and the rule grows away from it.
+            if fallback::is_bar(&text) && base_glyph != 0 {
+                let ascent = base.extents.ascent as f32 * font.scale;
+                let descent = base.extents.descent as f32 * font.scale;
+                let thickness = font.constant(if ctx.under_script {
+                    MathConstant::UnderbarRuleThickness
+                } else {
+                    MathConstant::OverbarRuleThickness
+                });
+                // (a font without the constant keeps the thickness of the glyph)
+                let thickness = if thickness > 0.0 { thickness } else { ascent + descent };
+                // the height of the centre of the rule above the baseline
+                let centre = if ctx.under_script { ascent - thickness / 2.0 } else { thickness / 2.0 - descent };
+                let mut bar = LBox::rule(needed_width, thickness).shifted_down(-centre);
+                // TeX's `\overline` and `\underline` reach the font's extra ascender and descender
+                // beyond the rule (OverbarExtraAscender, UnderbarExtraDescender)
+                if ctx.under_script {
+                    bar.metrics.descent += font.constant(MathConstant::UnderbarExtraDescender);
+                } else {
+                    bar.metrics.ascent += font.constant(MathConstant::OverbarExtraAscender);
+                }
+                return bar;
+            }
+            if ctx.accent_over || ctx.accent_under {
                 match self.tex_accent_variant(&font, base_glyph, target, options) {
                     Some(TexAccent::Base) => return self.layout_text(node, &text, style, ctx),
                     Some(TexAccent::Variant(glyph)) => {
@@ -447,17 +478,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                     font.font.stretch_with_italic_correction(glyph, true, target, options);
                 let mut stretched = LBox::glyphs(font.run(node, parts));
                 stretched.metrics.italic_correction = italic_correction as f32 * font.scale;
-                // A bar that the font could not stretch far enough is better drawn as a rule.
-                if !is_bar || stretched.metrics.ink_width >= 0.9 * needed_width {
-                    return stretched;
-                }
-            }
-            if too_narrow && base_glyph != 0 && is_bar {
-                // Nothing stretches: draw a rule with the bar glyph's thickness and height.
-                let ascent = base.extents.ascent as f32 * font.scale;
-                let descent = base.extents.descent as f32 * font.scale;
-                return LBox::rule(needed_width, ascent + descent)
-                    .shifted_down((descent - ascent) / 2.0);
+                return stretched;
             }
         }
 

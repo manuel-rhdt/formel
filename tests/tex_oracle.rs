@@ -83,30 +83,15 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
     // taken from the content) was not checked.
     ("binom", "suspected: TeX's 2991 unit parentheses vs the 2093 ones that cover the content"),
     ("binom-text", "suspected: a fixed delimiter size in TeX vs delimiters that cover the content"),
-    // Braces. TeX takes the largest brace variant not wider than the base (3503 units for a base
-    // of 4000, reaching 845 above the baseline), MathML Core the smallest one at least as wide
-    // (4007, reaching 854): 9 units. Labels: TeX sets them like the limits of a large operator
+    // Braces. The brace is the one TeX takes (the largest variant not wider than the base, as for
+    // wide accents). Labels: TeX sets them like the limits of a large operator
     // (UpperLimitGapMin 200 above; below the larger of LowerLimitGapMin 167 and LowerLimitBaselineDropMin
     // 600 minus the label's height, 291 for a script-size `n`), MathML like any other script over
     // an overbar or underbar (OverbarVerticalGap and UnderbarVerticalGap, 120 each).
-    ("brace-over-bare", "verified: brace variant 4007 wide (top 854), TeX uses 3503 (top 845)"),
-    ("brace-over-bare-text", "verified: brace variant 4007 wide (top 854), TeX uses 3503 (top 845)"),
-    ("brace-under-bare", "verified: brace variant 4007 wide (bottom -423), TeX uses 3503 (-414)"),
-    ("brace-under-bare-text", "verified: brace variant 4007 wide (bottom -423), TeX uses 3503 (-414)"),
-    ("overbrace", "verified: label gap 120 vs 200 (-80), brace variant +9"),
-    ("brace-over-label-text", "verified: label gap 120 vs 200 (-80), brace variant +9"),
-    ("underbrace", "verified: label gap 120 vs 291 (-171), brace variant +9"),
-    ("brace-under-label-text", "verified: label gap 120 vs 291 (-171), brace variant +9"),
-    // TeX draws \overline and \underline as a rule 120 units from the base, 40 thick, with 40 more
-    // above: the top of `x+y` (583) plus 200, 783 (and 205 + 200 = 405 below). Here the stretchy
-    // accent glyph is placed like any accent: the top of the combining overline is at 670, raised
-    // by the height of the base above the accent base height, 583 - 450 = 133, which is 803; the
-    // combining low line reaches down to -143 below the 205 of the base, which is 348.
-    ("overline", "verified: accent glyph top 803 vs TeX's rule at 783"),
-    ("underline", "verified: accent glyph bottom 348 vs TeX's rule at 405"),
-    // math-core writes `\overline` with U+0332 COMBINING LOW LINE, the one line MathML Core
-    // stretches horizontally; drawn above a base it becomes U+0305, exactly as in `overline`.
-    ("overline-mathcore", "verified: as `overline`, accent glyph top 803 vs TeX's rule at 783"),
+    ("overbrace", "verified: label gap 120 vs 200 (-80)"),
+    ("brace-over-label-text", "verified: label gap 120 vs 200 (-80)"),
+    ("underbrace", "verified: label gap 120 vs 291 (-171)"),
+    ("brace-under-label-text", "verified: label gap 120 vs 291 (-171)"),
     // Temml writes `\widehat` and its kin as stretchy over- and underscripts without `accent`, with
     // `math-depth:0` to keep them at the size of the base. Not being accents, they are placed with
     // OverbarVerticalGap/UnderbarVerticalGap rather than as accents, take the variant that covers
