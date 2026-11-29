@@ -344,6 +344,16 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         fallback::is_bar(text.trim())
     }
 
+    /// Whether the script of an under/over element is a horizontal line (`\overline`,
+    /// `\underline`), which spans its base even when the MathML does not mark it stretchy.
+    fn is_line_rule(&self, script: Option<T::NodeId>) -> bool {
+        let Some(op) = script.and_then(|s| self.core_operator(s)) else {
+            return false;
+        };
+        let text = self.tree.text(op).unwrap_or_default();
+        fallback::is_line(text.trim())
+    }
+
     pub(crate) fn layout_under_over(
         &mut self,
         node: T::NodeId,
@@ -385,11 +395,15 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             (under, under_ctx, under_is_accent),
         ];
         let is_stretchy = |engine: &Self, slot: &(Option<T::NodeId>, Ctx, bool)| {
-            slot.0.is_some_and(|n| {
+            let (node, ctx, is_accent) = *slot;
+            // A line that is an accent (`\overline`, `\underline`) spans its base even when the
+            // MathML does not mark it stretchy (see `is_line_rule`); it must not be laid out on its
+            // own first, or its glyph width would become the width to stretch to.
+            node.is_some_and(|n| {
                 engine
-                    .embellished_properties(n, slot.1.form)
+                    .embellished_properties(n, ctx.form)
                     .is_some_and(|p| p.stretchy)
-            })
+            }) || (is_accent && engine.is_line_rule(node))
         };
 
         // First the non-stretchy parts, then stretch the others to their widest.

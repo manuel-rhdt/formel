@@ -169,6 +169,12 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         let properties = self.operator_properties(node, ctx.form);
         let text = self.tree.text(node).unwrap_or_default().into_owned();
         let font = self.font(node, style);
+        // A line that is an accent (`\overline`, `\underline`) spans its base even when the MathML
+        // does not mark it stretchy: MathJax writes `\overline` as `<mo accent="true">―</mo>`, and
+        // the spacing glyph alone would be placed at the baseline, through the base.
+        let line_accent = (ctx.accent_over || ctx.accent_under)
+            && fallback::is_line(&text)
+            && ctx.stretch.is_some_and(|stretch| stretch.width > 0.0);
         let stretched_across = properties.stretchy
             && (ctx.over_script || ctx.under_script)
             && ctx.stretch.is_some_and(|stretch| stretch.width > 0.0);
@@ -192,7 +198,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         let axis_height = font.constant(MathConstant::AxisHeight);
 
         match ctx.stretch {
-            Some(stretch) if properties.stretchy => {
+            Some(stretch) if properties.stretchy || line_accent => {
                 let needed_height = if properties.symmetric {
                     (stretch.ascent - axis_height).max(axis_height + stretch.descent) * 2.0
                 } else {
