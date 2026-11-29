@@ -10,6 +10,15 @@ pyftsubset web/fonts/stixtwo-math.otf \
   --no-hinting --notdef-outline \
   --output-file=tests/testfiles/stixtwo-math-subset.otf
 
+# stixtwo-math-subset-accents.otf: the glyphs of the stretchy accents over a base (the combining
+# overline and right arrow, with the size variants and the assembly that give them their width), a
+# few letters to put them over, and the spacing forms that formel replaces by the combining ones.
+pyftsubset web/fonts/stixtwo-math.otf \
+  --unicodes=U+0020,U+00AF,U+0305,U+20D7,U+2192,U+0041,U+0042,U+1D434,U+1D435,U+1D463,U+1D467 \
+  --layout-features=ssty \
+  --no-hinting --notdef-outline \
+  --output-file=tests/testfiles/stixtwo-math-subset-accents.otf
+
 # stixtwo-math-subset-hanging.otf: the same font with the parts of the assemblies of the integral
 # and of the radical drawn below their origin instead of above it (ink from -h+11 to 11, like the
 # parentheses of
