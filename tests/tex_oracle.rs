@@ -92,16 +92,6 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
     ("brace-over-label-text", "verified: label gap 120 vs 200 (-80)"),
     ("underbrace", "verified: label gap 120 vs 291 (-171)"),
     ("brace-under-label-text", "verified: label gap 120 vs 291 (-171)"),
-    // TeX draws \overline and \underline as a rule 120 units from the base, 40 thick, with 40 more
-    // above: the top of `x+y` (583) plus 200, 783 (and 205 + 200 = 405 below). Here the stretchy
-    // accent glyph is placed like any accent: the top of the combining overline is at 670, raised
-    // by the height of the base above the accent base height, 583 - 450 = 133, which is 803; the
-    // combining low line reaches down to -143 below the 205 of the base, which is 348.
-    ("overline", "verified: accent glyph top 803 vs TeX's rule at 783"),
-    ("underline", "verified: accent glyph bottom 348 vs TeX's rule at 405"),
-    // math-core writes `\overline` with U+0332 COMBINING LOW LINE, the one line MathML Core
-    // stretches horizontally; drawn above a base it becomes U+0305, exactly as in `overline`.
-    ("overline-mathcore", "verified: as `overline`, accent glyph top 803 vs TeX's rule at 783"),
     // Temml writes `\widehat` and its kin as stretchy over- and underscripts without `accent`, with
     // `math-depth:0` to keep them at the size of the base. Not being accents, they are placed with
     // OverbarVerticalGap/UnderbarVerticalGap rather than as accents, take the variant that covers

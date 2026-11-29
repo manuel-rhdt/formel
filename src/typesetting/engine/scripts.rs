@@ -1,6 +1,7 @@
 //! Scripts (`msub`, `msup`, `msubsup`, `mmultiscripts`) and limits/accents (`munder`,
 //! `mover`, `munderover`).
 
+use super::fallback;
 use super::lbox::{LBox, Metrics};
 use super::{Box_, Ctx, Engine};
 use crate::host::{
@@ -333,6 +334,16 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             .is_some_and(|value| is_true(&value))
     }
 
+    /// Whether the script of an under/over element is a stretchy bar (`¯`, `_`, U+0305, ...), which
+    /// is drawn as a rule as wide as the base (see `layout_stretchy`).
+    fn is_bar_rule(&self, script: Option<T::NodeId>) -> bool {
+        let Some(op) = script.and_then(|s| self.core_operator(s)) else {
+            return false;
+        };
+        let text = self.tree.text(op).unwrap_or_default();
+        fallback::is_bar(text.trim())
+    }
+
     pub(crate) fn layout_under_over(
         &mut self,
         node: T::NodeId,
@@ -410,6 +421,13 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             }
         }
 
+        // A stretchy bar is a rule: it is placed like the one of `\overline` and `\underline`, at the
+        // font's OverbarVerticalGap and UnderbarVerticalGap from the base, whatever the base, not like
+        // an accent, which gets its gap from the shape of its glyph (the bar glyphs of STIX Two Math
+        // float higher the larger they are, and the rule would sit 100 units closer to the base).
+        let over_is_bar = over_is_accent && is_stretchy(self, &slots[1]) && self.is_bar_rule(over);
+        let under_is_bar = under_is_accent && is_stretchy(self, &slots[2]) && self.is_bar_rule(under);
+
         let [nucleus, over_box, under_box] = boxes;
         let mut nucleus = nucleus.expect("the base is always laid out");
         let mut base = BaseAnchor {
@@ -437,6 +455,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 &mut base,
                 true,
                 over_is_accent,
+                over_is_bar,
                 base_is_largeop,
                 base_is_stretchy,
             );
@@ -450,6 +469,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 &mut base,
                 false,
                 under_is_accent,
+                under_is_bar,
                 base_is_largeop,
                 base_is_stretchy,
             );
@@ -467,11 +487,14 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         base: &mut BaseAnchor,
         as_over: bool,
         as_accent: bool,
+        as_bar_rule: bool,
         nucleus_is_largeop: bool,
         nucleus_is_stretchy: bool,
     ) -> Box_<T> {
         let font = self.font(node, style);
         let constant = |c| font.constant(c);
+        // (an accent that is a bar is placed like an overbar or underbar, not like an accent)
+        let placed_as_accent = as_accent && !as_bar_rule;
         let mut gap = 0.0;
         let mut shift = 0.0;
         if nucleus_is_largeop {
@@ -491,13 +514,15 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 gap = constant(MathConstant::StretchStackGapAboveMin);
                 shift = constant(MathConstant::StretchStackBottomShiftDown);
             }
-        } else if !as_accent {
+        } else if !placed_as_accent {
             gap = if as_over {
                 constant(MathConstant::OverbarVerticalGap)
             } else {
                 constant(MathConstant::UnderbarVerticalGap)
             };
-            shift = gap;
+            // (the baseline of a script is raised by at least `gap`; the rule of a bar has its
+            // baseline far from its bottom edge and is placed by that edge alone)
+            shift = if as_bar_rule { f32::NEG_INFINITY } else { gap };
         }
 
         // Accents are placed the way TeX and OpenType do it: the baseline of the accent is aligned
@@ -513,7 +538,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         // Firefox keeps the TeX rule. We prefer the result of TeX, and expect an accent to be a glyph
         // made for it (see `accent_text`, which maps spacing accents to their combining forms).
         // The `accent-*` cases of `tests/tex_oracle.rs` check it against LuaTeX.
-        let baseline_offset = if as_accent {
+        let baseline_offset = if placed_as_accent {
             if as_over {
                 let accent_base_height = constant(MathConstant::AccentBaseHeight);
                 -(nucleus.metrics.ascent - accent_base_height).max(0.0)
@@ -528,7 +553,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         attachment.origin.y = nucleus.origin.y + baseline_offset;
 
         // centering
-        let center_difference = if as_accent && as_over {
+        let center_difference = if placed_as_accent && as_over {
             (nucleus.origin.x + nucleus.metrics.top_accent_attachment)
                 - (attachment.origin.x + attachment.metrics.top_accent_attachment)
         } else {

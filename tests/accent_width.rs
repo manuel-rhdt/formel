@@ -6,7 +6,7 @@
 //! an accent up to twice as wide as a short base.
 #![cfg(feature = "mathml_parser")]
 
-use formel::host::{MathConstant, MathFont};
+use formel::host::{Fragment, MathConstant, MathFont, NodeLayout, Rect};
 use formel::mathmlparser;
 use formel::shaper::Shaper;
 use formel::standalone::StyleOptions;
@@ -26,6 +26,13 @@ fn accent_over(font: &Shaper, base: &str, accent: &str) -> (f32, f32) {
 /// (the width of the base, the ink width and the height of the accent) of an accent over or under
 /// `base`, in px at one em per font unit.
 fn accent_box(font: &Shaper, base: &str, accent: &str, under: bool) -> (f32, f32, f32) {
+    let (base, accent) = accent_layouts(font, base, accent, under);
+    (base.size.width, accent.ink_width, accent.size.height)
+}
+
+/// The layouts of the base and the accent of an accent over or under `base`, in px at one em per
+/// font unit, both relative to the over or under element.
+fn accent_layouts(font: &Shaper, base: &str, accent: &str, under: bool) -> (NodeLayout, NodeLayout) {
     let xml = if under {
         format!(r#"<math><munder accentunder="true">{base}<mo stretchy="true">{accent}</mo></munder></math>"#)
     } else {
@@ -42,11 +49,19 @@ fn accent_box(font: &Shaper, base: &str, accent: &str, under: bool) -> (f32, f32
     let [base, accent] = document.node(mover).children[..] else {
         panic!("an mover has a base and an accent")
     };
-    (
-        result.layouts[&base].size.width,
-        result.layouts[&accent].ink_width,
-        result.layouts[&accent].size.height,
-    )
+    (result.layouts[&base].clone(), result.layouts[&accent].clone())
+}
+
+/// The rectangle that the layout paints (relative to its border box): the rule of a bar.
+fn painted_rule(layout: &NodeLayout) -> Rect {
+    layout
+        .fragments
+        .iter()
+        .find_map(|fragment| match fragment {
+            Fragment::Rule(rect) => Some(*rect),
+            _ => None,
+        })
+        .expect("a bar is painted as a rule")
 }
 
 /// Bases of widths from less than the first two variants of the accents to more than the largest.
@@ -125,10 +140,43 @@ fn a_bar_has_the_rule_thickness_of_the_font() {
             let thickness = font.constant(constant) as f32;
             assert!(thickness > 0.0, "{name} has a rule thickness");
             for (what, base) in bases() {
-                let (_, _, height) = accent_box(&font, &base, accent, under);
+                let (_, bar) = accent_layouts(&font, &base, accent, under);
+                let height = painted_rule(&bar).size.height;
                 assert!(
                     (height - thickness).abs() <= 0.5,
                     "{name}: a bar ({accent:?}, under: {under}) over {what} is {height} thick, the rule thickness of the font is {thickness}"
+                );
+            }
+        }
+    }
+}
+
+/// A bar is as far from the base as the font says for an overbar or underbar (`OverbarVerticalGap`,
+/// `UnderbarVerticalGap`), as in TeX, whatever the base: not as far as the glyph of the bar puts
+/// it, which in STIX Two Math is closer to the base than the gap of the font, and more so over a
+/// tall base.
+#[test]
+fn a_bar_is_as_far_from_its_base_as_the_font_says() {
+    for (name, data) in [("STIX Two Math", STIX), ("New Computer Modern Math", NEW_CM)] {
+        let font = Shaper::from_static(data, 0).unwrap();
+        for (accent, under) in [("\u{AF}", false), ("\u{305}", false), ("\u{332}", true)] {
+            let gap = font.constant(if under {
+                MathConstant::UnderbarVerticalGap
+            } else {
+                MathConstant::OverbarVerticalGap
+            }) as f32;
+            for (what, base) in bases() {
+                let (base_layout, bar) = accent_layouts(&font, &base, accent, under);
+                let rule = painted_rule(&bar);
+                let (top, bottom) = (bar.location.y + rule.origin.y, bar.location.y + rule.origin.y + rule.size.height);
+                let distance = if under {
+                    top - (base_layout.location.y + base_layout.size.height)
+                } else {
+                    base_layout.location.y - bottom
+                };
+                assert!(
+                    (distance - gap).abs() <= 0.5,
+                    "{name}: a bar ({accent:?}, under: {under}) over {what} is {distance} from its base, the font says {gap}"
                 );
             }
         }

@@ -451,7 +451,15 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 let thickness = if thickness > 0.0 { thickness } else { ascent + descent };
                 // the height of the centre of the rule above the baseline
                 let centre = if ctx.under_script { ascent - thickness / 2.0 } else { thickness / 2.0 - descent };
-                return LBox::rule(needed_width, thickness).shifted_down(-centre);
+                let mut bar = LBox::rule(needed_width, thickness).shifted_down(-centre);
+                // TeX's `\overline` and `\underline` reach the font's extra ascender and descender
+                // beyond the rule (OverbarExtraAscender, UnderbarExtraDescender)
+                if ctx.under_script {
+                    bar.metrics.descent += font.constant(MathConstant::UnderbarExtraDescender);
+                } else {
+                    bar.metrics.ascent += font.constant(MathConstant::OverbarExtraAscender);
+                }
+                return bar;
             }
             if ctx.accent_over || ctx.accent_under {
                 match self.tex_accent_variant(&font, base_glyph, target, options) {
