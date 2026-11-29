@@ -430,16 +430,28 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
 
         if needed_width > 0.0 {
             let target = font.units(needed_width);
-            // A bar is a rule of the width of the base, with the thickness and the height of the
-            // bar glyph, as in TeX (`\overline` is a rule). The size variants of a bar make a
-            // ladder, and the smallest rung that covers the base is up to twice as wide as it (the
-            // bars of STIX Two Math over one letter), while the largest one that does not is
-            // shorter than the base: a rule is as wide as the base, in every font.
+            // A bar is a rule of the width of the base, as in TeX (`\overline` is a rule). The size
+            // variants of a bar make a ladder, and the smallest rung that covers the base is up to
+            // twice as wide as it (the bars of STIX Two Math over one letter), while the largest one
+            // that does not is shorter than the base: a rule is as wide as the base, in every font.
+            // Its thickness is the one the font gives the rules over and under a base
+            // (`OverbarRuleThickness`, `UnderbarRuleThickness`), as for the fraction bars and the
+            // radical rules, not that of the bar glyph, which can be thinner (STIX Two Math: 47 to
+            // 55 units against 68). The edge that faces the base stays where the glyph has it, so
+            // that the gap to the base is the same and the rule grows away from it.
             if fallback::is_bar(&text) && base_glyph != 0 {
                 let ascent = base.extents.ascent as f32 * font.scale;
                 let descent = base.extents.descent as f32 * font.scale;
-                return LBox::rule(needed_width, ascent + descent)
-                    .shifted_down((descent - ascent) / 2.0);
+                let thickness = font.constant(if ctx.under_script {
+                    MathConstant::UnderbarRuleThickness
+                } else {
+                    MathConstant::OverbarRuleThickness
+                });
+                // (a font without the constant keeps the thickness of the glyph)
+                let thickness = if thickness > 0.0 { thickness } else { ascent + descent };
+                // the height of the centre of the rule above the baseline
+                let centre = if ctx.under_script { ascent - thickness / 2.0 } else { thickness / 2.0 - descent };
+                return LBox::rule(needed_width, thickness).shifted_down(-centre);
             }
             if ctx.accent_over || ctx.accent_under {
                 match self.tex_accent_variant(&font, base_glyph, target, options) {
