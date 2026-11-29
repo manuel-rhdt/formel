@@ -96,7 +96,7 @@ pub(crate) fn substitute_missing<F: MathFont + ?Sized>(
     changed.then_some(substituted)
 }
 
-/// Whether `text` is a single horizontal bar, which can be drawn as a rule of any width when
+/// Whether `text` is a horizontal bar, which can be drawn as a rule of any width when
 /// the font cannot stretch it.
 pub(crate) fn is_bar(text: &str) -> bool {
     matches!(
@@ -106,6 +106,14 @@ pub(crate) fn is_bar(text: &str) -> bool {
                 | '\u{2015}'
         )
     )
+}
+
+/// Whether `text` is a horizontal line that spans its base (`\overline`, `\underline`), as opposed
+/// to a short accent such as the macron of `\bar`. MathJax writes `\overline` and `\underline` as
+/// U+2015 HORIZONTAL BAR, in an `mover`/`munder` with `accent="true"` and without `stretchy`, so
+/// the line has to be recognised by its character alone.
+pub(crate) fn is_line(text: &str) -> bool {
+    matches!(single_char(text), Some('_' | '\u{305}' | '\u{332}' | '\u{2015}'))
 }
 
 fn single_char(text: &str) -> Option<char> {

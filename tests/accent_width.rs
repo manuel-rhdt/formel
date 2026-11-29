@@ -26,17 +26,40 @@ fn accent_over(font: &Shaper, base: &str, accent: &str) -> (f32, f32) {
 /// (the width of the base, the ink width and the height of the accent) of an accent over or under
 /// `base`, in px at one em per font unit.
 fn accent_box(font: &Shaper, base: &str, accent: &str, under: bool) -> (f32, f32, f32) {
-    let (base, accent) = accent_layouts(font, base, accent, under);
+    accent_box_marked(font, base, accent, under, true)
+}
+
+/// As `accent_box`, with `stretchy` on the accent or not.
+fn accent_box_marked(
+    font: &Shaper,
+    base: &str,
+    accent: &str,
+    under: bool,
+    stretchy: bool,
+) -> (f32, f32, f32) {
+    let (base, accent) = accent_layouts_marked(font, base, accent, under, stretchy);
     (base.size.width, accent.ink_width, accent.size.height)
 }
 
 /// The layouts of the base and the accent of an accent over or under `base`, in px at one em per
 /// font unit, both relative to the over or under element.
 fn accent_layouts(font: &Shaper, base: &str, accent: &str, under: bool) -> (NodeLayout, NodeLayout) {
+    accent_layouts_marked(font, base, accent, under, true)
+}
+
+/// As `accent_layouts`, with `stretchy` on the accent or not.
+fn accent_layouts_marked(
+    font: &Shaper,
+    base: &str,
+    accent: &str,
+    under: bool,
+    stretchy: bool,
+) -> (NodeLayout, NodeLayout) {
+    let mark = if stretchy { r#" stretchy="true""# } else { "" };
     let xml = if under {
-        format!(r#"<math><munder accentunder="true">{base}<mo stretchy="true">{accent}</mo></munder></math>"#)
+        format!(r#"<math><munder accentunder="true">{base}<mo{mark}>{accent}</mo></munder></math>"#)
     } else {
-        format!(r#"<math><mover accent="true">{base}<mo stretchy="true">{accent}</mo></mover></math>"#)
+        format!(r#"<math><mover accent="true">{base}<mo{mark}>{accent}</mo></mover></math>"#)
     };
     let document = mathmlparser::parse(xml.as_bytes()).expect("valid MathML");
     let options = StyleOptions {
@@ -98,6 +121,40 @@ fn a_bar_over_a_base_is_a_rule_as_wide_as_the_base() {
                 assert!(
                     (bar_width - base_width).abs() <= 1.0,
                     "{name}: a bar ({accent:?}) under {what}: {bar_width} for a base of {base_width}"
+                );
+            }
+        }
+    }
+}
+
+/// A line accent (`\overline`, `\underline`) spans its base even when the MathML does not mark it
+/// stretchy. MathJax writes `\overline` as `<mo accent="true">―</mo>` (U+2015) and `\underline` the
+/// same under the base, without `stretchy`; the spacing glyph alone is placed at the baseline, so
+/// the line came out through the base instead of above or below it.
+#[test]
+fn a_line_accent_without_stretchy_spans_its_base() {
+    for (name, data) in [("STIX Two Math", STIX), ("New Computer Modern Math", NEW_CM)] {
+        let font = Shaper::from_static(data, 0).unwrap();
+        for (accent, under) in [("\u{305}", false), ("\u{332}", true)] {
+            for (what, base) in bases() {
+                let (base_layout, accent_layout) =
+                    accent_layouts_marked(&font, &base, accent, under, false);
+                let (base_width, bar_width) = (base_layout.size.width, accent_layout.ink_width);
+                let rule = accent_layout
+                    .fragments
+                    .iter()
+                    .find_map(|f| match f {
+                        Fragment::Rule(rect) => Some(rect.size),
+                        _ => None,
+                    });
+                assert!(
+                    (bar_width - base_width).abs() <= 1.0,
+                    "{name}: a line ({accent:?}, under: {under}) without stretchy over {what}: \
+                     {bar_width} for a base of {base_width} (box {} x {}, rule {rule:?}, \
+                     {} fragments)",
+                    accent_layout.size.width,
+                    accent_layout.size.height,
+                    accent_layout.fragments.len()
                 );
             }
         }
