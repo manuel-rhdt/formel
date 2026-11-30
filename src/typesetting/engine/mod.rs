@@ -73,6 +73,8 @@ pub(crate) struct Ctx {
     pub under_script: bool,
     /// Use flattened accent glyphs.
     pub flat_accent: bool,
+    /// Width of a compound base including its trailing italic correction, for TeX accent sizing.
+    pub tex_accent_width: f32,
     /// Default operator form, from the node's position among its siblings.
     pub form: Form,
 }
@@ -86,6 +88,7 @@ impl Default for Ctx {
             over_script: false,
             under_script: false,
             flat_accent: false,
+            tex_accent_width: 0.0,
             form: Form::Infix,
         }
     }

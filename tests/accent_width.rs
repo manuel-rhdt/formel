@@ -1,6 +1,6 @@
 //! A stretchy accent over a base (`<mo>→</mo>`, `<mo>¯</mo>` in an `mover` with `accent="true"`) as
-//! wide as the base, as in TeX: an arrow takes the largest size variant that is no wider than the
-//! base (and an assembly of its parts when the base is wider than all of them), and a bar is a
+//! wide as the base, as in TeX: an arrow takes the largest variant that fits the TeX stretch
+//! target (or an assembly when the target exceeds all variants), and a bar is a
 //! rule of the width of the base. MathML Core takes the smallest variant that covers the base,
 //! which in a font with a coarse ladder of variants (STIX Two Math: 0.4, 0.9, 1.3, ... em) gives
 //! an accent up to twice as wide as a short base.
@@ -222,14 +222,36 @@ fn paired_harpoons_use_mathml_core_accent_placement() {
 }
 
 #[test]
-fn an_arrow_over_a_base_is_never_wider_than_the_base() {
+fn an_overbrace_uses_the_compound_bases_trailing_italic_correction() {
+    let font = Shaper::from_static(NEW_CM, 0).unwrap();
+    let base = "<mrow><mi>x</mi><mo>+</mo><mi>y</mi><mo>+</mo><mi>z</mi></mrow>";
+    let (base, brace) = accent_layouts(&font, base, "⏞", false);
+
+    // The base advances about 4000 units. The trailing z adds 30 units to TeX's
+    // stretch target, passing the 4007-unit variant and requiring an assembly.
+    assert!((base.size.width - 4000.0).abs() < 1.0);
+    assert!(matches!(
+        brace.fragments.as_slice(),
+        [Fragment::Glyphs { glyphs, .. }] if glyphs.len() == 5
+    ));
+    assert!((brace.ink_width - 4030.0).abs() < 3.0, "{}", brace.ink_width);
+}
+
+#[test]
+fn an_arrow_over_a_base_fits_the_tex_stretch_target() {
     for (name, font) in [("STIX Two Math", STIX), ("New Computer Modern Math", NEW_CM)] {
         let font = Shaper::from_static(font, 0).unwrap();
         for (what, base) in bases() {
             let (base_width, arrow_width) = accent_over(&font, &base, "\u{2192}");
+            // Every compound base in bases() ends in an italic B.
+            let trailing_correction = if what == "one letter" {
+                0.0
+            } else {
+                font.shape("\u{1D435}", Default::default())[0].italic_correction as f32
+            };
             assert!(
-                arrow_width <= base_width + 1.0,
-                "{name}: an arrow over {what} sticks out: {arrow_width} for a base of {base_width}"
+                arrow_width <= base_width + trailing_correction + 1.0,
+                "{name}: an arrow over {what} sticks out: {arrow_width} for a base of {base_width} plus {trailing_correction}"
             );
             // (the largest variant that fits is not much narrower than the base in these fonts,
             // and an assembly is as wide as the base)
