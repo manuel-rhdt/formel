@@ -155,6 +155,12 @@ pub trait MathTree {
         None
     }
 
+    /// Extra space in px between adjacent rows of a MathML table, added below each row but the
+    /// last, after the row has grown to its strut and contents. The default is 0.
+    fn table_row_gap(&self, _table: Self::NodeId) -> f32 {
+        0.0
+    }
+
     /// The first available math font of `node`'s computed `font-family`.
     fn font(&self, node: Self::NodeId) -> Self::Font;
 
@@ -262,6 +268,9 @@ impl<T: MathTree + ?Sized> MathTree for &T {
     }
     fn table_row_strut(&self, table: Self::NodeId) -> Option<(f32, f32)> {
         (**self).table_row_strut(table)
+    }
+    fn table_row_gap(&self, table: Self::NodeId) -> f32 {
+        (**self).table_row_gap(table)
     }
     fn font(&self, node: Self::NodeId) -> Self::Font {
         (**self).font(node)

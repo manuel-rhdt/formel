@@ -202,6 +202,16 @@ impl<'d, F: MathFont + Clone> MathTree for StyledDocument<'d, F> {
         Some((0.84 * em, 0.36 * em))
     }
 
+    fn table_row_gap(&self, table: NodeId) -> f32 {
+        // A display-style table is an amsmath alignment (`align`, `gather`, `aligned`, ...),
+        // which puts `\jot` (3 pt at 10 pt) between its lines. Arrays and matrices don't.
+        let style = &self.styles[table];
+        match style.math_style {
+            MathStyle::Normal => 0.3 * style.font_size,
+            MathStyle::Compact => 0.0,
+        }
+    }
+
     fn font(&self, _node: NodeId) -> F {
         self.font.clone()
     }

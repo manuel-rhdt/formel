@@ -261,11 +261,15 @@
 //!   horizontal padding.
 //! - Vertical spacing comes from a row strut. Every row is at least 0.84em above and 0.36em below
 //!   its baseline. That is LaTeX's 12 pt `array` strut at 10 pt, split 70/30.
+//! - A display-style table (`displaystyle="true"`, i.e. `math-style: normal`) gets 0.3em between
+//!   adjacent rows, on top of the strut. LaTeX converters write amsmath alignments (`align`,
+//!   `gather`, `aligned`, ...) this way, and amsmath puts `\jot` (3 pt at 10 pt) between their
+//!   lines, so baselines are 1.5em apart. Arrays and matrices are not display-style and get no gap.
 //! - An inline `style` with `padding` on an `mtd`, as LaTeX converters write it, still overrides
 //!   the cell padding.
 //!
-//! The strut is a host hook, [`MathTree::table_row_strut`]. Its default is `None`, which gives
-//! Core's behaviour. The padding comes from the stylesheet. A host that wants the same tables as
+//! The strut and the gap are host hooks, [`MathTree::table_row_strut`] and
+//! [`MathTree::table_row_gap`]. Their defaults, `None` and 0, give Core's behaviour. The padding comes from the stylesheet. A host that wants the same tables as
 //! the standalone document implements the strut and uses these rules instead of Core's:
 //!
 //! ```css
@@ -278,6 +282,14 @@
 //! fn table_row_strut(&self, table: Self::NodeId) -> Option<(f32, f32)> {
 //!     let em = self.style(table).font_size;
 //!     Some((0.84 * em, 0.36 * em))
+//! }
+//!
+//! fn table_row_gap(&self, table: Self::NodeId) -> f32 {
+//!     let style = self.style(table);
+//!     match style.math_style {
+//!         MathStyle::Normal => 0.3 * style.font_size,
+//!         MathStyle::Compact => 0.0,
+//!     }
 //! }
 //! ```
 //!
@@ -300,4 +312,5 @@
 //! [`token_text(element, raw, variant)`]: super::token_text
 //! [`TokenText::dotless`]: super::TokenText::dotless
 //! [`MathTree::table_row_strut`]: super::MathTree::table_row_strut
+//! [`MathTree::table_row_gap`]: super::MathTree::table_row_gap
 //! [`MathLayoutHost::layout_foreign`]: super::MathLayoutHost::layout_foreign
