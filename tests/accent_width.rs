@@ -56,6 +56,16 @@ fn accent_layouts_marked(
     stretchy: bool,
 ) -> (NodeLayout, NodeLayout) {
     let mark = if stretchy { r#" stretchy="true""# } else { "" };
+    accent_layouts_with_mark(font, base, accent, under, mark)
+}
+
+fn accent_layouts_with_mark(
+    font: &Shaper,
+    base: &str,
+    accent: &str,
+    under: bool,
+    mark: &str,
+) -> (NodeLayout, NodeLayout) {
     let xml = if under {
         format!(r#"<math><munder accentunder="true">{base}<mo{mark}>{accent}</mo></munder></math>"#)
     } else {
@@ -156,6 +166,42 @@ fn a_line_accent_without_stretchy_spans_its_base() {
                     accent_layout.size.height,
                     accent_layout.fragments.len()
                 );
+            }
+        }
+    }
+}
+
+#[test]
+fn spacing_harpoons_render_as_combining_accents() {
+    let font = Shaper::from_static(NEW_CM, 0).unwrap();
+    let wide_base = format!("<mrow>{}</mrow>", "<mi>x</mi><mi>y</mi>".repeat(12));
+    let fixed_mark = r#" stretchy="false""#;
+    for (spacing, combining) in [("↼", "\u{20D0}"), ("⇀", "\u{20D1}")] {
+        let (_, fixed_short) =
+            accent_layouts_with_mark(&font, "<mi>x</mi>", spacing, false, fixed_mark);
+        for (base, needs_assembly) in [
+            ("<mi>x</mi>", false),
+            ("<mrow><mi>x</mi><mi>y</mi></mrow>", false),
+            (wide_base.as_str(), true),
+        ] {
+            let (base_layout, harpoon) = accent_layouts(&font, base, spacing, false);
+            let (_, expected) = accent_layouts(&font, base, combining, false);
+            assert_eq!(harpoon, expected, "{spacing} over {base}");
+            assert!(
+                harpoon.location.y + harpoon.size.height <= base_layout.location.y,
+                "{spacing} overlaps {base}"
+            );
+
+            let (_, fixed) = accent_layouts_with_mark(&font, base, spacing, false, fixed_mark);
+            let (_, expected_fixed) =
+                accent_layouts_with_mark(&font, base, combining, false, fixed_mark);
+            assert_eq!(fixed, expected_fixed, "fixed {spacing} over {base}");
+            assert_eq!(fixed.ink_width, fixed_short.ink_width);
+            if needs_assembly {
+                assert!(
+                    matches!(harpoon.fragments.as_slice(), [Fragment::Glyphs { glyphs, .. }] if glyphs.len() > 1)
+                );
+                assert!(harpoon.ink_width > 0.9 * base_layout.size.width);
             }
         }
     }

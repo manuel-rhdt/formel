@@ -335,6 +335,8 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             (Some('\u{2C7}'), None) => '\u{30C}',          // caron
             (Some('\u{2192}'), None) => '\u{20D7}',     // right arrow
             (Some('\u{2190}'), None) => '\u{20D6}',     // left arrow
+            (Some('\u{21BC}'), None) => '\u{20D0}',     // left harpoon
+            (Some('\u{21C0}'), None) => '\u{20D1}',     // right harpoon
             (Some('\u{2194}'), None) => '\u{20E1}',     // left right arrow
             _ => return text.to_owned(),
         };
