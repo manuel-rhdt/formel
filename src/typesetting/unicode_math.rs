@@ -463,6 +463,31 @@ pub fn convert_character_to_family(c: char, family: Family) -> char {
     c
 }
 
+/// The text of a token in `family`, a family with no dotless i and j of its own (all but the
+/// italic one), with ı and ȷ replaced by the family's i and j: the font's `dtls` feature, which
+/// the caller turns on for the token, takes their dots off again (there is no bold ı, but bold
+/// fonts have the glyph). `text` has already been mapped to the family, which leaves ı and ȷ
+/// alone. `None` when there is no ı or ȷ, and when the text has an i or j of any family, whose dot
+/// `dtls` would strip as well.
+pub(crate) fn dotless_in_family(text: &str, family: Family) -> Option<String> {
+    let dotless = ['\u{131}', '\u{237}'];
+    if matches!(family, Family::Normal | Family::Italics)
+        || !text.contains(dotless)
+        || text.chars().any(|c| matches!(split_family(c).0, 'i' | 'j'))
+    {
+        return None;
+    }
+    Some(
+        text.chars()
+            .map(|c| match c {
+                '\u{131}' => convert_character_to_family('i', family),
+                '\u{237}' => convert_character_to_family('j', family),
+                c => c,
+            })
+            .collect(),
+    )
+}
+
 /// The inverse of [`convert_character_to_family`]: the plain character behind a mathematical
 /// alphanumeric character and its family (`Family::Normal` for any other character).
 pub(crate) fn split_family(c: char) -> (char, Family) {

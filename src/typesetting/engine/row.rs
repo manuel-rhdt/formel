@@ -139,7 +139,13 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         ctx: Ctx,
     ) -> Box_<T> {
         let font = self.font(node, style);
-        let options = Self::shape_options(style, ctx);
+        let options = ShapeOptions {
+            // A letter loses its dot when an accent sits on it, not when the accent spans a longer
+            // base: `\widehat{ij}` and `\hat` over an `<mi>min</mi>` keep their dots, as in TeX.
+            // Which letters have a dot to lose is the font's business: `dtls` maps only those.
+            dotless: ctx.dotless && text.chars().nth(1).is_none(),
+            ..Self::shape_options(style, ctx)
+        };
         let mut text = std::borrow::Cow::Borrowed(text);
         let mut glyphs = font.font.shape(&text, options);
         if glyphs.iter().any(|g| g.glyph_code == 0) {

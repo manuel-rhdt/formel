@@ -7,6 +7,7 @@ use crate::host::{
     parse_font_feature_settings, parse_math_length,
     script_scale_factor,
 };
+use crate::typesetting::unicode_math::dotless_in_family;
 use crate::unicode_math::{Family, StringExtMathml};
 
 pub(super) fn resolve<F: MathFont>(
@@ -150,15 +151,26 @@ impl<'a, F: MathFont> Resolver<'a, F> {
         }
 
         if element.is_token() {
+            let variant = doc.attribute(node, "mathvariant").and_then(Family::from_mathvariant);
             self.texts[node] = doc.node(node).text.as_deref().map(|text| {
-                let variant = doc.attribute(node, "mathvariant").and_then(Family::from_mathvariant);
                 let text = match (element, variant) {
                     // text-transform: math-auto
                     (MathElement::Mi, None) => text.adapt_to_family(None),
                     (_, None) => text.into(),
                     (_, Some(family)) => text.adapt_to_family(Some(family)),
                 };
-                text.replace_anomalous_characters(element == MathElement::Mo)
+                // Unicode has a dotless i and j only in italic: in any other family (bold, say)
+                // ı and ȷ become the family's i and j with the font's `dtls` turned on for the
+                // token, unless its `font-feature-settings` say otherwise
+                let dotless = variant.and_then(|family| dotless_in_family(&text, family));
+                if dotless.is_some() && !style.font_features.iter().any(|(tag, _)| tag == *b"dtls")
+                {
+                    style.font_features.set(*b"dtls", 1);
+                }
+                dotless
+                    .as_deref()
+                    .unwrap_or(&text)
+                    .replace_anomalous_characters(element == MathElement::Mo)
             });
         }
 

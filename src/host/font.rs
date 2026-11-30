@@ -277,8 +277,10 @@ pub struct ShapeOptions {
     pub script_level: u8,
     /// Use flattened accent forms (OpenType `flac`).
     pub flat_accent: bool,
+    /// Use dotless forms of soft-dotted letters (OpenType `dtls`), for the base of an accent.
+    pub dotless: bool,
     /// Additional features from the computed `font-feature-settings`, such as `ss03`. They
-    /// override `ssty` and `flac` of the same tag.
+    /// override `ssty`, `flac` and `dtls` of the same tag.
     pub font_features: FontFeatures,
 }
 
@@ -292,6 +294,9 @@ impl ShapeOptions {
         }
         if self.flat_accent {
             all.set(*b"flac", 1);
+        }
+        if self.dotless {
+            all.set(*b"dtls", 1);
         }
         let mut result: Vec<([u8; 4], u32)> = all.iter().collect();
         for (tag, value) in self.font_features.iter() {
