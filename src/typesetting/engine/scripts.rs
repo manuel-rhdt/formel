@@ -389,11 +389,6 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             under_script: true,
             ..script_ctx
         };
-        let slots = [
-            (Some(base), Self::base_ctx(ctx), false),
-            (over, over_ctx, over_is_accent),
-            (under, under_ctx, under_is_accent),
-        ];
         let is_stretchy = |engine: &Self, slot: &(Option<T::NodeId>, Ctx, bool)| {
             let (node, ctx, is_accent) = *slot;
             // A line that is an accent (`\overline`, `\underline`) spans its base even when the
@@ -405,6 +400,36 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                     .is_some_and(|p| p.stretchy)
             }) || (is_accent && engine.is_line_rule(node))
         };
+
+        // A stretchy bar is a rule: it is placed like the one of `\overline` and `\underline`, at the
+        // font's OverbarVerticalGap and UnderbarVerticalGap from the base, whatever the base, not like
+        // an accent, which gets its gap from the shape of its glyph (the bar glyphs of STIX Two Math
+        // float higher the larger they are, and the rule would sit 100 units closer to the base).
+        let over_is_bar = over_is_accent
+            && is_stretchy(self, &(over, over_ctx, over_is_accent))
+            && self.is_bar_rule(over);
+        let under_is_bar = under_is_accent
+            && is_stretchy(self, &(under, under_ctx, under_is_accent))
+            && self.is_bar_rule(under);
+
+        // Under an accent (`\hat{i}`, `\vec{𝐣}`), a soft-dotted letter loses its dot: the font's
+        // `dtls` feature maps i, j and their mathematical forms to dotless glyphs, which Unicode
+        // encodes only for the italic ones (U+1D6A4, U+1D6A5). This is beyond MathML Core, which
+        // does not mention dotless forms. A rule over the base (`\overline{i}`) keeps the dot, as in
+        // TeX. Every other accent replaces the dot, a dot accent too: `\dot{i}` looks like a
+        // plain `i`, and `\hat{\dot{𝐢}}` is the bold i with a hat over its dot (Unicode has no
+        // bold ı to write it with). Only a base of a single character is affected
+        // (see `layout_text`); the context passes through an `mrow` with one child, but a letter
+        // in a longer base keeps its dot.
+        let base_ctx = Ctx {
+            dotless: over_is_accent && !over_is_bar,
+            ..Self::base_ctx(ctx)
+        };
+        let slots = [
+            (Some(base), base_ctx, false),
+            (over, over_ctx, over_is_accent),
+            (under, under_ctx, under_is_accent),
+        ];
 
         // First the non-stretchy parts, then stretch the others to their widest.
         let mut boxes: [Option<Box_<T>>; 3] = [None, None, None];
@@ -443,13 +468,6 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 boxes[i] = slot.0.map(|n| self.layout_node(n, stretch_ctxs[i]));
             }
         }
-
-        // A stretchy bar is a rule: it is placed like the one of `\overline` and `\underline`, at the
-        // font's OverbarVerticalGap and UnderbarVerticalGap from the base, whatever the base, not like
-        // an accent, which gets its gap from the shape of its glyph (the bar glyphs of STIX Two Math
-        // float higher the larger they are, and the rule would sit 100 units closer to the base).
-        let over_is_bar = over_is_accent && is_stretchy(self, &slots[1]) && self.is_bar_rule(over);
-        let under_is_bar = under_is_accent && is_stretchy(self, &slots[2]) && self.is_bar_rule(under);
 
         let [nucleus, over_box, under_box] = boxes;
         let mut nucleus = nucleus.expect("the base is always laid out");

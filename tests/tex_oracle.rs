@@ -137,6 +137,11 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
     ("cases", "verified: 120 units of null delimiter space for the empty `\right.`"),
     // TeX adds no italic correction before a fraction; MathML Core does, as a fraction is not slanted.
     ("italic-corr-letter-fraction", "verified: `f`'s italic correction (90) added before a fraction, TeX adds none"),
+    // Deliberate: a soft-dotted letter under an accent loses its dot (the font's `dtls` feature), as
+    // Unicode intends for i, j and their mathematical forms. TeX keeps the dot and expects
+    // `\tilde{\jmath}`, which exists only for the italic letters. The dot is the top of the base:
+    // without it, the base and the tilde over it are 211 units lower (and the box 28 narrower).
+    ("accent-top-tilde-j", "verified: the base is the dotless j (`dtls`), TeX keeps the dot (211 units lower)"),
 ];
 
 /// The cases (by name prefix) whose glyph positions are compared with TeX's. Accents: their
@@ -156,6 +161,7 @@ const KNOWN_GLYPH_DIFFERENCES: &[(&str, &str)] = &[
     ("brace-over-bare-text", "verified: the corrected stretch target selects an assembly, where the LuaTeX 1.17 fixture uses one glyph"),
     ("arrow-overrightarrow", "verified: the trailing italic correction extends the assembly 25 units farther right than the LuaTeX 1.17 fixture"),
     ("arrow-overleftarrow", "verified: the trailing italic correction extends the assembly 25 units farther right than the LuaTeX 1.17 fixture"),
+    ("accent-top-tilde-j", "verified: the dotless j (`dtls`) under the tilde, TeX keeps the dotted one (see `KNOWN_DIFFERENCES`)"),
     // The index of a root. The font puts the *bottom* of the degree at RadicalDegreeBottomRaisePercent
     // (60%) of the height of the radical sign, and so does MathML Core (it adds the descent of the
     // degree's box). TeX puts its *baseline* there: the same 360.5 units for every index. The

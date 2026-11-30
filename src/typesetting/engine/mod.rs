@@ -73,6 +73,8 @@ pub(crate) struct Ctx {
     pub under_script: bool,
     /// Use flattened accent glyphs.
     pub flat_accent: bool,
+    /// The node is the base of an accent over it: soft-dotted letters lose their dot (`dtls`).
+    pub dotless: bool,
     /// Width of a compound base including its trailing italic correction, for TeX accent sizing.
     pub tex_accent_width: f32,
     /// Default operator form, from the node's position among its siblings.
@@ -88,6 +90,7 @@ impl Default for Ctx {
             over_script: false,
             under_script: false,
             flat_accent: false,
+            dotless: false,
             tex_accent_width: 0.0,
             form: Form::Infix,
         }
@@ -117,6 +120,8 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         ShapeOptions {
             script_level: style.math_depth.clamp(0, 2) as u8,
             flat_accent: ctx.flat_accent,
+            // (set by `layout_text` alone, for a base of a single character)
+            dotless: false,
             font_features: style.font_features,
         }
     }
@@ -258,6 +263,11 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             segments.insert(0, TokenSegment::Text(quote("lquote")));
             segments.push(TokenSegment::Text(quote("rquote")));
         }
+        // (a letter among foreign content is not the whole base of an accent)
+        let ctx = Ctx {
+            dotless: false,
+            ..ctx
+        };
         let mut cursor = 0.0;
         let mut pieces = Vec::with_capacity(segments.len());
         for segment in segments {
