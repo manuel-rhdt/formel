@@ -49,7 +49,7 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
     ("bigop-bigcup-ord-after", "verified: not centred on the axis in text style (11 units)"),
     // MathML Core keeps an operator's lspace/rspace at the edge of the formula, TeX drops it:
     // a lone `=` is 1334 wide here and 778 in TeX.
-    ("overset", "verified: relation spacing kept at the edges of the formula, TeX drops it"),
+    ("overset", "verified: relation spacing kept at the edges of the formula, TeX drops it; the box ends at the bottom of `=` (133 above the baseline), TeX's at the baseline"),
     // The italic correction of a letter. TeX adds it before the next letter or sign, whatever that
     // is, except before explicit glue (`\,`). MathML Core adds it before the next child of a row
     // that is not slanted, that is, not a glyph with a correction of its own, and so also before
@@ -77,7 +77,6 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
     ("italic-corr-italic-then-space", "verified: MathML Core adds `f`'s italic correction (90) before the explicit space, TeX adds none"),
     // TeX sets the limit of \lim like that of a large operator (LowerLimitGapMin, 167). `lim` is an
     // `<mi>`, so MathML uses UnderbarVerticalGap (120): 167 - 120 = 47.
-    ("lim-display", "verified: lower limit gap 120 (UnderbarVerticalGap) vs 167 (LowerLimitGapMin)"),
     // Delimiters take the variant TeX takes (the smallest of at least max(0.901 * T, T - 0.5em)
     // for the size T they should cover), so the cases with \left … \right match. `bar-evaluation`
     // is `\left. … \right|`: TeX adds the null delimiter space (120 units) for the empty `\left.`,
@@ -93,12 +92,10 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
     // (UpperLimitGapMin 200 above; below the larger of LowerLimitGapMin 167 and LowerLimitBaselineDropMin
     // 600 minus the label's height, 291 for a script-size `n`), MathML like any other script over
     // an overbar or underbar (OverbarVerticalGap and UnderbarVerticalGap, 120 each).
-    ("overbrace", "verified: assembled brace (+9) and label gap 120 vs 200 (-80)"),
-    ("brace-over-label-text", "verified: assembled brace (+9) and label gap 120 vs 200 (-80)"),
+    ("overbrace", "verified: with trailing italic correction Formel assembles the brace, 9 units taller than this LuaTeX 1.17 fixture"),
+    ("brace-over-label-text", "verified: with trailing italic correction Formel assembles the brace, 9 units taller than this LuaTeX 1.17 fixture"),
     ("brace-over-bare", "verified: with trailing italic correction Formel assembles the brace, 9 units taller than this LuaTeX 1.17 fixture"),
     ("brace-over-bare-text", "verified: with trailing italic correction Formel assembles the brace, 9 units taller than this LuaTeX 1.17 fixture"),
-    ("underbrace", "verified: label gap 120 vs 291 (-171)"),
-    ("brace-under-label-text", "verified: label gap 120 vs 291 (-171)"),
     // pandoc writes the letters of `abc` as adjacent `<mi>`s (math-core separates them by
     // `<mspace/>`). By MathML Core 3.3.1.2 the italic correction of `b` (14) is dropped before the
     // slanted `c`; TeX keeps it. pandoc also writes `\widetilde` as `\tilde` would be written, a

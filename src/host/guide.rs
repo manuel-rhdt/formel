@@ -203,7 +203,12 @@
 //! scaled down. It sits at the accent gap from the base instead of the script gaps, and it makes
 //! the base cramped. Its width is set by the base alone, not by the other script: a hat over `x`
 //! in a `munderover` with a long underscript is the hat over `x`. A non-accent script is ordinary
-//! material set small: `math-depth` +1, `ssty`, and the script gaps, as in Core.
+//! material set small, `math-depth` +1 and `ssty`, and it is a limit: it sits at the font's limit
+//! gaps and baseline minima (`UpperLimitGapMin`, `UpperLimitBaselineRiseMin`, `LowerLimitGapMin`,
+//! `LowerLimitBaselineDropMin`) over or under any base, as `\lim`, `\overset` and the labels of
+//! braces do in TeX. Core gives the limit gaps only to the scripts of a large operator, and to
+//! other bases the gaps of `\overline` and `\underline`, which are for a thin rule. A stretchy
+//! base keeps the stretch-stack gaps, as in Core.
 //!
 //! **3. Whether a script stretches.** Stretching applies only to an `<mo>` of a single character.
 //! The operator's `stretchy` attribute decides if present. Otherwise the character's kind of mark
