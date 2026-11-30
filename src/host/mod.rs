@@ -8,11 +8,17 @@
 //! CSS is the source of truth: `font-size` (including `font-size: math`), `math-depth`,
 //! `math-style`, `math-shift`, padding, border and margin are all read from the host and never
 //! derived by mlayout. All lengths are CSS px.
+//!
+//! [`guide`] says what the host's stylesheet and token text must provide, and which helpers
+//! ([`accents`], [`token_text`]) keep them consistent with the layout.
+
+pub mod guide;
 
 mod composite;
 mod font;
 mod geometry;
 mod output;
+pub(crate) mod structure;
 mod style;
 mod tree;
 
@@ -28,6 +34,10 @@ pub use self::font::{
 };
 pub use self::geometry::{Edges, Point, Rect, Size};
 pub use self::output::{ForeignMetrics, Fragment, NodeLayout, PositionedGlyph};
+pub use self::structure::{
+    Accents, MathStructure, TokenText, accents, core_operator, is_space_like, script_is_accent,
+    token_text,
+};
 pub use self::style::{
     Direction, Form, MathComputedStyle, MathShift, MathStyle, OperatorOverrides,
     parse_font_feature_settings, parse_math_length, script_scale_factor,

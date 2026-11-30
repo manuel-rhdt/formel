@@ -64,6 +64,19 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
     }
 
     /// The properties of the core operator of `node`, if `node` is an embellished operator.
+    /// Whether the operator `op` stretches when it is an over- or underscript: as the markup says,
+    /// else as the mark that it is says (see [`marks`](super::marks)), else as the operator
+    /// dictionary has it.
+    pub(crate) fn script_stretchy(&self, op: T::NodeId, form: Form) -> bool {
+        if let Some(stretchy) = self.tree.operator_overrides(op).stretchy {
+            return stretchy;
+        }
+        let text = self.tree.text(op).unwrap_or_default();
+        super::marks::mark_of(&text)
+            .and_then(|mark| mark.stretchy)
+            .unwrap_or_else(|| self.operator_properties(op, form).stretchy)
+    }
+
     pub(crate) fn embellished_properties(
         &self,
         node: T::NodeId,
@@ -75,20 +88,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
 
     /// The `<mo>` at the core of `node` if it is an embellished operator (MathML Core 3.2.4.1).
     pub(crate) fn core_operator(&self, node: T::NodeId) -> Option<T::NodeId> {
-        use MathElement::*;
-        match self.element(node)? {
-            Mo => Some(node),
-            Msub | Msup | Msubsup | Munder | Mover | Munderover | Mmultiscripts | Mfrac
-            | Semantics => self
-                .tree
-                .children(node)
-                .next()
-                .and_then(|first| self.core_operator(first)),
-            Mrow | Mstyle | Mphantom | Mpadded => self
-                .embellished_row_child(node)
-                .and_then(|child| self.core_operator(child)),
-            _ => None,
-        }
+        crate::host::core_operator(&*self.tree, node)
     }
 
     /// For an mrow-like element whose only non-space-like child is an embellished operator,
@@ -108,13 +108,6 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
     /// Space-like elements don't count when deciding an operator's form (MathML Core
     /// 3.2.5.1).
     pub(crate) fn is_space_like(&self, node: T::NodeId) -> bool {
-        use MathElement::*;
-        match self.element(node) {
-            Some(Mtext | Mspace | Maligngroup | Malignmark) => true,
-            Some(Mrow | Mstyle | Mphantom | Mpadded) => {
-                self.tree.children(node).all(|child| self.is_space_like(child))
-            }
-            _ => false,
-        }
+        crate::host::is_space_like(&*self.tree, node)
     }
 }

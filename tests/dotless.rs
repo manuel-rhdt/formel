@@ -106,8 +106,8 @@ fn the_dot_stays_without_an_accent_over_the_base() {
         // a rule over the base (`\overline`), as in TeX
         format!(r#"<mover accent="true"><mi>{bold_i}</mi><mo stretchy="true">&#x203E;</mo></mover>"#),
         format!(r#"<mover accent="true"><mi>{bold_i}</mi><mo>&#x2015;</mo></mover>"#),
-        // (a macron stretches by the operator dictionary, and a stretchy bar is a rule)
-        format!(r#"<mover accent="true"><mi>{bold_i}</mi><mo>&#xAF;</mo></mover>"#),
+        // (a macron that the markup stretches is a line, and a line is a rule)
+        format!(r#"<mover accent="true"><mi>{bold_i}</mi><mo stretchy="true">&#xAF;</mo></mover>"#),
         // a superscript
         format!("<msup><mi>{bold_i}</mi><mo>^</mo></msup>"),
     ] {

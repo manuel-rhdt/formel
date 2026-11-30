@@ -2,6 +2,7 @@
 
 use super::fallback;
 use super::lbox::{LBox, ScaledFont};
+use super::marks::{self, Mark, MarkKind};
 use super::operator::OperatorProperties;
 use super::{Box_, Ctx, Engine, StretchSize};
 use crate::host::{
@@ -179,36 +180,31 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         let properties = self.operator_properties(node, ctx.form);
         let text = self.tree.text(node).unwrap_or_default().into_owned();
         let font = self.font(node, style);
-        // A line that is an accent (`\overline`, `\underline`) spans its base even when the MathML
-        // does not mark it stretchy: MathJax writes `\overline` as `<mo accent="true">―</mo>`, and
-        // the spacing glyph alone would be placed at the baseline, through the base.
-        let line_accent = (ctx.accent_over || ctx.accent_under)
-            && fallback::is_line(&text)
-            && ctx.stretch.is_some_and(|stretch| stretch.width > 0.0);
-        let stretched_across = properties.stretchy
-            && (ctx.over_script || ctx.under_script)
-            && ctx.stretch.is_some_and(|stretch| stretch.width > 0.0);
-        let text = if ctx.accent_over || ctx.accent_under {
-            self.accent_text(&font, &text, style, ctx, properties.stretchy)
-        } else if stretched_across && !self.stretches_horizontally(&font, &text, style, ctx) {
-            // An over- or underscript stretched across its base that the font cannot stretch, such
-            // as `\widehat` written with U+02C6 and no `accent`: math fonts have stretch variants
-            // for the combining forms of accents, not for the spacing forms. Going beyond MathML
-            // Core, which stretches only the character as written, use the combining form if the
-            // font can stretch that.
-            let combining = self.accent_text(&font, &text, style, ctx, properties.stretchy);
-            if self.stretches_horizontally(&font, &combining, style, ctx) {
-                combining
-            } else {
-                text
-            }
+        // Over and under a base, an operator is a mark, and what kind of mark it is decides
+        // whether it stretches, what is drawn and how it covers the base (see `marks`).
+        let script = ctx.over_script || ctx.under_script;
+        let stretchy = if script {
+            self.script_stretchy(node, ctx.form)
         } else {
-            text
+            properties.stretchy
+        };
+        let kind = if !script {
+            None
+        } else if marks::is_line(&text, stretchy) {
+            Some(MarkKind::Line)
+        } else {
+            marks::mark_of(&text).map(|mark| mark.kind)
+        };
+        let stretched =
+            stretchy && script && ctx.stretch.is_some_and(|stretch| stretch.width > 0.0);
+        let text = match marks::mark_of(&text) {
+            Some(mark) if script => self.mark_text(&font, &text, mark, kind, style, ctx, stretched),
+            _ => text,
         };
         let axis_height = font.constant(MathConstant::AxisHeight);
 
         match ctx.stretch {
-            Some(stretch) if properties.stretchy || line_accent => {
+            Some(stretch) if stretchy => {
                 let needed_height = if properties.symmetric {
                     (stretch.ascent - axis_height).max(axis_height + stretch.descent) * 2.0
                 } else {
@@ -255,6 +251,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                     stretch.width,
                     stretch,
                     properties.symmetric,
+                    kind,
                 )
             }
             _ if properties.largeop && style.math_style == MathStyle::Normal => {
@@ -274,82 +271,62 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                     0.0,
                     StretchSize::default(),
                     true,
+                    None,
                 )
             }
             _ => self.layout_text(node, &text, style, ctx),
         }
     }
 
-    /// The text to draw for an accent over or under a base, or for an over- or underscript that
-    /// is stretched across it. Fonts draw the spacing forms of
-    /// accents (`^`, `~`, `¯`, `´`, `˙`, ...) and the arrows in their normal position on the line,
-    /// not as accents above a base, so they are replaced by the combining accents. Those have the
-    /// right shapes, sit higher (in Latin Modern Math `\u{304}` is 20 units above `¯`, `\u{301}` 35
-    /// above `´`), and have the wide variants for stretching.
+    /// The text to draw for a mark over or under a base. Fonts draw the spacing forms of the
+    /// diacritics (`^`, `~`, `¯`, `´`, `˙`, ...) and the arrows in their place on the line, not
+    /// as marks over a base, so they are replaced by their combining forms. Those have the right
+    /// shapes, sit higher (in Latin Modern Math `\u{304}` is 20 units above `¯`, `\u{301}` 35
+    /// above `´`), and have the wide variants for stretching. The form is chosen by the mark, not
+    /// by its encoding, so `~`, U+02DC and U+0303 draw alike.
     ///
-    /// Horizontal lines become the combining line on the side of the base they are drawn on:
-    /// U+0305 COMBINING OVERLINE above and U+0332 COMBINING LOW LINE below, as in the combining
-    /// character equivalences of MathML Core. Math fonts commonly have stretch variants for these
-    /// two and for none of the spacing lines, and MathML Core lists only U+0332 among the
-    /// characters that stretch horizontally, so converters write U+0332 for overlines as well.
-    /// A stretchy macron is an overline; a non-stretchy one (`\bar`) stays the short macron.
-    fn accent_text(
+    /// Lines become the combining line on the side of the base they are drawn on: U+0305
+    /// COMBINING OVERLINE above and U+0332 COMBINING LOW LINE below, as in the combining
+    /// character equivalences of MathML Core. (A line is drawn as a rule when it stretches, and
+    /// this glyph only gives the rule its position.)
+    ///
+    /// Only in the role of a mark, as an accent or stretched (see `marks`), is a character
+    /// replaced; otherwise it is drawn as written. In the role, a diacritic takes its combining
+    /// form whatever its encoding (`^`, U+02C6, U+0302). An arrow that is an accent and does not
+    /// stretch is the vector accent (TeX's `\vec` is U+20D7); stretched, it is the combining
+    /// arrow if the font can stretch that (unicode-math's `\overrightarrow` is assembled from
+    /// U+20D7's parts), and else stays as written.
+    #[allow(clippy::too_many_arguments)]
+    fn mark_text(
         &self,
         font: &ScaledFont<T::Font>,
         text: &str,
+        mark: Mark,
+        kind: Option<MarkKind>,
         style: &MathComputedStyle,
         ctx: Ctx,
-        stretchy: bool,
+        stretched: bool,
     ) -> String {
-        let mut chars = text.chars();
-        let single = match (chars.next(), chars.next()) {
-            (Some(c), None) => Some(c),
-            _ => None,
+        let accent = ctx.accent_over || ctx.accent_under;
+        let form = if ctx.under_script { mark.under } else { Some(mark.over) };
+        // (a character is the mark only as an accent or stretched, see `marks`)
+        let in_role = stretched || accent;
+        let replacement = match kind {
+            _ if !in_role => None,
+            Some(MarkKind::Line) => Some(if ctx.under_script { '\u{332}' } else { '\u{305}' }),
+            Some(MarkKind::Diacritic) => form,
+            Some(MarkKind::Spanning) if stretched => form.filter(|&form| {
+                self.stretches_horizontally(font, &form.to_string(), style, ctx)
+            }),
+            Some(MarkKind::Spanning) => form,
+            None => None,
         };
-        let is_line = |c: char| {
-            matches!(c, '_' | '\u{203E}' | '\u{305}' | '\u{332}') || (c == '\u{AF}' && stretchy)
-        };
-        if let Some(c) = single.filter(|&c| is_line(c)) {
-            let line = if ctx.under_script { '\u{332}' } else { '\u{305}' };
-            if c == line {
-                return text.to_owned();
+        match replacement {
+            Some(replacement) if replacement.to_string() != text.trim() => {
+                self.if_drawable(font, replacement, text, style, ctx)
             }
-            return self.if_drawable(font, line, text, style, ctx);
+            _ => text.to_owned(),
         }
-        if ctx.under_script {
-            // the combining forms below the base
-            let replacement = match single {
-                Some('^' | '\u{2C6}') => '\u{32D}',  // circumflex below
-                Some('~' | '\u{2DC}') => '\u{330}',  // tilde below
-                Some('\u{2C7}') => '\u{32C}',        // caron below
-                Some('\u{2D8}') => '\u{32E}',        // breve below
-                Some('\u{2192}') => '\u{20EF}',      // right arrow below
-                Some('\u{2190}') => '\u{20EE}',      // left arrow below
-                Some('\u{2194}') => '\u{34D}',       // left right arrow below
-                _ => return text.to_owned(),
-            };
-            return self.if_drawable(font, replacement, text, style, ctx);
-        }
-        let mut chars = text.chars();
-        let replacement = match (chars.next(), chars.next()) {
-            (Some('`'), None) => '\u{300}',                // grave
-            (Some('\u{B4}'), None) => '\u{301}',           // acute
-            (Some('^' | '\u{2C6}'), None) => '\u{302}',    // circumflex
-            (Some('~' | '\u{2DC}'), None) => '\u{303}',    // tilde
-            (Some('\u{AF}'), None) => '\u{304}',           // macron
-            (Some('\u{2D8}'), None) => '\u{306}',          // breve
-            (Some('\u{2D9}'), None) => '\u{307}',          // dot above
-            (Some('\u{A8}'), None) => '\u{308}',           // diaeresis
-            (Some('\u{2DA}'), None) => '\u{30A}',          // ring above
-            (Some('\u{2C7}'), None) => '\u{30C}',          // caron
-            (Some('\u{2192}'), None) => '\u{20D7}',     // right arrow
-            (Some('\u{2190}'), None) => '\u{20D6}',     // left arrow
-            (Some('\u{2194}'), None) => '\u{20E1}',     // left right arrow
-            (Some('\u{21BC}'), None) => '\u{20D0}',     // left harpoon
-            (Some('\u{21C0}'), None) => '\u{20D1}',     // right harpoon
-            _ => return text.to_owned(),
-        };
-        self.if_drawable(font, replacement, text, style, ctx)
     }
 
     /// Whether `text` is a single glyph that the font can stretch horizontally.
@@ -360,10 +337,15 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         style: &MathComputedStyle,
         ctx: Ctx,
     ) -> bool {
-        match font.font.shape(text, Self::shape_options(style, ctx)).as_slice() {
-            [glyph] => glyph.glyph_code != 0 && font.font.is_stretchable(glyph.glyph_code, true),
-            _ => false,
-        }
+        let options = Self::shape_options(style, ctx);
+        [options, ShapeOptions { script_level: 0, ..options }].into_iter().any(|options| {
+            match font.font.shape(text, options).as_slice() {
+                [glyph] => {
+                    glyph.glyph_code != 0 && font.font.is_stretchable(glyph.glyph_code, true)
+                }
+                _ => false,
+            }
+        })
     }
 
     /// `replacement` if the font has a glyph for it, else `text` unchanged.
@@ -428,6 +410,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         needed_width: f32,
         stretch: StretchSize,
         symmetric: bool,
+        kind: Option<MarkKind>,
     ) -> Box_<T> {
         let font = self.font(node, style);
         let unflat = Self::shape_options(style, Ctx { flat_accent: false, ..ctx });
@@ -438,6 +421,17 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             if let Some(substituted) = fallback::substitute_missing(&font.font, &text, unflat) {
                 shaped = font.font.shape(&substituted, unflat);
                 text = substituted.into();
+            }
+        }
+        // The script-style alternate of a glyph (`ssty`) is a glyph for small sizes, and fonts give
+        // the stretch variants to the plain glyph (STIX Two Math's arrows): stretched across a
+        // base, a script is the plain glyph's variants, at the size of the script.
+        if needed_width > 0.0
+            && shaped.first().is_some_and(|g| !font.font.is_stretchable(g.glyph_code, true))
+        {
+            let plain = font.font.shape(&text, ShapeOptions { script_level: 0, ..unflat });
+            if plain.first().is_some_and(|g| font.font.is_stretchable(g.glyph_code, true)) {
+                shaped = plain;
             }
         }
         let Some(&base) = shaped.first() else {
@@ -455,7 +449,11 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             // radical rules, not that of the bar glyph, which can be thinner (STIX Two Math: 47 to
             // 55 units against 68). The edge that faces the base stays where the glyph has it, so
             // that the gap to the base is the same and the rule grows away from it.
-            if fallback::is_bar(&text) && base_glyph != 0 {
+            let line = match kind {
+                Some(kind) => kind == MarkKind::Line,
+                None => fallback::is_bar(&text),
+            };
+            if line && base_glyph != 0 {
                 let ascent = base.extents.ascent as f32 * font.scale;
                 let descent = base.extents.descent as f32 * font.scale;
                 let thickness = font.constant(if ctx.under_script {
@@ -484,7 +482,10 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 needed_width
             };
             let target = font.units(target_width);
-            if ctx.accent_over || ctx.accent_under {
+            // Over and under a base, every mark stretches by TeX's rule (see `tex_accent_variant`):
+            // fonts draw their ladders of variants for it. A stretched base (the arrow of
+            // `\xrightarrow` under a label) covers what is over and under it instead.
+            if ctx.over_script || ctx.under_script {
                 match self.tex_accent_variant(&font, base_glyph, target, options) {
                     Some(TexAccent::Base) => return self.layout_text(node, &text, style, ctx),
                     Some(TexAccent::Variant(glyph)) => {

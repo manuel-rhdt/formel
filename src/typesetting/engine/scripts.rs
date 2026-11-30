@@ -1,7 +1,7 @@
 //! Scripts (`msub`, `msup`, `msubsup`, `mmultiscripts`) and limits/accents (`munder`,
 //! `mover`, `munderover`).
 
-use super::fallback;
+use super::marks;
 use super::lbox::{LBox, Metrics};
 use super::{Box_, Ctx, Engine};
 use crate::host::{
@@ -310,48 +310,30 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             )
     }
 
-    /// Whether the script of an under/over element is an accent. As in MathML Core, only the
-    /// `accent`/`accentunder` attribute decides; the operator dictionary is not consulted.
     /// Whether `script` of the under/over element `node` is an accent: the `accent` (over) or
-    /// `accentunder` (under) attribute of `node`, and without it the `accent` attribute of the
-    /// script's core operator.
+    /// `accentunder` (under) attribute of `node`; without it the `accent` attribute of the
+    /// script's core operator; and without that, whether the operator is an accent by default
+    /// (`fallback::is_default_accent`).
     ///
-    /// The second part is MathML 3 (3.4.4.2, 3.4.5.2), which MathML Core dropped: Core reads only
-    /// the attribute of the under/over element. We keep it deliberately, since converters still
-    /// write `<mo accent="true">` (pandoc does) and the author's intent is unambiguous. Unlike
-    /// MathML 3 we don't take the accent property from the operator dictionary, which would turn
-    /// braces and arrows over a base into accents.
+    /// The last two are MathML 3 (3.4.4.2, 3.4.5.2), which MathML Core dropped: Core reads only
+    /// the attribute of the under/over element. We keep them deliberately. Converters still write
+    /// `<mo accent="true">` (pandoc does), and Temml marks no accent at all, leaving `\hat`,
+    /// `\vec` or `\overbrace` to the operator. The default is MathML 3's dictionary property,
+    /// curated. It makes arrows and braces over a base accents, also where a converter meant an
+    /// ordinary overscript (math-core's `\overset{\to}{x}`): those are rarer than arrow accents,
+    /// and `accent="false"` still says so explicitly.
     fn is_accent(&self, node: T::NodeId, attribute: &str, script: Option<T::NodeId>) -> bool {
-        let Some(script) = script else {
-            return false;
-        };
-        let is_true = |value: &str| value.trim().eq_ignore_ascii_case("true");
-        if let Some(value) = self.tree.attribute(node, attribute) {
-            return is_true(&value);
-        }
-        self.core_operator(script)
-            .and_then(|op| self.tree.attribute(op, "accent"))
-            .is_some_and(|value| is_true(&value))
+        crate::host::structure::accent_decision(&*self.tree, node, attribute, script)
     }
 
-    /// Whether the script of an under/over element is a stretchy bar (`¯`, `_`, U+0305, ...), which
-    /// is drawn as a rule as wide as the base (see `layout_stretchy`).
-    fn is_bar_rule(&self, script: Option<T::NodeId>) -> bool {
+    /// Whether `script` is (or embellishes) an operator that is drawn as a line over or under
+    /// its base: a rule as wide as the base (see `marks::is_line`).
+    fn is_line_script(&self, script: Option<T::NodeId>, form: Form) -> bool {
         let Some(op) = script.and_then(|s| self.core_operator(s)) else {
             return false;
         };
         let text = self.tree.text(op).unwrap_or_default();
-        fallback::is_bar(text.trim())
-    }
-
-    /// Whether the script of an under/over element is a horizontal line (`\overline`,
-    /// `\underline`), which spans its base even when the MathML does not mark it stretchy.
-    fn is_line_rule(&self, script: Option<T::NodeId>) -> bool {
-        let Some(op) = script.and_then(|s| self.core_operator(s)) else {
-            return false;
-        };
-        let text = self.tree.text(op).unwrap_or_default();
-        fallback::is_line(text.trim())
+        marks::is_line(&text, self.script_stretchy(op, form))
     }
 
     pub(crate) fn layout_under_over(
@@ -389,28 +371,28 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             under_script: true,
             ..script_ctx
         };
+        // Over and under a base, whether an operator stretches is decided by the mark it is, when
+        // the markup does not say (see `marks`): a line (`\overline`, `\underline`) spans its base
+        // even when the MathML does not mark it stretchy, and it must not be laid out on its own
+        // first, or its glyph width would become the width to stretch to.
         let is_stretchy = |engine: &Self, slot: &(Option<T::NodeId>, Ctx, bool)| {
-            let (node, ctx, is_accent) = *slot;
-            // A line that is an accent (`\overline`, `\underline`) spans its base even when the
-            // MathML does not mark it stretchy (see `is_line_rule`); it must not be laid out on its
-            // own first, or its glyph width would become the width to stretch to.
-            node.is_some_and(|n| {
-                engine
-                    .embellished_properties(n, ctx.form)
-                    .is_some_and(|p| p.stretchy)
-            }) || (is_accent && engine.is_line_rule(node))
+            let (node, ctx, _) = *slot;
+            node.is_some_and(|n| match engine.core_operator(n) {
+                Some(op) if ctx.over_script || ctx.under_script => {
+                    engine.script_stretchy(op, ctx.form)
+                }
+                Some(op) => engine.operator_properties(op, ctx.form).stretchy,
+                None => false,
+            })
         };
 
-        // A stretchy bar is a rule: it is placed like the one of `\overline` and `\underline`, at the
-        // font's OverbarVerticalGap and UnderbarVerticalGap from the base, whatever the base, not like
-        // an accent, which gets its gap from the shape of its glyph (the bar glyphs of STIX Two Math
-        // float higher the larger they are, and the rule would sit 100 units closer to the base).
-        let over_is_bar = over_is_accent
-            && is_stretchy(self, &(over, over_ctx, over_is_accent))
-            && self.is_bar_rule(over);
-        let under_is_bar = under_is_accent
-            && is_stretchy(self, &(under, under_ctx, under_is_accent))
-            && self.is_bar_rule(under);
+        // A line is a rule: it is placed like the one of `\overline` and `\underline`, at the
+        // font's OverbarVerticalGap and UnderbarVerticalGap from the base, whatever the base, not
+        // like an accent, which gets its gap from the shape of its glyph (the bar glyphs of STIX
+        // Two Math float higher the larger they are, and the rule would sit 100 units closer to
+        // the base).
+        let over_is_bar = over_is_accent && self.is_line_script(over, over_ctx.form);
+        let under_is_bar = under_is_accent && self.is_line_script(under, under_ctx.form);
 
         // Under an accent (`\hat{i}`, `\vec{𝐣}`), a soft-dotted letter loses its dot: the font's
         // `dtls` feature maps i, j and their mathematical forms to dotless glyphs, which Unicode
@@ -458,7 +440,16 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         let mut stretch_ctxs = [slots[0].1, slots[1].1, slots[2].1];
         for (i, slot) in slots.iter().enumerate() {
             let mut stretch = slot.1.stretch.unwrap_or_default();
-            stretch.width = max_width;
+            // An accent belongs to its base and is sized to it alone (as in TeX), not to the
+            // widest of the base and the other script, as MathML Core has it: a hat over `x`
+            // in an `munderover` with a long underscript is the hat over `x`. The base was laid
+            // out before the scripts (it is the first slot).
+            stretch.width = match &boxes[0] {
+                Some(base) if slot.2 => {
+                    base.metrics.advance.max(ctx.stretch.map_or(0.0, |s| s.width))
+                }
+                _ => max_width,
+            };
             stretch_ctxs[i] = Ctx {
                 stretch: Some(stretch),
                 tex_accent_width: if slot.1.accent_over { tex_accent_width } else { 0.0 },
