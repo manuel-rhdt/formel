@@ -243,3 +243,25 @@ pub fn layout<F: MathFont + Clone>(
     layout_math(&mut collector, root);
     collector
 }
+
+/// The markup of the document, for the user agent stylesheet's helpers
+/// ([`script_is_accent`](crate::host::script_is_accent)).
+impl crate::host::MathStructure for MathDocument {
+    type NodeId = NodeId;
+
+    fn element(&self, node: NodeId) -> Option<MathElement> {
+        Some(self.node(node).element)
+    }
+
+    fn children(&self, node: NodeId) -> impl Iterator<Item = NodeId> {
+        self.node(node).children.iter().copied()
+    }
+
+    fn attribute(&self, node: NodeId, name: &str) -> Option<Cow<'_, str>> {
+        MathDocument::attribute(self, node, name).map(Cow::Borrowed)
+    }
+
+    fn text(&self, node: NodeId) -> Option<Cow<'_, str>> {
+        self.node(node).text.as_deref().map(Cow::Borrowed)
+    }
+}

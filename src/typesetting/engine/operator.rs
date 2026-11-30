@@ -75,20 +75,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
 
     /// The `<mo>` at the core of `node` if it is an embellished operator (MathML Core 3.2.4.1).
     pub(crate) fn core_operator(&self, node: T::NodeId) -> Option<T::NodeId> {
-        use MathElement::*;
-        match self.element(node)? {
-            Mo => Some(node),
-            Msub | Msup | Msubsup | Munder | Mover | Munderover | Mmultiscripts | Mfrac
-            | Semantics => self
-                .tree
-                .children(node)
-                .next()
-                .and_then(|first| self.core_operator(first)),
-            Mrow | Mstyle | Mphantom | Mpadded => self
-                .embellished_row_child(node)
-                .and_then(|child| self.core_operator(child)),
-            _ => None,
-        }
+        crate::host::core_operator(&*self.tree, node)
     }
 
     /// For an mrow-like element whose only non-space-like child is an embellished operator,
@@ -108,13 +95,6 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
     /// Space-like elements don't count when deciding an operator's form (MathML Core
     /// 3.2.5.1).
     pub(crate) fn is_space_like(&self, node: T::NodeId) -> bool {
-        use MathElement::*;
-        match self.element(node) {
-            Some(Mtext | Mspace | Maligngroup | Malignmark) => true,
-            Some(Mrow | Mstyle | Mphantom | Mpadded) => {
-                self.tree.children(node).all(|child| self.is_space_like(child))
-            }
-            _ => false,
-        }
+        crate::host::is_space_like(&*self.tree, node)
     }
 }

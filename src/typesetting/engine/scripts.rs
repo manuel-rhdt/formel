@@ -310,28 +310,20 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             )
     }
 
-    /// Whether the script of an under/over element is an accent. As in MathML Core, only the
-    /// `accent`/`accentunder` attribute decides; the operator dictionary is not consulted.
     /// Whether `script` of the under/over element `node` is an accent: the `accent` (over) or
-    /// `accentunder` (under) attribute of `node`, and without it the `accent` attribute of the
-    /// script's core operator.
+    /// `accentunder` (under) attribute of `node`; without it the `accent` attribute of the
+    /// script's core operator; and without that, whether the operator is an accent by default
+    /// (`fallback::is_default_accent`).
     ///
-    /// The second part is MathML 3 (3.4.4.2, 3.4.5.2), which MathML Core dropped: Core reads only
-    /// the attribute of the under/over element. We keep it deliberately, since converters still
-    /// write `<mo accent="true">` (pandoc does) and the author's intent is unambiguous. Unlike
-    /// MathML 3 we don't take the accent property from the operator dictionary, which would turn
-    /// braces and arrows over a base into accents.
+    /// The last two are MathML 3 (3.4.4.2, 3.4.5.2), which MathML Core dropped: Core reads only
+    /// the attribute of the under/over element. We keep them deliberately. Converters still write
+    /// `<mo accent="true">` (pandoc does), and Temml marks no accent at all, leaving `\hat`,
+    /// `\vec` or `\overbrace` to the operator. The default is MathML 3's dictionary property,
+    /// curated. It makes arrows and braces over a base accents, also where a converter meant an
+    /// ordinary overscript (math-core's `\overset{\to}{x}`): those are rarer than arrow accents,
+    /// and `accent="false"` still says so explicitly.
     fn is_accent(&self, node: T::NodeId, attribute: &str, script: Option<T::NodeId>) -> bool {
-        let Some(script) = script else {
-            return false;
-        };
-        let is_true = |value: &str| value.trim().eq_ignore_ascii_case("true");
-        if let Some(value) = self.tree.attribute(node, attribute) {
-            return is_true(&value);
-        }
-        self.core_operator(script)
-            .and_then(|op| self.tree.attribute(op, "accent"))
-            .is_some_and(|value| is_true(&value))
+        crate::host::structure::accent_decision(&*self.tree, node, attribute, script)
     }
 
     /// Whether the script of an under/over element is a stretchy bar (`¯`, `_`, U+0305, ...), which

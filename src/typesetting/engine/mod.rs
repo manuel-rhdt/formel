@@ -2,7 +2,7 @@
 //! directly over a host tree.
 
 mod enclose;
-mod fallback;
+pub(crate) mod fallback;
 mod fraction;
 mod function;
 mod lbox;

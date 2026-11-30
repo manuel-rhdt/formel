@@ -200,7 +200,8 @@ fn accent_on_the_operator_keeps_the_accent_at_full_size() {
     };
     let on_mover = accent_height("<mover accent=\"true\"><mi>x</mi><mo>\u{302}</mo></mover>");
     let on_mo = accent_height("<mover><mi>x</mi><mo accent=\"true\">\u{302}</mo></mover>");
-    let neither = accent_height("<mover><mi>x</mi><mo>\u{302}</mo></mover>");
+    // (U+0302 is an accent by default: the operator has to say it is not one)
+    let neither = accent_height("<mover><mi>x</mi><mo accent=\"false\">\u{302}</mo></mover>");
     assert_eq!(on_mo, on_mover);
     assert!(neither < on_mover, "{neither} is at script size");
 }

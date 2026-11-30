@@ -116,6 +116,89 @@ pub(crate) fn is_line(text: &str) -> bool {
     matches!(single_char(text), Some('_' | '\u{305}' | '\u{332}' | '\u{2015}'))
 }
 
+/// Whether `text` is an accent by default: a script made of it is an accent when neither the
+/// under/over element (`accent`, `accentunder`) nor the operator (`accent`) says otherwise. This
+/// is MathML 3's `accent` property of the operator dictionary, curated: its diacritics, arrows and
+/// over/under brackets (quotation marks, primes, ordinal indicators and superscript digits, which
+/// MathML 3 also marks, are left out), and the combining accents of TeX's `\mathaccent` (see
+/// `is_tex_top_accent`), of which MathML 3 has only four. MathML Core has no such property.
+pub(crate) fn is_default_accent(text: &str) -> bool {
+    matches!(
+        single_char(text),
+        Some(
+            '\u{5E}'..='\u{60}'
+            | '\u{7E}'
+            | '\u{A8}'
+            | '\u{AF}'
+            | '\u{B4}'
+            | '\u{B8}'
+            | '\u{2C6}'..='\u{2C7}'
+            | '\u{2C9}'..='\u{2CB}'
+            | '\u{2CD}'
+            | '\u{2D8}'..='\u{2DA}'
+            | '\u{2DC}'..='\u{2DD}'
+            | '\u{2F7}'
+            | '\u{300}'..='\u{30A}'
+            | '\u{30C}'
+            | '\u{310}'..='\u{312}'
+            | '\u{315}'
+            | '\u{31A}'
+            | '\u{203E}'
+            | '\u{20D0}'..='\u{20D2}'
+            | '\u{20D6}'..='\u{20D7}'
+            | '\u{20DB}'..='\u{20DC}'
+            | '\u{20E1}'
+            | '\u{20E7}'
+            | '\u{20E9}'
+            | '\u{20F0}'
+            | '\u{2190}'
+            | '\u{2192}'
+            | '\u{2194}'
+            | '\u{219A}'..='\u{21A0}'
+            | '\u{21A2}'..='\u{21A4}'
+            | '\u{21A6}'
+            | '\u{21A9}'..='\u{21AE}'
+            | '\u{21B6}'..='\u{21B7}'
+            | '\u{21B9}'
+            | '\u{21BC}'..='\u{21BD}'
+            | '\u{21C0}'..='\u{21C1}'
+            | '\u{21C4}'
+            | '\u{21C6}'..='\u{21C7}'
+            | '\u{21C9}'
+            | '\u{21CB}'..='\u{21D0}'
+            | '\u{21D2}'
+            | '\u{21D4}'
+            | '\u{21DA}'..='\u{21DD}'
+            | '\u{21E0}'
+            | '\u{21E2}'
+            | '\u{21E4}'..='\u{21E6}'
+            | '\u{21E8}'
+            | '\u{21F0}'
+            | '\u{21F4}'
+            | '\u{21F6}'..='\u{21FF}'
+            | '\u{23B4}'..='\u{23B5}'
+            | '\u{23DC}'..='\u{23E1}'
+            | '\u{27F5}'..='\u{27FF}'
+            | '\u{2900}'..='\u{2907}'
+            | '\u{290C}'..='\u{2911}'
+            | '\u{2914}'..='\u{2920}'
+            | '\u{2933}'
+            | '\u{293A}'..='\u{293D}'
+            | '\u{2942}'..='\u{2948}'
+            | '\u{294A}'..='\u{294B}'
+            | '\u{294E}'
+            | '\u{2950}'
+            | '\u{2952}'..='\u{2953}'
+            | '\u{295A}'..='\u{295B}'
+            | '\u{295E}'..='\u{295F}'
+            | '\u{2962}'
+            | '\u{2964}'
+            | '\u{2966}'..='\u{296D}'
+            | '\u{2970}'..='\u{297D}',
+        )
+    )
+}
+
 fn single_char(text: &str) -> Option<char> {
     let mut chars = text.chars();
     match (chars.next(), chars.next()) {

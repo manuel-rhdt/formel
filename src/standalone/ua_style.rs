@@ -7,8 +7,8 @@ use crate::host::{
     parse_font_feature_settings, parse_math_length,
     script_scale_factor,
 };
-use crate::typesetting::unicode_math::dotless_in_family;
-use crate::unicode_math::{Family, StringExtMathml};
+use crate::host::{TokenText, script_is_accent, token_text};
+use crate::unicode_math::Family;
 
 pub(super) fn resolve<F: MathFont>(
     document: &MathDocument,
@@ -152,26 +152,16 @@ impl<'a, F: MathFont> Resolver<'a, F> {
 
         if element.is_token() {
             let variant = doc.attribute(node, "mathvariant").and_then(Family::from_mathvariant);
-            self.texts[node] = doc.node(node).text.as_deref().map(|text| {
-                let text = match (element, variant) {
-                    // text-transform: math-auto
-                    (MathElement::Mi, None) => text.adapt_to_family(None),
-                    (_, None) => text.into(),
-                    (_, Some(family)) => text.adapt_to_family(Some(family)),
-                };
+            if let Some(text) = doc.node(node).text.as_deref() {
+                let TokenText { text, dotless } = token_text(element, text, variant);
                 // Unicode has a dotless i and j only in italic: in any other family (bold, say)
                 // ı and ȷ become the family's i and j with the font's `dtls` turned on for the
                 // token, unless its `font-feature-settings` say otherwise
-                let dotless = variant.and_then(|family| dotless_in_family(&text, family));
-                if dotless.is_some() && !style.font_features.iter().any(|(tag, _)| tag == *b"dtls")
-                {
+                if dotless && !style.font_features.iter().any(|(tag, _)| tag == *b"dtls") {
                     style.font_features.set(*b"dtls", 1);
                 }
-                dotless
-                    .as_deref()
-                    .unwrap_or(&text)
-                    .replace_anomalous_characters(element == MathElement::Mo)
-            });
+                self.texts[node] = Some(text);
+            }
         }
 
         self.styles[node] = style;
@@ -253,59 +243,10 @@ impl<'a, F: MathFont> Resolver<'a, F> {
         }
     }
 
-    /// Whether the script at `index` of an under/over element is an accent: the
-    /// `accent`/`accentunder` attribute of the element, and without it, as in MathML 3, the
-    /// `accent` attribute of the script's core operator (see `Engine::is_accent`).
+    /// Whether the script at `index` of an under/over element is an accent (see
+    /// [`script_is_accent`]).
     fn script_is_accent(&self, parent: NodeId, index: usize) -> bool {
-        let attribute = match (self.document.node(parent).element, index) {
-            (MathElement::Mover, 1) | (MathElement::Munderover, 2) => "accent",
-            (MathElement::Munder, 1) | (MathElement::Munderover, 1) => "accentunder",
-            _ => return false,
-        };
-        let is_true = |value: &str| value.trim().eq_ignore_ascii_case("true");
-        if let Some(value) = self.document.attribute(parent, attribute) {
-            return is_true(value);
-        }
-        let Some(&script) = self.document.node(parent).children.get(index) else {
-            return false;
-        };
-        self.core_operator(script)
-            .and_then(|op| self.document.attribute(op, "accent"))
-            .is_some_and(is_true)
-    }
-
-    /// The `<mo>` at the core of `node` if it is an embellished operator (MathML Core 3.2.4.1).
-    fn core_operator(&self, node: NodeId) -> Option<NodeId> {
-        use MathElement::*;
-        let element = &self.document.node(node);
-        match element.element {
-            Mo => Some(node),
-            Msub | Msup | Msubsup | Munder | Mover | Munderover | Mmultiscripts | Mfrac
-            | Semantics => element.children.first().and_then(|&c| self.core_operator(c)),
-            Mrow | Mstyle | Mphantom | Mpadded => {
-                let mut candidates =
-                    element.children.iter().filter(|&&c| !self.is_space_like(c));
-                let only = *candidates.next()?;
-                if candidates.next().is_some() {
-                    return None;
-                }
-                self.core_operator(only)
-            }
-            _ => None,
-        }
-    }
-
-    /// Space-like elements (MathML Core 3.2.5.1).
-    fn is_space_like(&self, node: NodeId) -> bool {
-        use MathElement::*;
-        let element = &self.document.node(node);
-        match element.element {
-            Mtext | Mspace | Maligngroup | Malignmark => true,
-            Mrow | Mstyle | Mphantom | Mpadded => {
-                element.children.iter().all(|&c| self.is_space_like(c))
-            }
-            _ => false,
-        }
+        script_is_accent(self.document, parent, index)
     }
 }
 
