@@ -259,8 +259,15 @@
 //! - Cells have 0.4em of horizontal padding and no vertical padding. The first cell of a row has no
 //!   left padding and the last has no right padding, as in Gecko, so the table has no outer
 //!   horizontal padding.
-//! - Vertical spacing comes from a row strut. Every row is at least 0.84em above and 0.36em below
-//!   its baseline. That is LaTeX's 12 pt `array` strut at 10 pt, split 70/30.
+//! - Vertical spacing comes from a strut in every cell. The content of each cell is at least
+//!   0.84em above and 0.36em below its baseline, inside the cell's padding. That is LaTeX's 12 pt
+//!   `array` strut at 10 pt, split 70/30. TeX likewise puts a strut into every cell. Rows without
+//!   cells are as tall as the strut.
+//! - Vertical padding adds to the strut. A display-style table (`displaystyle="true"`) gets 0.15em
+//!   of padding on each side of every boundary between rows. LaTeX converters write amsmath
+//!   alignments (`align`, `gather`, `aligned`, ...) this way, and amsmath puts `\jot` (3 pt at
+//!   10 pt) between their lines, so baselines are 1.5em apart. Arrays and matrices are not
+//!   display-style and get no extra space.
 //! - An inline `style` with `padding` on an `mtd`, as LaTeX converters write it, still overrides
 //!   the cell padding.
 //!
@@ -272,6 +279,8 @@
 //! mtd { padding: 0 0.4em; }
 //! mtr > mtd:first-child, mlabeledtr > mtd:first-child { padding-left: 0; }
 //! mtr > mtd:last-child, mlabeledtr > mtd:last-child { padding-right: 0; }
+//! mtable[displaystyle="true" i] > :is(mtr, mlabeledtr):not(:first-child) > mtd { padding-top: 0.15em; }
+//! mtable[displaystyle="true" i] > :is(mtr, mlabeledtr):not(:last-child) > mtd { padding-bottom: 0.15em; }
 //! ```
 //!
 //! ```rust,ignore

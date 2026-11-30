@@ -146,6 +146,49 @@ fn table_retains_column_spacing_and_uses_a_strut_per_row() {
 }
 
 #[test]
+fn display_style_table_puts_a_jot_between_rows() {
+    // amsmath alignments set lines 12 pt + \jot (3 pt) apart at 10 pt; the jot is not added
+    // above the first row or below the last.
+    layout_xml(
+        "<mtable displaystyle=\"true\"><mtr><mtd><mn>1</mn></mtd></mtr>\
+         <mtr><mtd><mn>1</mn></mtd></mtr></mtable>",
+        |doc, layout| {
+            let find_all = |element| {
+                (0..doc.len())
+                    .filter(|&id| doc.node(id).element == element)
+                    .collect::<Vec<_>>()
+            };
+            let table = layout(find_all(MathElement::Mtable)[0]);
+            let rows: Vec<_> = find_all(MathElement::Mtr).into_iter().map(&layout).collect();
+            let em = TEST_FONT.with(|font| font.units_per_em() as f32);
+            let first_baseline = rows[0].location.y + rows[0].baseline;
+            let second_baseline = rows[1].location.y + rows[1].baseline;
+            assert!((second_baseline - first_baseline - 1.5 * em).abs() < 1e-2);
+            assert!((table.size.height - 2.7 * em).abs() < 1e-2);
+        },
+    );
+}
+
+#[test]
+fn cell_padding_adds_to_the_strut() {
+    // The strut is inside the cell, as TeX puts one into every cell, so vertical padding is
+    // added to it rather than absorbed by it.
+    layout_xml(
+        "<mtable><mtr><mtd style=\"padding-top: 0.2em; padding-bottom: 0.1em\">\
+         <mn>1</mn></mtd></mtr></mtable>",
+        |doc, layout| {
+            let row = (0..doc.len())
+                .find(|&id| doc.node(id).element == MathElement::Mtr)
+                .unwrap();
+            let row = layout(row);
+            let em = TEST_FONT.with(|font| font.units_per_em() as f32);
+            assert!((row.baseline - 1.04 * em).abs() < 1e-2);
+            assert!((row.size.height - row.baseline - 0.46 * em).abs() < 1e-2);
+        },
+    );
+}
+
+#[test]
 fn table_row_grows_to_fit_tall_content_and_inline_padding() {
     layout_xml(
         "<mtable><mtr><mtd style=\"padding-top: 0.2em\">\
