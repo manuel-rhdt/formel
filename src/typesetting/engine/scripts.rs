@@ -529,7 +529,15 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         let placed_as_accent = as_accent && !as_bar_rule;
         let mut gap = 0.0;
         let mut shift = 0.0;
-        if nucleus_is_largeop {
+        // A script that is neither an accent nor a rule is a limit, over or under whatever base,
+        // as in TeX, where `\lim`, `\overset`, `\underset`, `\stackrel` and the labels of
+        // `\overbrace` and `\underbrace` are all limits of an operator (The TeXbook, Appendix G,
+        // rule 13a). MathML Core gives the limit gaps only to the scripts of a large operator, and
+        // to the others the gaps of `\overline` and `\underline`, which are for a thin rule and
+        // too tight for a script (Latin Modern Math: 120 units, against 200 above and 167 below).
+        // A stretchy base (the arrow of `\xrightarrow`) keeps its own gaps.
+        let as_limit = !nucleus_is_stretchy && !placed_as_accent && !as_bar_rule;
+        if nucleus_is_largeop || as_limit {
             if as_over {
                 gap = constant(MathConstant::UpperLimitGapMin);
                 shift = constant(MathConstant::UpperLimitBaselineRiseMin) + nucleus.metrics.ascent;

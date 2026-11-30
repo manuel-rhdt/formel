@@ -1675,3 +1675,35 @@ fn ms_quotes_surround_mixed_content() {
     assert_close(doc.layout(token).size.width, quote_width + 10.0);
     assert_close(doc.layout(image).location.x, quote_width / 2.0);
 }
+
+/// A script that is neither an accent nor a rule is a limit, over or under any base, as in TeX
+/// (`\lim`, `\overset`, the labels of braces): it gets the limit gaps of the font, not the gaps of
+/// `\overline` and `\underline`, which MathML Core gives to the scripts of a base that is not a
+/// large operator.
+#[test]
+fn scripts_over_and_under_any_base_get_the_limit_gaps() {
+    use formel::host::MathConstant;
+    for (under, gap_constant) in [
+        (false, MathConstant::UpperLimitGapMin),
+        (true, MathConstant::LowerLimitGapMin),
+    ] {
+        let mut doc = Doc::new();
+        let base = doc.tok(Mi, "x");
+        let script = doc.tok(Mi, "a");
+        let element = doc.el(if under { MathElement::Munder } else { Mover }, &[base, script]);
+        doc.set_attr(element, if under { "accentunder" } else { "accent" }, "false");
+        let root = doc.el(Math, &[element]);
+        doc.run(root);
+        let (base_rect, script_rect) = (doc.absolute_rect(root, base), doc.absolute_rect(root, script));
+        let gap = if under {
+            script_rect.origin.y - (base_rect.origin.y + base_rect.size.height)
+        } else {
+            base_rect.origin.y - (script_rect.origin.y + script_rect.size.height)
+        };
+        let min_gap = {
+            use formel::host::MathFont;
+            doc.font.math_constant(gap_constant) as f32 * 20.0 / doc.font.units_per_em() as f32
+        };
+        assert!(gap >= min_gap - 0.01, "under={under}: {gap} < {min_gap}");
+    }
+}
