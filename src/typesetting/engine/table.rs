@@ -8,8 +8,8 @@
 //! `rowlines`, `frame`, `framespacing` and `align`, `side` and `minlabelspacing` (for the labels of
 //! `<mlabeledtr>`). List-valued attributes repeat their last value.
 //!
-//! Adjacent cells touch. Spacing comes from cell padding and any minimum row dimensions and gap
-//! between rows supplied by the host. The legacy `columnspacing` and `rowspacing` attributes are ignored.
+//! Adjacent cells touch. Spacing comes from cell padding around any strut supplied by the host
+//! (a minimum size of the content of every cell). The legacy `columnspacing` and `rowspacing` attributes are ignored.
 //! Cells may span rows and columns with `rowspan` and `columnspan`; table lines stop at the
 //! cells that span them.
 
@@ -116,8 +116,10 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
 
     pub(crate) fn layout_table(&mut self, node: T::NodeId, style: &MathComputedStyle) -> Box_<T> {
         let length = |value: &str| parse_math_length(value, style);
-        let (min_row_ascent, min_row_descent) = self.tree.table_row_strut(node).unwrap_or_default();
-        let row_gap = self.tree.table_row_gap(node).max(0.0);
+        // The strut goes into every cell, inside its padding, and also sets the height of rows
+        // without cells.
+        let strut = self.tree.table_row_strut(node);
+        let (min_row_ascent, min_row_descent) = strut.unwrap_or_default();
         let column_aligns = self.list_attribute(node, "columnalign", ColumnAlign::parse);
         let row_aligns = self.list_attribute(node, "rowalign", RowAlign::parse);
         let column_lines = self.list_attribute(node, "columnlines", LineStyle::parse);
@@ -209,7 +211,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                         occupied.insert((r, c));
                     }
                 }
-                let lbox = self.layout_node(cell_node, Ctx::plain(Form::Infix));
+                let lbox = self.layout_cell(cell_node, strut);
                 cells.push(Cell {
                     node: cell_node,
                     lbox,
@@ -260,8 +262,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         spanning.sort_by_key(|c| c.row_span);
         for cell in spanning {
             let covered = cell.row..cell.row + cell.row_span;
-            let available: f32 = covered.clone().map(|r| rows[r].ascent + rows[r].descent).sum::<f32>()
-                + row_gap * (cell.row_span - 1) as f32;
+            let available: f32 = covered.clone().map(|r| rows[r].ascent + rows[r].descent).sum();
             let missing = cell.lbox.metrics.height() - available;
             if missing > 0.0 {
                 for r in covered {
@@ -320,10 +321,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
 
         let mut row_baselines = Vec::with_capacity(rows.len());
         let mut y = frame_thickness + frame_space_y;
-        for (i, row) in rows.iter().enumerate() {
-            if i > 0 {
-                y += row_gap;
-            }
+        for row in &rows {
             row_baselines.push(y + row.ascent);
             y += row.ascent + row.descent;
         }
@@ -358,16 +356,15 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         // The bands of the table that rows and columns occupy. They tile the inner area.
         let row_bands: Vec<(f32, f32)> = (0..rows.len())
             .map(|i| {
-                // The gap between two rows is split between their bands.
                 let top = if i == 0 {
                     inner_top
                 } else {
-                    row_baselines[i] - rows[i].ascent - row_gap / 2.0
+                    row_baselines[i] - rows[i].ascent
                 };
                 let bottom = if i + 1 == rows.len() {
                     inner_top + inner_height
                 } else {
-                    row_baselines[i] + rows[i].descent + row_gap / 2.0
+                    row_baselines[i] + rows[i].descent
                 };
                 (top, bottom)
             })
@@ -419,7 +416,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             }
         }
         for i in 0..rows.len().saturating_sub(1) {
-            let line_y = row_baselines[i] + rows[i].descent + row_gap / 2.0 - thickness / 2.0;
+            let line_y = row_baselines[i] + rows[i].descent - thickness / 2.0;
             let line_style = nth(&row_lines, i, LineStyle::None);
             let blocked = |j: usize| {
                 cells.iter().any(|c| {

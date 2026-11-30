@@ -170,6 +170,25 @@ fn display_style_table_puts_a_jot_between_rows() {
 }
 
 #[test]
+fn cell_padding_adds_to_the_strut() {
+    // The strut is inside the cell, as TeX puts one into every cell, so vertical padding is
+    // added to it rather than absorbed by it.
+    layout_xml(
+        "<mtable><mtr><mtd style=\"padding-top: 0.2em; padding-bottom: 0.1em\">\
+         <mn>1</mn></mtd></mtr></mtable>",
+        |doc, layout| {
+            let row = (0..doc.len())
+                .find(|&id| doc.node(id).element == MathElement::Mtr)
+                .unwrap();
+            let row = layout(row);
+            let em = TEST_FONT.with(|font| font.units_per_em() as f32);
+            assert!((row.baseline - 1.04 * em).abs() < 1e-2);
+            assert!((row.size.height - row.baseline - 0.46 * em).abs() < 1e-2);
+        },
+    );
+}
+
+#[test]
 fn table_row_grows_to_fit_tall_content_and_inline_padding() {
     layout_xml(
         "<mtable><mtr><mtd style=\"padding-top: 0.2em\">\

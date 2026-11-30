@@ -149,16 +149,11 @@ pub trait MathTree {
 
     fn style(&self, node: Self::NodeId) -> MathComputedStyle;
 
-    /// The minimum (ascent, descent) in px for each row of a MathML table.
-    /// With no strut, row dimensions come from their contents and cell styles.
+    /// The strut of a MathML table: the minimum (ascent, descent) in px of the content box of
+    /// each of its cells, inside the cell's padding, as TeX puts a strut into every cell. Rows
+    /// without cells are this tall too. With no strut, rows take their size from their cells.
     fn table_row_strut(&self, _table: Self::NodeId) -> Option<(f32, f32)> {
         None
-    }
-
-    /// Extra space in px between adjacent rows of a MathML table, added below each row but the
-    /// last, after the row has grown to its strut and contents. The default is 0.
-    fn table_row_gap(&self, _table: Self::NodeId) -> f32 {
-        0.0
     }
 
     /// The first available math font of `node`'s computed `font-family`.
@@ -268,9 +263,6 @@ impl<T: MathTree + ?Sized> MathTree for &T {
     }
     fn table_row_strut(&self, table: Self::NodeId) -> Option<(f32, f32)> {
         (**self).table_row_strut(table)
-    }
-    fn table_row_gap(&self, table: Self::NodeId) -> f32 {
-        (**self).table_row_gap(table)
     }
     fn font(&self, node: Self::NodeId) -> Self::Font {
         (**self).font(node)

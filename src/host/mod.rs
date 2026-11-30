@@ -101,9 +101,6 @@ impl<T: MathTree> MathTree for LayoutCollector<T> {
     fn table_row_strut(&self, table: Self::NodeId) -> Option<(f32, f32)> {
         self.tree.table_row_strut(table)
     }
-    fn table_row_gap(&self, table: Self::NodeId) -> f32 {
-        self.tree.table_row_gap(table)
-    }
     fn font(&self, node: Self::NodeId) -> Self::Font {
         self.tree.font(node)
     }

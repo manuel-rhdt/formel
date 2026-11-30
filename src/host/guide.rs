@@ -259,37 +259,34 @@
 //! - Cells have 0.4em of horizontal padding and no vertical padding. The first cell of a row has no
 //!   left padding and the last has no right padding, as in Gecko, so the table has no outer
 //!   horizontal padding.
-//! - Vertical spacing comes from a row strut. Every row is at least 0.84em above and 0.36em below
-//!   its baseline. That is LaTeX's 12 pt `array` strut at 10 pt, split 70/30.
-//! - A display-style table (`displaystyle="true"`, i.e. `math-style: normal`) gets 0.3em between
-//!   adjacent rows, on top of the strut. LaTeX converters write amsmath alignments (`align`,
-//!   `gather`, `aligned`, ...) this way, and amsmath puts `\jot` (3 pt at 10 pt) between their
-//!   lines, so baselines are 1.5em apart. Arrays and matrices are not display-style and get no gap.
+//! - Vertical spacing comes from a strut in every cell. The content of each cell is at least
+//!   0.84em above and 0.36em below its baseline, inside the cell's padding. That is LaTeX's 12 pt
+//!   `array` strut at 10 pt, split 70/30. TeX likewise puts a strut into every cell. Rows without
+//!   cells are as tall as the strut.
+//! - Vertical padding adds to the strut. A display-style table (`displaystyle="true"`) gets 0.15em
+//!   of padding on each side of every boundary between rows. LaTeX converters write amsmath
+//!   alignments (`align`, `gather`, `aligned`, ...) this way, and amsmath puts `\jot` (3 pt at
+//!   10 pt) between their lines, so baselines are 1.5em apart. Arrays and matrices are not
+//!   display-style and get no extra space.
 //! - An inline `style` with `padding` on an `mtd`, as LaTeX converters write it, still overrides
 //!   the cell padding.
 //!
-//! The strut and the gap are host hooks, [`MathTree::table_row_strut`] and
-//! [`MathTree::table_row_gap`]. Their defaults, `None` and 0, give Core's behaviour. The padding comes from the stylesheet. A host that wants the same tables as
+//! The strut is a host hook, [`MathTree::table_row_strut`]. Its default is `None`, which gives
+//! Core's behaviour. The padding comes from the stylesheet. A host that wants the same tables as
 //! the standalone document implements the strut and uses these rules instead of Core's:
 //!
 //! ```css
 //! mtd { padding: 0 0.4em; }
 //! mtr > mtd:first-child, mlabeledtr > mtd:first-child { padding-left: 0; }
 //! mtr > mtd:last-child, mlabeledtr > mtd:last-child { padding-right: 0; }
+//! mtable[displaystyle="true" i] > :is(mtr, mlabeledtr):not(:first-child) > mtd { padding-top: 0.15em; }
+//! mtable[displaystyle="true" i] > :is(mtr, mlabeledtr):not(:last-child) > mtd { padding-bottom: 0.15em; }
 //! ```
 //!
 //! ```rust,ignore
 //! fn table_row_strut(&self, table: Self::NodeId) -> Option<(f32, f32)> {
 //!     let em = self.style(table).font_size;
 //!     Some((0.84 * em, 0.36 * em))
-//! }
-//!
-//! fn table_row_gap(&self, table: Self::NodeId) -> f32 {
-//!     let style = self.style(table);
-//!     match style.math_style {
-//!         MathStyle::Normal => 0.3 * style.font_size,
-//!         MathStyle::Compact => 0.0,
-//!     }
 //! }
 //! ```
 //!
@@ -312,5 +309,4 @@
 //! [`token_text(element, raw, variant)`]: super::token_text
 //! [`TokenText::dotless`]: super::TokenText::dotless
 //! [`MathTree::table_row_strut`]: super::MathTree::table_row_strut
-//! [`MathTree::table_row_gap`]: super::MathTree::table_row_gap
 //! [`MathLayoutHost::layout_foreign`]: super::MathLayoutHost::layout_foreign
