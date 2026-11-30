@@ -580,7 +580,10 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                     -nucleus.metrics.ascent.max(accent_base_height) - attachment.metrics.descent
                 }
             } else {
-                nucleus.metrics.descent
+                // A combining mark below hangs from its baseline, which goes at the bottom of the
+                // base. Any other glyph (an arrow without a combining form below, such as U+21B7,
+                // or a font's .notdef) has ink above its baseline, and is placed by its top edge.
+                nucleus.metrics.descent + attachment.metrics.ascent.max(0.0)
             }
         } else if as_over {
             -shift.max(nucleus.metrics.ascent + gap + attachment.metrics.descent)
