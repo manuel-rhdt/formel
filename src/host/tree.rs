@@ -149,6 +149,12 @@ pub trait MathTree {
 
     fn style(&self, node: Self::NodeId) -> MathComputedStyle;
 
+    /// The minimum (ascent, descent) in px for each row of a MathML table.
+    /// With no strut, row dimensions come from their contents and cell styles.
+    fn table_row_strut(&self, _table: Self::NodeId) -> Option<(f32, f32)> {
+        None
+    }
+
     /// The first available math font of `node`'s computed `font-family`.
     fn font(&self, node: Self::NodeId) -> Self::Font;
 
@@ -253,6 +259,9 @@ impl<T: MathTree + ?Sized> MathTree for &T {
     }
     fn style(&self, node: Self::NodeId) -> MathComputedStyle {
         (**self).style(node)
+    }
+    fn table_row_strut(&self, table: Self::NodeId) -> Option<(f32, f32)> {
+        (**self).table_row_strut(table)
     }
     fn font(&self, node: Self::NodeId) -> Self::Font {
         (**self).font(node)

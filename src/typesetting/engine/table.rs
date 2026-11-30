@@ -8,10 +8,10 @@
 //! `rowlines`, `frame`, `framespacing` and `align`, `side` and `minlabelspacing` (for the labels of
 //! `<mlabeledtr>`). List-valued attributes repeat their last value.
 //!
-//! The spacing between cells is that of MathML Core: the padding of `<mtd>` (from the UA style
-//! sheet or the author) and nothing else. Cells touch, and `columnspacing` and `rowspacing` are
-//! ignored, as in browsers. Converters that want other spacing write it as cell padding. Cells may span rows and columns with
-//! `rowspan` and `columnspan`; table lines stop at the cells that span them.
+//! Adjacent cells touch. Spacing comes from cell padding and any minimum row dimensions
+//! supplied by the host. The legacy `columnspacing` and `rowspacing` attributes are ignored.
+//! Cells may span rows and columns with `rowspan` and `columnspan`; table lines stop at the
+//! cells that span them.
 
 use super::lbox::{Content, LBox, Metrics};
 use super::{Box_, Ctx, Engine};
@@ -116,6 +116,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
 
     pub(crate) fn layout_table(&mut self, node: T::NodeId, style: &MathComputedStyle) -> Box_<T> {
         let length = |value: &str| parse_math_length(value, style);
+        let (min_row_ascent, min_row_descent) = self.tree.table_row_strut(node).unwrap_or_default();
         let column_aligns = self.list_attribute(node, "columnalign", ColumnAlign::parse);
         let row_aligns = self.list_attribute(node, "rowalign", RowAlign::parse);
         let column_lines = self.list_attribute(node, "columnlines", LineStyle::parse);
@@ -222,8 +223,8 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             }
             rows.push(Row {
                 node: row_node,
-                ascent: 0.0,
-                descent: 0.0,
+                ascent: min_row_ascent,
+                descent: min_row_descent,
             });
         }
 

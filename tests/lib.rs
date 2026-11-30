@@ -103,7 +103,7 @@ fn fraction_centering_test() {
 }
 
 #[test]
-fn table_cells_have_default_padding() {
+fn single_cell_table_has_default_row_strut_and_no_horizontal_padding() {
     layout_xml(
         "<mtable><mtr><mtd><mn>1</mn></mtd></mtr></mtable>",
         |doc, layout| {
@@ -114,20 +114,18 @@ fn table_cells_have_default_padding() {
             };
             let (cell, number) = (layout(find(MathElement::Mtd)), layout(find(MathElement::Mn)));
             let em = TEST_FONT.with(|font| font.units_per_em() as f32);
-            // MathML Core: `mtd { padding: 0.5ex 0.4em }`, with 1ex approximated as 0.5em
-            assert!((cell.size.width - number.size.width - 0.8 * em).abs() < 1e-2);
-            assert!((cell.size.height - number.size.height - 0.5 * em).abs() < 1e-2);
+            assert!((cell.size.width - number.size.width).abs() < 1e-2);
+            assert!((cell.baseline - 0.84 * em).abs() < 1e-2);
+            assert!((cell.size.height - cell.baseline - 0.36 * em).abs() < 1e-2);
         },
     );
 }
 
 #[test]
-fn table_has_no_spacing_beyond_cell_padding() {
-    // MathML Core: neighbouring cells touch; the padding of `<mtd>` is the only space between
-    // their contents.
+fn table_retains_column_spacing_and_uses_a_strut_per_row() {
     layout_xml(
-        "<mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>2</mn></mtd></mtr>\
-         <mtr><mtd><mn>3</mn></mtd><mtd><mn>4</mn></mtd></mtr></mtable>",
+        "<mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>1</mn></mtd></mtr>\
+         <mtr><mtd><mn>1</mn></mtd><mtd><mn>1</mn></mtd></mtr></mtable>",
         |doc, layout| {
             let find_all = |element| {
                 (0..doc.len())
@@ -135,9 +133,32 @@ fn table_has_no_spacing_beyond_cell_padding() {
                     .collect::<Vec<_>>()
             };
             let table = layout(find_all(MathElement::Mtable)[0]);
-            let cells: Vec<_> = find_all(MathElement::Mtd).into_iter().map(&layout).collect();
-            assert!((table.size.width - cells[0].size.width - cells[1].size.width).abs() < 1e-2);
-            assert!((table.size.height - cells[0].size.height - cells[2].size.height).abs() < 1e-2);
+            let rows: Vec<_> = find_all(MathElement::Mtr).into_iter().map(&layout).collect();
+            let number = layout(find_all(MathElement::Mn)[0]);
+            let em = TEST_FONT.with(|font| font.units_per_em() as f32);
+            assert!((table.size.width - 2.0 * number.size.width - 0.8 * em).abs() < 1e-2);
+            let first_baseline = rows[0].location.y + rows[0].baseline;
+            let second_baseline = rows[1].location.y + rows[1].baseline;
+            assert!((second_baseline - first_baseline - 1.2 * em).abs() < 1e-2);
+            assert!((table.size.height - 2.4 * em).abs() < 1e-2);
+        },
+    );
+}
+
+#[test]
+fn table_row_grows_to_fit_tall_content_and_inline_padding() {
+    layout_xml(
+        "<mtable><mtr><mtd style=\"padding-top: 0.2em\">\
+         <mspace width=\"1em\" height=\"0.9em\" depth=\"0.5em\"/>\
+         </mtd></mtr></mtable>",
+        |doc, layout| {
+            let row = (0..doc.len())
+                .find(|&id| doc.node(id).element == MathElement::Mtr)
+                .unwrap();
+            let row = layout(row);
+            let em = TEST_FONT.with(|font| font.units_per_em() as f32);
+            assert!((row.baseline - 1.1 * em).abs() < 1e-2);
+            assert!((row.size.height - row.baseline - 0.5 * em).abs() < 1e-2);
         },
     );
 }
