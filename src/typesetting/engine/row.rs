@@ -275,8 +275,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
     /// accents (`^`, `~`, `¯`, `´`, `˙`, ...) and the arrows in their normal position on the line,
     /// not as accents above a base, so they are replaced by the combining accents. Those have the
     /// right shapes, sit higher (in Latin Modern Math `\u{304}` is 20 units above `¯`, `\u{301}` 35
-    /// above `´`), and have the wide variants for stretching. Characters the font doesn't have are
-    /// kept.
+    /// above `´`), and have the wide variants for stretching.
     ///
     /// Horizontal lines become the combining line on the side of the base they are drawn on:
     /// U+0305 COMBINING OVERLINE above and U+0332 COMBINING LOW LINE below, as in the combining
@@ -335,9 +334,9 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             (Some('\u{2C7}'), None) => '\u{30C}',          // caron
             (Some('\u{2192}'), None) => '\u{20D7}',     // right arrow
             (Some('\u{2190}'), None) => '\u{20D6}',     // left arrow
+            (Some('\u{2194}'), None) => '\u{20E1}',     // left right arrow
             (Some('\u{21BC}'), None) => '\u{20D0}',     // left harpoon
             (Some('\u{21C0}'), None) => '\u{20D1}',     // right harpoon
-            (Some('\u{2194}'), None) => '\u{20E1}',     // left right arrow
             _ => return text.to_owned(),
         };
         self.if_drawable(font, replacement, text, style, ctx)
