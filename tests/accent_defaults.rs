@@ -1,7 +1,8 @@
 //! Characters that are accents by default (MathML 3's `accent` property of the operator
 //! dictionary, curated): a script made of one is an accent without `accent="true"`, as Temml
 //! writes `\hat`, `\vec`, `\bar` or `\overbrace`. The characters MathML 3 marks but that are not
-//! accents (quotation marks, primes, ordinal indicators, superscript digits) stay ordinary scripts.
+//! accents (quotation marks, primes, ordinal indicators, superscript digits, curved arrows) stay
+//! ordinary scripts.
 #![cfg(feature = "mathml_parser")]
 
 use formel::host::{MathFont, NodeLayout};
@@ -92,10 +93,32 @@ fn temml_accents_are_accents() {
     }
 }
 
+/// The combining marks below exist only to be accents: under a base they are accents without
+/// `accentunder`, like the combining marks above.
 #[test]
-fn quotes_primes_and_superscripts_are_not_accents() {
+fn combining_marks_below_are_accents() {
     let font = Shaper::from_static(FONT, 0).unwrap();
-    for script in ["<mo>″</mo>", "<mo>\"</mo>", "<mo>²</mo>", "<mo>ª</mo>"] {
+    let ab = "<mrow><mi>a</mi><mi>b</mi></mrow>";
+    for c in [
+        '\u{316}', '\u{317}', '\u{323}', '\u{324}', '\u{325}', '\u{32C}', '\u{32D}', '\u{32E}',
+        '\u{32F}', '\u{330}', '\u{331}', '\u{332}', '\u{333}', '\u{20EC}', '\u{20ED}', '\u{20EE}',
+        '\u{20EF}', '\u{34D}',
+    ] {
+        assert_accent(&font, true, ab, &format!("<mo>{c}</mo>"));
+    }
+}
+
+#[test]
+fn quotes_primes_superscripts_and_curved_arrows_are_not_accents() {
+    let font = Shaper::from_static(FONT, 0).unwrap();
+    for script in [
+        "<mo>″</mo>",
+        "<mo>\"</mo>",
+        "<mo>²</mo>",
+        "<mo>ª</mo>",
+        "<mo>↶</mo>",
+        "<mo>↷</mo>",
+    ] {
         let default = layouts(&font, &element(false, "<mi>x</mi>", script, ""));
         let not = layouts(
             &font,

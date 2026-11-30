@@ -66,7 +66,8 @@
 //!
 //! Keep the rules, but not the attribute selectors. formel decides whether a script is an accent
 //! from more than the `accent`/`accentunder` attribute of the element. As in MathML 3, it also
-//! reads the `accent` attribute of the script's operator, and the operator dictionary's default.
+//! reads the `accent` attribute of the script's operator, and the operator dictionary's default
+//! (curated: the combining marks below, which exist only to be accents, are accents too).
 //! Converters depend on this: Temml writes `<mover><mi>x</mi><mo>^</mo></mover>` for `\hat{x}` with
 //! no `accent` attribute anywhere. If the stylesheet and the layout disagree, the accent is placed
 //! as an accent but drawn at script size, or the other way round.
@@ -214,10 +215,21 @@
 //! The operator's `stretchy` attribute decides if present. Otherwise the character's kind of mark
 //! decides:
 //!
-//! - The wide diacritics (hat, tilde, caron) stretch. The others (grave, acute, macron, breve,
-//!   dot, diaeresis, ring) do not, so a bare macron is `\bar`, not an overline.
-//! - Lines (U+203E, U+0305, `_`, U+0332, U+2015) stretch.
-//! - Arrows and horizontal brackets stretch.
+//! - The diacritics that math fonts can stretch (hat, tilde, caron, breve, inverted breve, wide
+//!   bridge) stretch.
+//!   Stretched over a single letter, they keep their plain glyph (see rule 5), so this only
+//!   matters over wider bases. The others (grave, acute, macron, dot, diaeresis, ring) do not,
+//!   so a bare macron is `\bar`, not an overline. The spacing
+//!   macron U+00AF is the exception and stretches: texmath (pandoc) writes `\overline` with it
+//!   and no `stretchy`, and the operator dictionary agrees. MathJax and math-core write `\bar`
+//!   with U+00AF and `stretchy="false"`.
+//! - Lines (U+203E, U+0305, `_`, U+0332, U+2015) stretch, and so do the double lines (U+033F,
+//!   U+0333), which are drawn from the font's variants.
+//! - Arrows and horizontal brackets stretch, the combining arrows and harpoons above and below
+//!   and the curved arrows (U+21B6, U+21B7) included. U+20D7
+//!   is `\vec` as well as `\overrightarrow`; over a single letter the stretched arrow is the
+//!   plain one, and a converter that means the narrow `\vec` over a wider base writes
+//!   `stretchy="false"`, as Temml does.
 //!
 //! Characters that are not marks fall back to the operator dictionary. The dictionary is not used
 //! for marks because it lists some encodings of a mark and not others (U+0302 is stretchy there,
@@ -227,7 +239,9 @@
 //! **4. The mark's role.** A character is drawn as a mark only in the role of one: when it is an
 //! accent or when it is stretched. Then all encodings of a mark are one mark, and formel draws its
 //! combining form: the form above over the base, the form below under it where one exists. For
-//! example, `^`, U+02C6 and U+0302 all become U+0302 over the base and U+032D under it. The spacing
+//! example, `^`, U+02C6 and U+0302 all become U+0302 over the base and U+032D under it. A run of
+//! two, three or four dots above (U+02D9 or U+0307, as LaTeXML writes `\dddot`) is one mark: the
+//! diaeresis or the combining three or four dots above. The spacing
 //! accents decompose to the combining marks in Unicode or are drawn alike by fonts. `^`, `~` and
 //! `` ` `` are in MathML because they are easy to type. Only the combining forms have stretch
 //! variants. A script in neither role is drawn as written: `^` is the caret, `~` the tilde on the
