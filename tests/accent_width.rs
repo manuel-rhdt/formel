@@ -208,6 +208,20 @@ fn spacing_harpoons_render_as_combining_accents() {
 }
 
 #[test]
+fn paired_harpoons_use_mathml_core_accent_placement() {
+    let font = Shaper::from_static(NEW_CM, 0).unwrap();
+    let accent_base_height = font.constant(MathConstant::AccentBaseHeight) as f32;
+    for harpoon in ["⇋", "⇌"] {
+        for base in ["<mi>x</mi>", "<mi>A</mi>"] {
+            let (base, accent) = accent_layouts(&font, base, harpoon, false);
+            let expected_bottom = base.location.y + base.baseline - base.baseline.max(accent_base_height);
+            let bottom = accent.location.y + accent.size.height;
+            assert!((bottom - expected_bottom).abs() < 0.01, "{harpoon}: {bottom} vs {expected_bottom}");
+        }
+    }
+}
+
+#[test]
 fn an_arrow_over_a_base_is_never_wider_than_the_base() {
     for (name, font) in [("STIX Two Math", STIX), ("New Computer Modern Math", NEW_CM)] {
         let font = Shaper::from_static(font, 0).unwrap();

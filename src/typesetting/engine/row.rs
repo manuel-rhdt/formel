@@ -140,14 +140,18 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
     ) -> Box_<T> {
         let font = self.font(node, style);
         let options = Self::shape_options(style, ctx);
-        let mut glyphs = font.font.shape(text, options);
+        let mut text = std::borrow::Cow::Borrowed(text);
+        let mut glyphs = font.font.shape(&text, options);
         if glyphs.iter().any(|g| g.glyph_code == 0) {
-            if let Some(substituted) = fallback::substitute_missing(&font.font, text, options) {
+            if let Some(substituted) = fallback::substitute_missing(&font.font, &text, options) {
                 glyphs = font.font.shape(&substituted, options);
+                text = substituted.into();
             }
         }
         give_leading_mark_width(&mut glyphs);
-        LBox::glyphs(font.run_from_shaped(node, glyphs))
+        let mut layout = LBox::glyphs(font.run_from_shaped(node, glyphs));
+        layout.tex_top_accent = ctx.accent_over && is_tex_top_accent(&text);
+        layout
     }
 
     pub(crate) fn layout_space(&mut self, node: T::NodeId, style: &MathComputedStyle) -> Box_<T> {
@@ -474,6 +478,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                     Some(TexAccent::Variant(glyph)) => {
                         let mut accent = LBox::glyphs(font.run(node, vec![(Vector::default(), glyph)]));
                         accent.metrics.italic_correction = glyph.italic_correction as f32 * font.scale;
+                        accent.tex_top_accent = ctx.accent_over && is_tex_top_accent(&text);
                         return accent;
                     }
                     None => {}
@@ -485,6 +490,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                     font.font.stretch_with_italic_correction(glyph, true, target, options);
                 let mut stretched = LBox::glyphs(font.run(node, parts));
                 stretched.metrics.italic_correction = italic_correction as f32 * font.scale;
+                stretched.tex_top_accent = ctx.accent_over && is_tex_top_accent(&text);
                 return stretched;
             }
         }
@@ -521,6 +527,20 @@ enum TexAccent {
     Base,
     /// A size variant.
     Variant(MathGlyph),
+}
+
+/// unicode-math uses TeX top accent placement for mathaccent, mathaccentwide and mathover.
+/// The mathover commands wrap the top accent in a math operator so it can carry limits.
+/// https://github.com/latex3/unicode-math/blob/master/unicode-math-table.tex
+fn is_tex_top_accent(text: &str) -> bool {
+    let mut chars = text.chars();
+    matches!(
+        (chars.next(), chars.next()),
+        (Some('\u{300}'..='\u{30A}' | '\u{30C}' | '\u{310}' | '\u{312}' | '\u{315}' | '\u{31A}'
+            | '\u{20D0}'..='\u{20D2}' | '\u{20D6}' | '\u{20D7}' | '\u{20DB}' | '\u{20DC}'
+            | '\u{20E1}' | '\u{20E7}' | '\u{20E9}' | '\u{20F0}'
+            | '\u{23B4}' | '\u{23DC}' | '\u{23DE}'), None)
+    )
 }
 
 /// A combining mark with nothing before it to attach to (an accent drawn on its own, or the

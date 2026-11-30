@@ -64,6 +64,8 @@ pub(crate) struct LBox<Id> {
     pub margin: Edges<f32>,
     /// Lay out but don't paint the contents (`<mphantom>`).
     pub phantom: bool,
+    /// Whether the rendered character uses TeX's top accent placement.
+    pub tex_top_accent: bool,
 }
 
 impl<Id: Copy> LBox<Id> {
@@ -75,6 +77,7 @@ impl<Id: Copy> LBox<Id> {
             node: None,
             margin: Edges::default(),
             phantom: false,
+            tex_top_accent: false,
         }
     }
 
@@ -141,6 +144,12 @@ impl<Id: Copy> LBox<Id> {
             Content::Boxes(children) => matches!(children.as_slice(), [only] if only.is_single_glyph()),
             _ => false,
         }
+    }
+
+    pub fn is_tex_top_accent(&self) -> bool {
+        self.tex_top_accent
+            || matches!(&self.content, Content::Boxes(children)
+                if matches!(children.as_slice(), [only] if only.is_tex_top_accent()))
     }
 
     pub fn glyphs(run: GlyphRun<Id>) -> Self {
