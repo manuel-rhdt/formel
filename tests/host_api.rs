@@ -1267,9 +1267,8 @@ use MathElement::Mover;
 fn accent_over(doc: &mut Doc, base: Id, accent: &str, is_accent: bool) -> (Id, Id) {
     let mo = doc.tok(Mo, accent);
     let mover = doc.el(Mover, &[base, mo]);
-    if is_accent {
-        doc.set_attr(mover, "accent", "true");
-    }
+    // (explicit either way: many characters are accents by default)
+    doc.set_attr(mover, "accent", if is_accent { "true" } else { "false" });
     let root = doc.el(Math, &[mover]);
     doc.run(root);
     (mover, mo)
@@ -1285,14 +1284,12 @@ fn ascii_accents_are_replaced_by_combining_accents() {
             // not stretchy: then only `accent` decides
             doc.set_attr(mo, "stretchy", "false");
             let mover = doc.el(Mover, &[base, mo]);
-            if is_accent {
-                doc.set_attr(mover, "accent", "true");
-            }
+            doc.set_attr(mover, "accent", if is_accent { "true" } else { "false" });
             let root = doc.el(Math, &[mover]);
             doc.run(root);
             doc.glyph_ids(mo)
         };
-        // without `accent`, the character is an ordinary operator and is left alone
+        // as an ordinary operator (`accent="false"`) the character is left alone
         assert_ne!(drawn(true), drawn(false), "{plain:?} is replaced in accent position");
     }
     // `^` is stretchy like U+0302 and is drawn exactly like it
@@ -1336,8 +1333,7 @@ fn accents_under_a_base_are_not_replaced_by_the_forms_above() {
     assert_eq!(doc.glyph_ids(mo), below.glyph_ids(mo3));
 }
 
-/// Over- and underscripts stretched across their base without `accent`, as Temml writes
-/// `\widehat`, use the combining form when the font can stretch only that, and keep a character
+/// Over- and underscripts stretched across their base that are not accents (`accent="false"`) use the combining form when the font can stretch only that, and keep a character
 /// the font can stretch itself (the arrows). A narrow accent (`\hat`, not stretchy) is untouched.
 #[test]
 fn stretched_scripts_use_the_stretchable_combining_form() {
@@ -1348,14 +1344,12 @@ fn stretched_scripts_use_the_stretchable_combining_form() {
         let mo = doc.tok(Mo, text);
         doc.set_attr(mo, "stretchy", if stretchy { "true" } else { "false" });
         let mover = doc.el(Mover, &[base, mo]);
-        if accent {
-            doc.set_attr(mover, "accent", "true");
-        }
+        doc.set_attr(mover, "accent", if accent { "true" } else { "false" });
         let root = doc.el(Math, &[mover]);
         doc.run(root);
         (doc.glyph_ids(mo), doc.layout(mo).size.width, doc.layout(base).size.width)
     };
-    // `\widehat` without `accent` stretches like U+0302
+    // a stretched ˆ that is not an accent stretches like U+0302
     let (spacing, width, base_width) = drawn("\u{2C6}", false, true);
     assert_eq!(spacing, drawn("\u{302}", false, true).0);
     assert!(width > 0.6 * base_width, "{width} is most of {base_width}");
@@ -1420,9 +1414,9 @@ fn stretchy_scripts_take_the_first_variant_that_covers_the_base() {
     assert!(hat_width < 2.0 * base_width);
 }
 
-/// As in MathML 3, an `accent` attribute on the core operator of the script makes it an accent
-/// when the under/over element has no `accent`/`accentunder` of its own, which wins if present.
-/// MathML Core reads only the latter.
+/// As in MathML 3, an `accent` attribute on the core operator of the script decides when the
+/// under/over element has no `accent`/`accentunder` of its own, which wins if present; without
+/// either, the operator's default (the arrow is an accent). MathML Core reads only the first.
 #[test]
 fn accent_on_the_operator_makes_an_accent() {
     // (accent on the mover, accent on the mo, under) -> the script's rectangle
@@ -1445,8 +1439,10 @@ fn accent_on_the_operator_makes_an_accent() {
     };
     for under in [false, true] {
         let accent = script(Some("true"), None, under);
-        let not_accent = script(None, None, under);
+        let not_accent = script(Some("false"), None, under);
         assert_ne!(accent, not_accent);
+        // the arrow is an accent by default (MathML 3's operator dictionary, curated)
+        assert_eq!(script(None, None, under), accent);
         assert_eq!(script(None, Some("true"), under), accent);
         assert_eq!(script(Some("false"), Some("true"), under), not_accent);
         assert_eq!(script(None, Some("false"), under), not_accent);

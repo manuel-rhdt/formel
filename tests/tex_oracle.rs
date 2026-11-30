@@ -99,16 +99,6 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
     ("brace-over-bare-text", "verified: with trailing italic correction Formel assembles the brace, 9 units taller than this LuaTeX 1.17 fixture"),
     ("underbrace", "verified: label gap 120 vs 291 (-171)"),
     ("brace-under-label-text", "verified: label gap 120 vs 291 (-171)"),
-    // Temml writes `\widehat` and its kin as stretchy over- and underscripts without `accent`, with
-    // `math-depth:0` to keep them at the size of the base. Not being accents, they are placed with
-    // OverbarVerticalGap/UnderbarVerticalGap rather than as accents, take the variant that covers
-    // the base (MathML Core's rule, which formel keeps for scripts that are not accents), and make
-    // the box as wide as the widest child: the variant covering `abc` (1405) is 1581 wide for the
-    // hat and caron (+176), 1599 for the tildes (+194).
-    ("accent-widehat-temml", "verified: not an accent in the MathML: box as wide as the 1581 variant (+176)"),
-    ("accent-widetilde-temml", "verified: not an accent in the MathML: box as wide as the 1599 variant (+194), overscript gap (+41)"),
-    ("accent-widecheck-temml", "verified: not an accent in the MathML: box as wide as the 1581 variant (+176), overscript gap (+6)"),
-    ("accent-wideutilde-temml", "verified: not an accent in the MathML: box as wide as the 1599 variant (+194), underscript gap (+114)"),
     // pandoc writes the letters of `abc` as adjacent `<mi>`s (math-core separates them by
     // `<mspace/>`). By MathML Core 3.3.1.2 the italic correction of `b` (14) is dropped before the
     // slanted `c`; TeX keeps it. pandoc also writes `\widetilde` as `\tilde` would be written, a
@@ -172,9 +162,6 @@ const KNOWN_GLYPH_DIFFERENCES: &[(&str, &str)] = &[
     ("sqrt-index-n", "verified: the index `n` hangs 5.5 units below its baseline, TeX puts the baseline there"),
     ("sqrt-index-p", "verified: the index `p` hangs 97 units below its baseline, TeX puts the baseline there"),
     ("sqrt-index-g", "verified: the index `g` hangs 102.5 units below its baseline, TeX puts the baseline there"),
-    // Wide accents take the variant TeX takes (the largest no wider than the base), and so match
-    // TeX; Temml's markup is not an accent, and takes the one that covers the base. The circumflex
-    // has variants 365, 645, 769, 920, 1101, 1321, 1582 and 1897 wide, the tildes slightly wider.
     // math-core's sizes for \bigg and \Bigg (see `KNOWN_DIFFERENCES`).
     ("size-bigg", "verified: the 2093 parenthesis (math-core's 2.047em) vs TeX's 2393"),
     ("size-bigg-cap", "verified: the 2393 parenthesis (math-core's 2.470em) vs TeX's 2991"),
@@ -182,10 +169,6 @@ const KNOWN_GLYPH_DIFFERENCES: &[(&str, &str)] = &[
     // accent glyph itself instead of a variant.
     ("accent-widehat-pandoc", "verified: `c` at 958 vs 972, without the italic correction of `b`"),
     ("accent-widetilde-pandoc", "verified: the unstretched tilde (U+0303 is not stretchy), and `c` at 958 vs 972"),
-    ("accent-widehat-temml", "verified: variant 1581 vs TeX's 1320, placed as an overscript (no `accent`)"),
-    ("accent-widetilde-temml", "verified: variant 1599 vs TeX's 1335, placed as an overscript (no `accent`)"),
-    ("accent-widecheck-temml", "verified: variant 1581 vs TeX's 1320, placed as an overscript (no `accent`)"),
-    ("accent-wideutilde-temml", "verified: variant 1599 vs TeX's 1335, placed as an underscript (no `accent`)"),
 ];
 
 #[derive(Debug, Clone, Copy)]

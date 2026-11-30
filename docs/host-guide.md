@@ -1,0 +1,190 @@
+# Embedding formel in a CSS engine
+
+This guide is for a host: a layout engine with its own DOM and CSS cascade that hands MathML
+subtrees to formel. It says what the host must compute and what formel computes itself. The
+standalone document (`formel::standalone`) is a reference implementation of the host side.
+[umbruch](https://github.com/manuel-rhdt/umbruch) is the reference for a full CSS engine, and the
+examples below come from it.
+
+The split is simple. CSS decides sizes and styles: `font-size`, `math-depth`, `math-style`,
+`math-shift`, `font-feature-settings`, `text-transform`, and the box model. formel never derives
+these. It reads them from `MathTree::style` and `MathTree::text`. The markup decides everything
+else, and formel reads that through `MathTree::attribute`: operator properties, fraction lines,
+table attributes, `menclose` notations, `mpadded` dimensions and accents.
+
+## 1. The user agent stylesheet
+
+The host's user agent stylesheet must contain the rules of the
+[MathML Core user agent stylesheet](https://w3c.github.io/mathml-core/#user-agent-stylesheet)
+that set `math-depth`, `math-style` and `math-shift`, and `font-size: math` on every MathML
+element. These rules matter most:
+
+```css
+math { math-depth: 0; math-style: compact; }
+math[display="block" i] { math-style: normal; }
+math, math * { font-size: math; }
+
+mfrac > * { math-depth: auto-add; math-style: compact; }
+mfrac > :nth-child(2) { math-shift: compact; }
+
+msub > :not(:first-child), msup > :not(:first-child),
+msubsup > :not(:first-child), mmultiscripts > :not(:first-child),
+munder > :not(:first-child), mover > :not(:first-child),
+munderover > :not(:first-child) { math-style: compact; }
+
+msub > :not(:first-child), msup > :not(:first-child),
+msubsup > :not(:first-child), mmultiscripts > :not(:first-child) { math-depth: add(1); }
+msub > :nth-child(2), msubsup > :nth-child(2) { math-shift: compact; }
+/* mmultiscripts: every subscript, before and after <mprescripts/> */
+mmultiscripts > :nth-child(even):not(mprescripts, mprescripts ~ *),
+mmultiscripts > mprescripts ~ :nth-child(odd) { math-shift: compact; }
+
+mroot > :not(:first-child) { math-depth: add(2); math-style: compact; }
+msqrt > *, mroot > :first-child { math-shift: compact; }
+
+mtable { math-style: compact; }
+```
+
+`font-size: math` scales the font size by the font's `ScriptPercentScaleDown` and
+`ScriptScriptPercentScaleDown` when `math-depth` changes. `formel::host::script_scale_factor`
+computes the factor.
+
+### Under- and overscripts: the exception
+
+The Core rules for `munder`, `mover` and `munderover` are attribute selectors:
+
+```css
+munder:not([accentunder="true" i]) > :nth-child(2),
+mover:not([accent="true" i]) > :nth-child(2),
+munderover:not([accentunder="true" i]) > :nth-child(2),
+munderover:not([accent="true" i]) > :nth-child(3) { math-depth: add(1); }
+mover[accent="true" i] > :first-child,
+munderover[accent="true" i] > :first-child { math-shift: compact; }
+```
+
+Do **not** use them. formel decides whether a script is an accent from more than the
+`accent`/`accentunder` attribute of the element. As in MathML 3, it also reads the `accent`
+attribute of the script's operator, and the operator dictionary's default. Converters depend on
+this: Temml writes `<mover><mi>x</mi><mo>^</mo></mover>` for `\hat{x}` with no `accent`
+attribute anywhere. If the stylesheet and the layout disagree, the accent is placed as an
+accent but drawn at script size, or the other way round.
+
+Instead, keep `math-style: compact` for every script and set the rest from
+`formel::host::script_is_accent(structure, parent, index)`:
+
+| child of `munder`/`mover`/`munderover`        | `script_is_accent` | declarations          |
+|-----------------------------------------------|--------------------|-----------------------|
+| a script (index 1, or 2 in `munderover`)      | `false`            | `math-depth: add(1)`  |
+| a script                                      | `true`             | none (`add(0)`)       |
+| the base (index 0) of `mover`/`munderover`    | for the overscript | `math-shift: compact` |
+
+`script_is_accent` takes a `MathStructure`: the element name, element children, attributes and
+token text of the DOM, with no style. The host can implement it on its DOM node type during the
+cascade. Every `MathTree` implements it too.
+
+The declarations belong to the same origin as the other attribute mappings (section 2):
+presentational hints. Put them before the `scriptlevel` mapping, so that `scriptlevel` and
+author CSS still win.
+
+In umbruch, `construct.rs::math_hint` builds the presentational hint block of a MathML element.
+There, the accent selectors of `resources/user-agent.css` (`mover[accent="true"] > ...`,
+`mover:not([accent]) > mo[accent="true"] ...`) would be replaced. A sketch, given an
+`impl MathStructure for DomNode`:
+
+```rust,ignore
+use formel::host::{MathElement, MathElement::*, script_is_accent};
+
+if let Some(parent) = node.parent_element() {
+    let index = node.element_index(); // as :nth-child counts, from 0
+    match MathElement::from_local_name(&parent.local_name()) {
+        Munder | Mover | Munderover if index > 0 => {
+            if !script_is_accent(&dom, parent, index) {
+                css.push_str("math-depth: add(1);");
+            }
+        }
+        Mover if index == 0 && script_is_accent(&dom, parent, 1) => {
+            css.push_str("math-shift: compact;");
+        }
+        Munderover if index == 0 && script_is_accent(&dom, parent, 2) => {
+            css.push_str("math-shift: compact;");
+        }
+        _ => {}
+    }
+}
+// then displaystyle, scriptlevel, mathsize
+```
+
+`script_is_accent` reads the operator's text before `text-transform`. That makes no difference,
+because no accent character is a letter or digit that `mathvariant` changes.
+
+## 2. Attribute mappings
+
+These MathML attributes map to CSS as presentational hints (MathML Core §3.1.2). The host does
+this, not formel:
+
+| attribute                  | CSS                                                          |
+|----------------------------|--------------------------------------------------------------|
+| `display` on `math`        | `math-style` (the UA rules above)                            |
+| `displaystyle`             | `math-style: normal` / `compact`                             |
+| `scriptlevel`              | `math-depth: add(n)` / `add(-n)` / `n`                       |
+| `mathsize`                 | `font-size`                                                  |
+| `mathvariant`              | `text-transform` (section 3)                                 |
+| `mathcolor`, `mathbackground` | `color`, `background-color`                               |
+| `dir`                      | `direction`                                                  |
+
+formel reads every other attribute itself, through `MathTree::attribute`. These include
+`linethickness`, `notation`, `accent`, `align`, `voffset` and the table attributes.
+`MathTree::operator_overrides` reads the `<mo>` attributes (`form`, `stretchy`, `lspace`, ...).
+Its default implementation reads the MathML attributes. A host that wants them from CSS
+overrides it.
+
+## 3. Token text
+
+`MathTree::text` returns the text of a token after `text-transform`. formel shapes it as given.
+`formel::host::token_text(element, raw, variant)` does the whole transformation:
+
+- `variant` is the `Family` of the token's `mathvariant` (`Family::from_mathvariant`), or `None`
+  without one. With `None`, an `<mi>` gets `text-transform: math-auto`: a single character
+  becomes italic, and longer text stays upright.
+- It maps the text to the Mathematical Alphanumeric Symbols of the family.
+- In `<mo>`, `-` becomes U+2212 minus. Elsewhere it becomes U+2010 hyphen, and `'` becomes U+2032
+  prime.
+- Unicode has a dotless ı and ȷ only in italic. In another family, say
+  `<mi mathvariant="bold">ı</mi>`, they become the family's i and j, and `TokenText::dotless` is
+  `true`. The host must then turn on the OpenType feature `dtls` for that token. Add `("dtls", 1)`
+  to `MathComputedStyle::font_features`, unless the token's computed `font-feature-settings`
+  already sets `dtls`.
+
+A host that resolves an inherited `mathvariant`, as umbruch does with `-umbruch-math-variant`,
+passes the resolved family. MathML Core has no inheritance: `mathvariant` on `<mstyle>` does
+nothing there. If the host follows MathML 3 instead, it must still pass `Family::Normal`, not
+the inherited family, for a multi-character `<mi>` without its own attribute.
+
+`dtls` is per token, so umbruch can keep the flag on the token's `MathNode` when it builds the
+text in `construct.rs`. It then sets the feature in `MathTree::style` for that node, in
+`mathml.rs::math_computed_style`. That keeps the cascade unchanged.
+
+## 4. What formel adds by itself
+
+The host needs to know about these only to avoid doing them twice:
+
+- `ssty`, for script glyph variants, from `math-depth`.
+- `flac`, for flattened accents over tall bases.
+- `dtls` on the single-character base of an accent. This is separate from the `dtls` in
+  section 3.
+- The operator dictionary, operator spacing, stretching and large operators.
+- `movablelimits` in compact style.
+- Italic correction and cut-ins for scripts.
+
+A `font-feature-settings` set by the host or the author overrides each of these feature
+defaults, `dtls` included: `font-feature-settings: "dtls" 0` keeps the dot on an accented i.
+
+## 5. Structure
+
+`MathTree::children` returns rendered children only. It skips `display: none` elements,
+comments and whitespace-only text. `MathStructure::children` returns the element children that
+`:nth-child()` counts. In a host where those two lists differ, `script_is_accent` follows the
+selector view, which is what a stylesheet sees.
+
+Content that the host lays out itself, such as HTML inside `<mtext>` or a `<mtable>` done with
+CSS tables, is `NodeKind::Foreign`. formel places it through `MathLayoutHost::layout_foreign`.

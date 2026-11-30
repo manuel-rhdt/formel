@@ -1,0 +1,188 @@
+//! Helpers for the decisions a host's style system takes from the MathML markup, not from CSS.
+//!
+//! A few rules of the user agent stylesheet depend on more than a selector can express.
+//! The main one is whether an under- or overscript is an accent, which decides its `math-depth`
+//! and whether the base is cramped. The engine takes the same decision during layout. A host
+//! that writes the rule as a selector (`mover:not([accent="true"]) > :nth-child(2)`) gets a
+//! script size that disagrees with the placement whenever the accent comes from the operator.
+//! So hosts call [`script_is_accent`] while they compute styles. That happens before a
+//! [`MathTree`](super::MathTree) exists, so these helpers read the document through the smaller
+//! [`MathStructure`].
+
+use std::borrow::Cow;
+
+use super::tree::{MathElement, MathTree, NodeKind};
+use crate::typesetting::engine::fallback::is_default_accent;
+use crate::unicode_math::{Family, StringExtMathml};
+
+/// Read access to the markup of the document, without style or fonts.
+pub trait MathStructure {
+    type NodeId: Copy;
+
+    /// The MathML element of `node`, or `None` for anything else (an HTML element, foreign
+    /// content).
+    fn element(&self, node: Self::NodeId) -> Option<MathElement>;
+
+    /// The child elements of `node`, in order: the elements that `:nth-child()` counts. Text
+    /// and comments are not children.
+    fn children(&self, node: Self::NodeId) -> impl Iterator<Item = Self::NodeId>;
+
+    /// The value of the attribute `name` (no namespace) of `node`.
+    fn attribute(&self, node: Self::NodeId, name: &str) -> Option<Cow<'_, str>>;
+
+    /// The text content of a token element. Whether it is before or after `text-transform`
+    /// makes no difference here.
+    fn text(&self, node: Self::NodeId) -> Option<Cow<'_, str>>;
+}
+
+/// Every [`MathTree`] is a [`MathStructure`]. A [`NodeKind::Foreign`] node has no element.
+impl<T: MathTree + ?Sized> MathStructure for T {
+    type NodeId = T::NodeId;
+
+    fn element(&self, node: Self::NodeId) -> Option<MathElement> {
+        match self.kind(node) {
+            NodeKind::Math(element) => Some(element),
+            NodeKind::Foreign => None,
+        }
+    }
+
+    fn children(&self, node: Self::NodeId) -> impl Iterator<Item = Self::NodeId> {
+        MathTree::children(self, node)
+    }
+
+    fn attribute(&self, node: Self::NodeId, name: &str) -> Option<Cow<'_, str>> {
+        MathTree::attribute(self, node, name)
+    }
+
+    fn text(&self, node: Self::NodeId) -> Option<Cow<'_, str>> {
+        MathTree::text(self, node)
+    }
+}
+
+/// Whether the child at `index` of `parent` is an accent: the overscript of `<mover>` or
+/// `<munderover>` (`accent`), or the underscript of `<munder>` or `<munderover>`
+/// (`accentunder`). `false` for any other child.
+///
+/// The `accent`/`accentunder` attribute of `parent` decides. Without it, as in MathML 3, the
+/// `accent` attribute of the script's core operator decides. Without that, the operator
+/// dictionary's default does. MathML Core reads only the attribute of `parent`. formel also
+/// reads the other two, because converters rely on them: pandoc writes `<mo accent="true">`, and
+/// Temml marks no accent at all.
+///
+/// An accent keeps the `math-depth` of its parent, while an ordinary script adds 1. The base
+/// under an over-accent gets `math-shift: compact`. A host's stylesheet must make the same
+/// decision as the layout, so the rule cannot be a plain attribute selector.
+pub fn script_is_accent<S: MathStructure + ?Sized>(
+    structure: &S,
+    parent: S::NodeId,
+    index: usize,
+) -> bool {
+    use MathElement::*;
+    let attribute = match (structure.element(parent), index) {
+        (Some(Mover), 1) | (Some(Munderover), 2) => "accent",
+        (Some(Munder | Munderover), 1) => "accentunder",
+        _ => return false,
+    };
+    let script = structure.children(parent).nth(index);
+    accent_decision(structure, parent, attribute, script)
+}
+
+/// [`script_is_accent`] for a `script` already found, with the attribute of `parent` that
+/// applies to it.
+pub(crate) fn accent_decision<S: MathStructure + ?Sized>(
+    structure: &S,
+    parent: S::NodeId,
+    attribute: &str,
+    script: Option<S::NodeId>,
+) -> bool {
+    let is_true = |value: &str| value.trim().eq_ignore_ascii_case("true");
+    if let Some(value) = structure.attribute(parent, attribute) {
+        return is_true(&value);
+    }
+    let Some(op) = script.and_then(|script| core_operator(structure, script)) else {
+        return false;
+    };
+    match structure.attribute(op, "accent") {
+        Some(value) => is_true(&value),
+        None => is_default_accent(structure.text(op).unwrap_or_default().trim()),
+    }
+}
+
+/// The `<mo>` at the core of `node` if it is an embellished operator (MathML Core 3.2.4.1).
+pub fn core_operator<S: MathStructure + ?Sized>(
+    structure: &S,
+    node: S::NodeId,
+) -> Option<S::NodeId> {
+    use MathElement::*;
+    match structure.element(node)? {
+        Mo => Some(node),
+        Msub | Msup | Msubsup | Munder | Mover | Munderover | Mmultiscripts | Mfrac | Semantics => {
+            structure
+                .children(node)
+                .next()
+                .and_then(|first| core_operator(structure, first))
+        }
+        Mrow | Mstyle | Mphantom | Mpadded => {
+            let mut candidates = structure
+                .children(node)
+                .filter(|&child| !is_space_like(structure, child));
+            let only = candidates.next()?;
+            if candidates.next().is_some() {
+                return None;
+            }
+            core_operator(structure, only)
+        }
+        _ => None,
+    }
+}
+
+/// Whether `node` is space-like (MathML Core 3.2.5.1). Space-like elements don't count when
+/// deciding whether a row is an embellished operator, or an operator's form.
+pub fn is_space_like<S: MathStructure + ?Sized>(structure: &S, node: S::NodeId) -> bool {
+    use MathElement::*;
+    match structure.element(node) {
+        Some(Mtext | Mspace | Maligngroup | Malignmark) => true,
+        Some(Mrow | Mstyle | Mphantom | Mpadded) => structure
+            .children(node)
+            .all(|child| is_space_like(structure, child)),
+        _ => false,
+    }
+}
+
+/// The text of a token element after `text-transform`, as [`MathTree::text`] returns it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TokenText {
+    pub text: String,
+    /// The text has a dotless ı or ȷ mapped into a family without dotless letters (bold, script,
+    /// ...). The mapping uses the dotted letter of the family, so the host must also turn on the
+    /// font feature `dtls` for the token: add `dtls` = 1 to
+    /// [`MathComputedStyle::font_features`](super::MathComputedStyle::font_features) unless the
+    /// computed `font-feature-settings` of the token already sets `dtls`.
+    pub dotless: bool,
+}
+
+/// The text of the token element `element` with the raw content `text`, after the
+/// `text-transform` that its `mathvariant` maps to.
+///
+/// `variant` is the family of `mathvariant` ([`Family::from_mathvariant`]), or `None` without
+/// one. `None` on an `<mi>` is `text-transform: math-auto`: a single character becomes italic.
+/// The function also replaces ASCII stand-ins: `-` becomes a minus sign in `<mo>` and a
+/// hyphen elsewhere, and `'` becomes a prime.
+pub fn token_text(element: MathElement, text: &str, variant: Option<Family>) -> TokenText {
+    let transformed: Cow<'_, str> = match (element, variant) {
+        (MathElement::Mi, None) => text.adapt_to_family(None),
+        (_, None) => text.into(),
+        (_, Some(family)) => text.adapt_to_family(Some(family)),
+    };
+    let dotless = variant.and_then(|family| {
+        crate::typesetting::unicode_math::dotless_in_family(&transformed, family)
+    });
+    let (text, dotless) = match dotless {
+        Some(mapped) => (mapped, true),
+        None => (transformed.into_owned(), false),
+    };
+    TokenText {
+        text: text.replace_anomalous_characters(element == MathElement::Mo),
+        dotless,
+    }
+}
