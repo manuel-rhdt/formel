@@ -112,8 +112,11 @@ pub(crate) fn is_bar(text: &str) -> bool {
 /// under/over element (`accent`, `accentunder`) nor the operator (`accent`) says otherwise. This
 /// is MathML 3's `accent` property of the operator dictionary, curated: its diacritics, arrows and
 /// over/under brackets (quotation marks, primes, ordinal indicators and superscript digits, which
-/// MathML 3 also marks, are left out), and the combining accents of TeX's `\mathaccent` (see
-/// `is_tex_top_accent`), of which MathML 3 has only four. MathML Core has no such property.
+/// MathML 3 also marks, are left out, and so are the curved arrows U+21B6 and U+21B7, which
+/// are relations over a base rather than accents), and the combining accents of TeX's `\mathaccent` (see
+/// `is_tex_top_accent`), of which MathML 3 has only four, and the combining diacritics, lines,
+/// arrows and harpoons below and the double overline, which exist only to be accents. MathML
+/// Core has no such property.
 pub(crate) fn is_default_accent(text: &str) -> bool {
     matches!(
         single_char(text),
@@ -133,8 +136,12 @@ pub(crate) fn is_default_accent(text: &str) -> bool {
             | '\u{300}'..='\u{30A}'
             | '\u{30C}'
             | '\u{310}'..='\u{312}'
-            | '\u{315}'
+            | '\u{315}'..='\u{317}'
             | '\u{31A}'
+            | '\u{323}'..='\u{325}'
+            | '\u{32C}'..='\u{333}'
+            | '\u{33F}'
+            | '\u{34D}'
             | '\u{203E}'
             | '\u{20D0}'..='\u{20D2}'
             | '\u{20D6}'..='\u{20D7}'
@@ -142,6 +149,7 @@ pub(crate) fn is_default_accent(text: &str) -> bool {
             | '\u{20E1}'
             | '\u{20E7}'
             | '\u{20E9}'
+            | '\u{20EC}'..='\u{20EF}'
             | '\u{20F0}'
             | '\u{2190}'
             | '\u{2192}'
@@ -150,7 +158,6 @@ pub(crate) fn is_default_accent(text: &str) -> bool {
             | '\u{21A2}'..='\u{21A4}'
             | '\u{21A6}'
             | '\u{21A9}'..='\u{21AE}'
-            | '\u{21B6}'..='\u{21B7}'
             | '\u{21B9}'
             | '\u{21BC}'..='\u{21BD}'
             | '\u{21C0}'..='\u{21C1}'

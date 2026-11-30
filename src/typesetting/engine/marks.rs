@@ -50,9 +50,22 @@ const fn mark(kind: MarkKind, over: char, under: Option<char>, stretchy: Option<
     }
 }
 
-/// The mark that `text` is, if it is a single character that is one.
+/// The mark that `text` is, if it is a single character that is one, or a run of dots above.
 pub(crate) fn mark_of(text: &str) -> Option<Mark> {
     use MarkKind::*;
+    // Two, three or four dots above, as LaTeXML writes `\ddot`, `\dddot` and `\ddddot` (U+02D9
+    // repeated): one mark, the diaeresis or the combining three or four dots above. Drawn as
+    // written, the spacing dots are spread apart at their advances and sit on the base.
+    let dots = text.trim().chars().try_fold(0, |n, c| match c {
+        '\u{2D9}' | '\u{307}' => Some(n + 1),
+        _ => None,
+    });
+    match dots {
+        Some(2) => return Some(mark(Diacritic, '\u{308}', Some('\u{324}'), Some(false))),
+        Some(3) => return Some(mark(Diacritic, '\u{20DB}', Some('\u{20E8}'), Some(false))),
+        Some(4) => return Some(mark(Diacritic, '\u{20DC}', None, Some(false))),
+        _ => {}
+    }
     let mut chars = text.trim().chars();
     let c = match (chars.next(), chars.next()) {
         (Some(c), None) => c,
@@ -61,8 +74,10 @@ pub(crate) fn mark_of(text: &str) -> Option<Mark> {
     let mark = match c {
         // Diacritics, in their spacing, combining-above and combining-below encodings, which
         // are one mark each: over a base it is drawn in the form above, under it in the form
-        // below if it has one. The wide ones of TeX (\widehat, \widetilde, \widecheck) stretch by default,
-        // as the operator dictionary has it for their spacing forms; the others do not.
+        // below if it has one. The ones that math fonts can stretch (hat, tilde, caron, breve,
+        // inverted breve, wide bridge) stretch by default; the others do not. Stretching
+        // takes the largest variant no wider than the base, so over a single letter a stretchy
+        // diacritic is its plain glyph.
         '`' | '\u{2CB}' | '\u{300}' | '\u{316}' => {
             mark(Diacritic, '\u{300}', Some('\u{316}'), Some(false))
         }
@@ -76,12 +91,16 @@ pub(crate) fn mark_of(text: &str) -> Option<Mark> {
             mark(Diacritic, '\u{303}', Some('\u{330}'), Some(true))
         }
         // A macron is `\bar`, not an overline (U+203E, U+0305): it does not stretch by default.
-        // Asked to stretch, it can only mean a line (see `is_line`).
-        '\u{AF}' | '\u{2C9}' | '\u{304}' | '\u{331}' => {
+        // Asked to stretch, it can only mean a line (see `is_line`). The spacing macron U+00AF is
+        // the exception: texmath (pandoc) writes `\overline` with it and no `stretchy`, and the
+        // operator dictionary makes it stretchy. Converters that mean `\bar` by it (MathJax,
+        // math-core) write `stretchy="false"`.
+        '\u{AF}' => mark(Diacritic, '\u{304}', Some('\u{331}'), Some(true)),
+        '\u{2C9}' | '\u{304}' | '\u{331}' => {
             mark(Diacritic, '\u{304}', Some('\u{331}'), Some(false))
         }
         '\u{2D8}' | '\u{306}' | '\u{32E}' => {
-            mark(Diacritic, '\u{306}', Some('\u{32E}'), Some(false))
+            mark(Diacritic, '\u{306}', Some('\u{32E}'), Some(true))
         }
         '\u{2D9}' | '\u{307}' | '\u{323}' => {
             mark(Diacritic, '\u{307}', Some('\u{323}'), Some(false))
@@ -95,26 +114,31 @@ pub(crate) fn mark_of(text: &str) -> Option<Mark> {
         '\u{2C7}' | '\u{30C}' | '\u{32C}' => {
             mark(Diacritic, '\u{30C}', Some('\u{32C}'), Some(true))
         }
-        '\u{309}' | '\u{30B}' | '\u{310}' | '\u{311}' | '\u{312}' | '\u{315}' | '\u{31A}'
-        | '\u{20DB}' | '\u{20DC}' | '\u{20E7}' | '\u{20E9}' | '\u{20F0}' => {
-            mark(Diacritic, c, None, Some(false))
-        }
+        '\u{311}' | '\u{32F}' => mark(Diacritic, '\u{311}', Some('\u{32F}'), Some(true)),
+        '\u{20E9}' => mark(Diacritic, c, None, Some(true)),
+        '\u{309}' | '\u{30B}' | '\u{310}' | '\u{312}' | '\u{315}' | '\u{31A}' | '\u{20DB}'
+        | '\u{20DC}' | '\u{20E7}' | '\u{20F0}' => mark(Diacritic, c, None, Some(false)),
         // Lines.
         '\u{203E}' | '\u{305}' | '_' | '\u{332}' | '\u{2015}' => {
             mark(Line, '\u{305}', Some('\u{332}'), Some(true))
         }
+        // Double lines, drawn from the font's variants (only some fonts have them).
+        '\u{33F}' | '\u{333}' => mark(Spanning, '\u{33F}', Some('\u{333}'), Some(true)),
         // Arrows. As an accent that does not stretch, an arrow is the vector accent, its combining
-        // form (MathJax writes `\vec` with U+2192). The combining arrows themselves are `\vec`
-        // and its kin: they stretch only when asked to.
+        // form (MathJax writes `\vec` with U+2192). The combining arrows and harpoons stretch by
+        // default, like the diacritics with wide accents: `\vec` and `\overrightarrow` are both
+        // U+20D7, and over a single letter the stretched arrow is the plain one. A converter that
+        // means the narrow one writes `stretchy="false"`.
         '\u{2192}' => mark(Spanning, '\u{20D7}', Some('\u{20EF}'), Some(true)),
         '\u{2190}' => mark(Spanning, '\u{20D6}', Some('\u{20EE}'), Some(true)),
         '\u{2194}' => mark(Spanning, '\u{20E1}', Some('\u{34D}'), Some(true)),
         '\u{21BC}' => mark(Spanning, '\u{20D0}', None, Some(true)),
         '\u{21C0}' => mark(Spanning, '\u{20D1}', None, Some(true)),
-        '\u{20D0}' | '\u{20D1}' | '\u{20D6}' | '\u{20D7}' | '\u{20E1}' => {
-            mark(Spanning, c, None, Some(false))
-        }
-        '\u{20EE}' | '\u{20EF}' | '\u{34D}' => mark(Spanning, c, None, Some(false)),
+        '\u{20D0}' | '\u{20D1}' | '\u{20D6}' | '\u{20D7}' | '\u{20E1}' | '\u{20EC}'
+        | '\u{20ED}' | '\u{20EE}' | '\u{20EF}' | '\u{34D}' => mark(Spanning, c, None, Some(true)),
+        // The curved arrows of `\curvearrowleft` and `\curvearrowright` have wide variants in some
+        // fonts (New Computer Modern, TeX Gyre); over or under a base they stretch like the others.
+        '\u{21B6}' | '\u{21B7}' => mark(Spanning, c, None, Some(true)),
         '\u{2190}'..='\u{21FF}' | '\u{27F0}'..='\u{27FF}' | '\u{2900}'..='\u{297F}' => {
             mark(Spanning, c, None, None)
         }

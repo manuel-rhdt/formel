@@ -112,6 +112,19 @@ fn braces_and_arrows_fit_their_base() {
                     ("mover", "→"),
                     ("mover", "←"),
                     ("mover", "↔"),
+                    // combining arrows and harpoons
+                    ("mover", "\u{20D0}"),
+                    ("mover", "\u{20D1}"),
+                    ("mover", "\u{20D6}"),
+                    ("mover", "\u{20D7}"),
+                    ("munder", "\u{20EC}"),
+                    ("munder", "\u{20ED}"),
+                    ("mover", "\u{33F}"),
+                    ("munder", "\u{333}"),
+                    ("mover", "\u{20E1}"),
+                    ("munder", "\u{20EE}"),
+                    ("munder", "\u{20EF}"),
+                    ("munder", "\u{34D}"),
                 ] {
                     if !has_glyph(&font, mark) {
                         continue;
@@ -214,16 +227,23 @@ fn the_encodings_of_a_mark_draw_alike() {
 }
 
 /// `\bar` is a macron, a diacritic: by default it is not stretched into an overline, which is
-/// what U+203E OVERLINE and U+0305 are for. Asked to stretch, a macron is a line.
+/// what U+203E OVERLINE and U+0305 are for. Asked to stretch, a macron is a line. The spacing
+/// macron U+00AF is the exception: it stretches by default, as texmath (pandoc) writes
+/// `\overline` with it, and is a macron only with `stretchy="false"`, as MathJax and math-core
+/// write `\bar`.
 #[test]
 fn a_macron_is_a_diacritic_unless_stretched() {
     for (name, font) in fonts() {
         for base in bases().into_iter().skip(1) {
             for attribute in ACCENT_ATTRIBUTES {
-                for macron in ["\u{AF}", "\u{2C9}", "\u{304}"] {
+                for (macron, default) in [
+                    ("\u{AF}", r#" stretchy="false""#),
+                    ("\u{2C9}", ""),
+                    ("\u{304}", ""),
+                ] {
                     let plain = children(
                         &font,
-                        &format!("<mover{attribute}>{base}<mo>{macron}</mo></mover>"),
+                        &format!("<mover{attribute}>{base}<mo{default}>{macron}</mo></mover>"),
                     );
                     assert!(
                         !is_rule(&plain[1]) && plain[1].ink_width < plain[0].size.width,
@@ -242,6 +262,144 @@ fn a_macron_is_a_diacritic_unless_stretched() {
                     );
                 }
             }
+        }
+    }
+}
+
+/// texmath (pandoc) writes `\overline` as a spacing macron with no `stretchy`: an overline.
+#[test]
+fn a_bare_spacing_macron_is_an_overline() {
+    for (name, font) in fonts() {
+        for base in bases() {
+            for attribute in ACCENT_ATTRIBUTES {
+                let layouts = children(
+                    &font,
+                    &format!("<mover{attribute}>{base}<mo>\u{AF}</mo></mover>"),
+                );
+                assert!(
+                    is_rule(&layouts[1])
+                        && (layouts[1].ink_width - layouts[0].size.width).abs() <= 1.0,
+                    "{name}: U+00AF in <mover{attribute}> over {base} is not an overline"
+                );
+            }
+        }
+    }
+}
+
+/// Two, three or four dots above, written as repeated U+02D9 or U+0307 (LaTeXML's `\dddot` and
+/// `\ddddot`), are the diaeresis and the combining three and four dots above.
+#[test]
+fn a_run_of_dots_is_one_mark() {
+    for (name, font) in fonts() {
+        for (dots, mark) in [(2, "\u{308}"), (3, "\u{20DB}"), (4, "\u{20DC}")] {
+            if !has_glyph(&font, mark) {
+                continue;
+            }
+            let expected = glyphs(
+                &children(
+                    &font,
+                    &format!(r#"<mover accent="true"><mi>x</mi><mo>{mark}</mo></mover>"#),
+                )[1],
+            );
+            for dot in ["\u{2D9}", "\u{307}"] {
+                let run = dot.repeat(dots);
+                let drawn = glyphs(
+                    &children(
+                        &font,
+                        &format!(r#"<mover accent="true"><mi>x</mi><mo>{run}</mo></mover>"#),
+                    )[1],
+                );
+                assert_eq!(drawn, expected, "{name}: {dots} × {dot:?} over x");
+            }
+        }
+    }
+}
+
+/// The diacritics that math fonts can stretch (hat, tilde, caron, breve, inverted breve, wide
+/// bridge) stretch by default, in every encoding.
+#[test]
+fn diacritics_with_wide_accents_stretch_by_default() {
+    for (name, font) in fonts() {
+        for mark in [
+            "\u{302}", "\u{2C6}", "\u{303}", "\u{2DC}", "\u{30C}", "\u{2C7}", "\u{306}", "\u{2D8}",
+            "\u{311}", "\u{20E9}",
+        ] {
+            if !has_glyph(&font, mark) {
+                continue;
+            }
+            let script = |stretchy: &str| {
+                glyphs(
+                    &children(
+                        &font,
+                        &format!(
+                            r#"<mover accent="true">{}<mo{stretchy}>{mark}</mo></mover>"#,
+                            row("ABCD")
+                        ),
+                    )[1],
+                )
+            };
+            assert_eq!(
+                script(""),
+                script(r#" stretchy="true""#),
+                "{name}: {mark:?} does not stretch by default"
+            );
+            assert_ne!(
+                script(""),
+                script(r#" stretchy="false""#),
+                "{name}: {mark:?} is not stretched over ABCD"
+            );
+        }
+    }
+}
+
+/// The curved arrows stretch by default over a wide base, in the fonts that have wide variants
+/// of them (New Computer Modern; Latin Modern and STIX Two have none).
+#[test]
+fn curved_arrows_stretch_by_default() {
+    let font = Shaper::from_static(NEW_CM, 0).unwrap();
+    for mark in ["\u{21B6}", "\u{21B7}"] {
+        let script = |stretchy: &str| {
+            glyphs(
+                &children(
+                    &font,
+                    &format!(r#"<mover>{}<mo{stretchy}>{mark}</mo></mover>"#, row("ABCD")),
+                )[1],
+            )
+        };
+        assert_eq!(
+            script(""),
+            script(r#" stretchy="true""#),
+            "{mark:?} does not stretch by default"
+        );
+        assert_ne!(
+            script(""),
+            script(r#" stretchy="false""#),
+            "{mark:?} is not stretched over ABCD"
+        );
+    }
+}
+
+/// An accent below that is not a combining mark below (an arrow without one, such as U+21B7) has
+/// its ink above its baseline; it goes below the base, not through it.
+#[test]
+fn an_arrow_accent_below_is_below_the_base() {
+    for (name, font) in fonts() {
+        for mark in ["\u{21B7}", "\u{21D2}"] {
+            if !has_glyph(&font, mark) {
+                continue;
+            }
+            let layouts = children(
+                &font,
+                &format!(
+                    r#"<munder accentunder="true">{}<mo>{mark}</mo></munder>"#,
+                    row("xy")
+                ),
+            );
+            let (base, script) = (&layouts[0], &layouts[1]);
+            assert!(
+                script.location.y >= base.location.y + base.size.height - 0.01,
+                "{name}: {mark:?} under xy overlaps the base"
+            );
         }
     }
 }
