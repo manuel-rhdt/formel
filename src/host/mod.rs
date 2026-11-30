@@ -12,8 +12,7 @@
 //! [`guide`] says what the host's stylesheet and token text must provide, and which helpers
 //! ([`accents`], [`token_text`]) keep them consistent with the layout.
 
-#[doc = include_str!("guide.md")]
-pub mod guide {}
+pub mod guide;
 
 mod composite;
 mod font;
