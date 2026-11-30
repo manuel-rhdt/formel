@@ -263,11 +263,13 @@
 //!   0.84em above and 0.36em below its baseline, inside the cell's padding. That is LaTeX's 12 pt
 //!   `array` strut at 10 pt, split 70/30. TeX likewise puts a strut into every cell. Rows without
 //!   cells are as tall as the strut.
-//! - Vertical padding adds to the strut. A display-style table (`displaystyle="true"`) gets 0.15em
+//! - Vertical padding adds to the strut. A display-style table (`displaystyle="true"`) gets 0.2em
 //!   of padding on each side of every boundary between rows. LaTeX converters write amsmath
-//!   alignments (`align`, `gather`, `aligned`, ...) this way, and amsmath puts `\jot` (3 pt at
-//!   10 pt) between their lines, so baselines are 1.5em apart. Arrays and matrices are not
-//!   display-style and get no extra space.
+//!   alignments (`align`, `gather`, `aligned`, ...) this way. Ordinary lines are 1.6em apart and
+//!   rows with content taller than the strut, such as display integrals, are 0.4em apart. amsmath
+//!   adds `\jot` (0.3em) between its lines, so its ordinary lines are 1.5em apart, but between
+//!   tall rows it leaves 0.4em (`\lineskip`). With a 0.3em gap, tall rows looked cramped next to
+//!   ordinary ones. Arrays and matrices are not display-style and get no extra space.
 //! - An inline `style` with `padding` on an `mtd`, as LaTeX converters write it, still overrides
 //!   the cell padding.
 //!
@@ -279,8 +281,8 @@
 //! mtd { padding: 0 0.4em; }
 //! mtr > mtd:first-child, mlabeledtr > mtd:first-child { padding-left: 0; }
 //! mtr > mtd:last-child, mlabeledtr > mtd:last-child { padding-right: 0; }
-//! mtable[displaystyle="true" i] > :is(mtr, mlabeledtr):not(:first-child) > mtd { padding-top: 0.15em; }
-//! mtable[displaystyle="true" i] > :is(mtr, mlabeledtr):not(:last-child) > mtd { padding-bottom: 0.15em; }
+//! mtable[displaystyle="true" i] > :is(mtr, mlabeledtr):not(:first-child) > mtd { padding-top: 0.2em; }
+//! mtable[displaystyle="true" i] > :is(mtr, mlabeledtr):not(:last-child) > mtd { padding-bottom: 0.2em; }
 //! ```
 //!
 //! ```rust,ignore

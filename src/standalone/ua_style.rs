@@ -146,11 +146,12 @@ impl<'a, F: MathFont> Resolver<'a, F> {
                     }
                 }
             }
-            // A display-style table is an amsmath alignment (`align`, `gather`, `aligned`, ...),
-            // which puts `\jot` (3 pt at 10 pt) between its lines, half above and half below
-            // each boundary between rows:
-            //   mtable[displaystyle="true" i] > mtr:not(:first-child) > mtd { padding-top: 0.15em }
-            //   mtable[displaystyle="true" i] > mtr:not(:last-child) > mtd { padding-bottom: 0.15em }
+            // A display-style table is an amsmath alignment (`align`, `gather`, `aligned`, ...).
+            // Its rows get 0.4em between them, half above and half below each boundary between
+            // rows: a little more than amsmath's `\jot` (0.3em), so rows of tall content such as
+            // display integrals don't look cramped (see the host guide, section 5):
+            //   mtable[displaystyle="true" i] > mtr:not(:first-child) > mtd { padding-top: 0.2em }
+            //   mtable[displaystyle="true" i] > mtr:not(:last-child) > mtd { padding-bottom: 0.2em }
             if let Some((row, _)) = parent
                 && matches!(doc.node(row).element, MathElement::Mtr | MathElement::Mlabeledtr)
                 && let Some(table) = self.parents[row]
@@ -160,7 +161,7 @@ impl<'a, F: MathFont> Resolver<'a, F> {
                     .is_some_and(|value| value.trim().eq_ignore_ascii_case("true"))
             {
                 let rows = &doc.node(table).children;
-                let half_jot = 0.15 * style.font_size;
+                let half_jot = 0.2 * style.font_size;
                 if rows.first() != Some(&row) {
                     style.padding.top = half_jot;
                 }
