@@ -88,6 +88,9 @@ impl<T: MathTree> MathTree for LayoutCollector<T> {
     fn style(&self, node: Self::NodeId) -> MathComputedStyle {
         self.tree.style(node)
     }
+    fn table_row_strut(&self, table: Self::NodeId) -> Option<(f32, f32)> {
+        self.tree.table_row_strut(table)
+    }
     fn font(&self, node: Self::NodeId) -> Self::Font {
         self.tree.font(node)
     }

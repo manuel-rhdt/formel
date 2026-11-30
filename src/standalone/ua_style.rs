@@ -124,15 +124,25 @@ impl<'a, F: MathFont> Resolver<'a, F> {
             }
         }
 
-        // MathML Core: `mtd { padding: 0.5ex 0.4em }`. Without access to the font's x-height,
-        // 1ex is approximated as 0.5em, as in `parse_math_length`.
+        // Keep Core's horizontal padding between cells and trim it at row edges as Gecko does.
+        // The row strut supplies the default vertical spacing. Frame spacing is separate.
         if element == MathElement::Mtd {
             style.padding = Edges {
-                top: 0.25 * style.font_size,
                 right: 0.4 * style.font_size,
-                bottom: 0.25 * style.font_size,
                 left: 0.4 * style.font_size,
+                ..Edges::default()
             };
+            if let Some((row, column)) = parent {
+                let row = doc.node(row);
+                if matches!(row.element, MathElement::Mtr | MathElement::Mlabeledtr) {
+                    if column == 0 {
+                        style.padding.left = 0.0;
+                    }
+                    if column + 1 == row.children.len() {
+                        style.padding.right = 0.0;
+                    }
+                }
+            }
             // Inline `style="padding-left: 0; ..."`, as produced by LaTeX-to-MathML converters.
             if let Some(inline) = doc.attribute(node, "style") {
                 apply_inline_padding(&mut style, inline);
