@@ -4,6 +4,8 @@
 //!
 //! - `tex_oracle/golden.tsv`: the width, height and depth LuaLaTeX gives it, with the same Latin
 //!   Modern Math file as this test uses,
+//! - `tex_oracle/newcm-{golden,glyphs}.tsv`: the corresponding New Computer Modern Math
+//!   measurements imported from Overleaf,
 //! - `tex_oracle/mathml.tsv`: the MathML we take to be the same formula. It is written by hand,
 //!   whatever it was first derived from; a new case needs its row there as well.
 //!
@@ -19,6 +21,7 @@ use std::collections::BTreeMap;
 
 use formel::host::{Fragment, MathFont, MathStyle};
 use formel::mathmlparser;
+use formel::shaper::Shaper;
 use formel::standalone::StyleOptions;
 
 mod util;
@@ -28,6 +31,8 @@ const CASES: &str = include_str!("tex_oracle/cases.tsv");
 const MATHML: &str = include_str!("tex_oracle/mathml.tsv");
 const GOLDEN: &str = include_str!("tex_oracle/golden.tsv");
 const GLYPHS: &str = include_str!("tex_oracle/glyphs.tsv");
+const NEWCM_GOLDEN: &str = include_str!("tex_oracle/newcm-golden.tsv");
+const NEWCM_GLYPHS: &str = include_str!("tex_oracle/newcm-glyphs.tsv");
 
 /// Allowed difference in font units (1000 per em). TeX rounds to 1/65536pt; this leaves room for
 /// f32 arithmetic and for the half-unit rounding of glyph metrics.
@@ -193,32 +198,34 @@ fn rows(text: &str) -> impl Iterator<Item = Vec<&str>> {
 
 /// The size of the formula at one em per 1000 font units, inline unless the MathML says
 /// `display="block"`.
-fn layout_box(mathml: &str) -> Boxed {
-    TEST_FONT.with(|font| {
-        let doc = mathmlparser::parse(mathml.as_bytes()).expect("valid MathML");
-        let options = StyleOptions {
-            font_size: font.units_per_em() as f32,
-            math_style: MathStyle::Compact,
-            ..Default::default()
-        };
-        let result = formel::layout(&doc, font, options);
-        let layout = &result.layouts[&doc.root().unwrap()];
-        Boxed {
-            width: layout.size.width,
-            height: layout.baseline,
-            depth: layout.size.height - layout.baseline,
-        }
-    })
+fn layout_box(mathml: &str, font: &Shaper) -> Boxed {
+    let doc = mathmlparser::parse(mathml.as_bytes()).expect("valid MathML");
+    let options = StyleOptions {
+        font_size: font.units_per_em() as f32,
+        math_style: MathStyle::Compact,
+        ..Default::default()
+    };
+    let result = formel::layout(&doc, font, options);
+    let layout = &result.layouts[&doc.root().unwrap()];
+    Boxed {
+        width: layout.size.width,
+        height: layout.baseline,
+        depth: layout.size.height - layout.baseline,
+    }
 }
 
-#[test]
-fn layout_matches_tex() {
-    let golden: BTreeMap<&str, Boxed> = rows(GOLDEN)
+fn box_reference(reference: &str) -> BTreeMap<&str, Boxed> {
+    rows(reference)
         .map(|r| {
             let n = |i: usize| r[i].parse::<f32>().unwrap();
             (r[0], Boxed { width: n(2), height: n(3), depth: n(4) })
         })
-        .collect();
+        .collect()
+}
+
+#[test]
+fn layout_matches_tex() {
+    let golden = box_reference(GOLDEN);
     let mathml: BTreeMap<&str, &str> = rows(MATHML).map(|r| (r[0], r[1])).collect();
 
     let mut unexpected = vec![];
@@ -226,7 +233,7 @@ fn layout_matches_tex() {
     for row in rows(CASES) {
         let (name, latex) = (row[0], row[2]);
         let tex = golden[name];
-        let ours = layout_box(mathml[name]);
+        let ours = TEST_FONT.with(|font| layout_box(mathml[name], font));
         let diff = [ours.width - tex.width, ours.height - tex.height, ours.depth - tex.depth];
         let matches = diff.iter().all(|d| d.abs() <= TOLERANCE);
         let known = KNOWN_DIFFERENCES.iter().find(|(n, _)| *n == name);
@@ -258,38 +265,36 @@ fn layout_matches_tex() {
 type Glyph = (u32, f32, f32);
 
 /// Every glyph that the layout of `mathml` draws, with its position.
-fn layout_glyphs(mathml: &str) -> Vec<Glyph> {
-    TEST_FONT.with(|font| {
-        let doc = mathmlparser::parse(mathml.as_bytes()).expect("valid MathML");
-        let options = StyleOptions {
-            font_size: font.units_per_em() as f32,
-            math_style: MathStyle::Compact,
-            ..Default::default()
-        };
-        let result = formel::layout(&doc, font, options);
-        let root = doc.root().unwrap();
-        let baseline = result.layouts[&root].baseline;
-        let mut glyphs = vec![];
-        // locations are relative to the parent, y points down
-        let mut stack = vec![(root, 0.0, 0.0)];
-        while let Some((node, parent_x, parent_y)) = stack.pop() {
-            let Some(layout) = result.layouts.get(&node) else { continue };
-            let (x, y) = (parent_x + layout.location.x, parent_y + layout.location.y);
-            for fragment in &layout.fragments {
-                if let Fragment::Glyphs { origin, glyphs: run, .. } = fragment {
-                    for g in run {
-                        glyphs.push((
-                            g.glyph as u32,
-                            x + origin.x + g.offset.x,
-                            baseline - (y + origin.y + g.offset.y),
-                        ));
-                    }
+fn layout_glyphs(mathml: &str, font: &Shaper) -> Vec<Glyph> {
+    let doc = mathmlparser::parse(mathml.as_bytes()).expect("valid MathML");
+    let options = StyleOptions {
+        font_size: font.units_per_em() as f32,
+        math_style: MathStyle::Compact,
+        ..Default::default()
+    };
+    let result = formel::layout(&doc, font, options);
+    let root = doc.root().unwrap();
+    let baseline = result.layouts[&root].baseline;
+    let mut glyphs = vec![];
+    // locations are relative to the parent, y points down
+    let mut stack = vec![(root, 0.0, 0.0)];
+    while let Some((node, parent_x, parent_y)) = stack.pop() {
+        let Some(layout) = result.layouts.get(&node) else { continue };
+        let (x, y) = (parent_x + layout.location.x, parent_y + layout.location.y);
+        for fragment in &layout.fragments {
+            if let Fragment::Glyphs { origin, glyphs: run, .. } = fragment {
+                for g in run {
+                    glyphs.push((
+                        g.glyph as u32,
+                        x + origin.x + g.offset.x,
+                        baseline - (y + origin.y + g.offset.y),
+                    ));
                 }
             }
-            stack.extend(doc.node(node).children.iter().map(|&child| (child, x, y)));
         }
-        glyphs
-    })
+        stack.extend(doc.node(node).children.iter().map(|&child| (child, x, y)));
+    }
+    glyphs
 }
 
 /// How the glyphs of the layout differ from TeX's, if they do: other glyphs, or one that is
@@ -328,19 +333,24 @@ fn glyph_difference(tex: &[Glyph], ours: &[Glyph]) -> Option<String> {
     worst.map(|(_, message)| message)
 }
 
-#[test]
-fn glyph_positions_match_tex() {
+fn glyph_reference(reference: &str) -> BTreeMap<&str, Vec<Glyph>> {
     let mut tex: BTreeMap<&str, Vec<Glyph>> = BTreeMap::new();
-    for row in rows(GLYPHS) {
+    for row in rows(reference) {
         let n = |i: usize| row[i].parse::<f32>().unwrap();
         tex.entry(row[0]).or_default().push((row[1].parse().unwrap(), n(2), n(3)));
     }
+    tex
+}
+
+#[test]
+fn glyph_positions_match_tex() {
+    let tex = glyph_reference(GLYPHS);
     let mathml: BTreeMap<&str, &str> = rows(MATHML).map(|r| (r[0], r[1])).collect();
 
     let mut unexpected = vec![];
     for row in rows(CASES).filter(|r| GLYPH_CHECKED.iter().any(|prefix| r[0].starts_with(prefix))) {
         let name = row[0];
-        let ours = layout_glyphs(mathml[name]);
+        let ours = TEST_FONT.with(|font| layout_glyphs(mathml[name], font));
         let difference = glyph_difference(tex.get(name).map_or(&[], |g| g), &ours);
         let known = KNOWN_GLYPH_DIFFERENCES.iter().find(|(n, _)| *n == name);
         match (difference, known) {
@@ -359,8 +369,31 @@ fn every_case_has_a_measurement_and_mathml() {
     let names = |text| rows(text).map(|r| r[0]).collect::<Vec<_>>();
     let cases = names(CASES);
     assert_eq!(names(GOLDEN), cases, "golden.tsv is stale: run tex_oracle/generate.py");
+    assert_eq!(names(NEWCM_GOLDEN), cases, "newcm-golden.tsv is stale: import an updated Overleaf run");
+    let newcm_glyphs = glyph_reference(NEWCM_GLYPHS);
+    assert_eq!(newcm_glyphs.len(), cases.len());
+    assert!(cases.iter().all(|name| newcm_glyphs.contains_key(name)));
     assert_eq!(names(MATHML), cases, "mathml.tsv has to have a row for every case of cases.tsv, in the same order");
     for (name, _) in KNOWN_DIFFERENCES {
         assert!(cases.contains(name), "KNOWN_DIFFERENCES has {name}, which is not a case");
+    }
+}
+
+#[test]
+fn newcm_overbrace_matches_the_luatex_assembly() {
+    let font = Shaper::from_static(include_bytes!("testfiles/newcomputermodern-math.otf"), 0).unwrap();
+    let golden = box_reference(NEWCM_GOLDEN);
+    let glyphs = glyph_reference(NEWCM_GLYPHS);
+    let mathml: BTreeMap<&str, &str> = rows(MATHML).map(|r| (r[0], r[1])).collect();
+    for name in ["brace-over-bare", "brace-over-bare-text"] {
+        let tex = golden[name];
+        let ours = layout_box(mathml[name], &font);
+        assert!((ours.height - tex.height).abs() <= TOLERANCE, "{name}: height");
+        assert!((ours.depth - tex.depth).abs() <= TOLERANCE, "{name}: depth");
+        // LuaTeX counts the final z's 30-unit italic correction in the formula's
+        // advance. Formel uses it only to size the brace.
+        assert!((ours.width + 30.0 - tex.width).abs() <= TOLERANCE, "{name}: width");
+        let diff = glyph_difference(&glyphs[name], &layout_glyphs(mathml[name], &font));
+        assert!(diff.is_none(), "{name}: {diff:?}");
     }
 }
