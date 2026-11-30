@@ -64,6 +64,19 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
     }
 
     /// The properties of the core operator of `node`, if `node` is an embellished operator.
+    /// Whether the operator `op` stretches when it is an over- or underscript: as the markup says,
+    /// else as the mark that it is says (see [`marks`](super::marks)), else as the operator
+    /// dictionary has it.
+    pub(crate) fn script_stretchy(&self, op: T::NodeId, form: Form) -> bool {
+        if let Some(stretchy) = self.tree.operator_overrides(op).stretchy {
+            return stretchy;
+        }
+        let text = self.tree.text(op).unwrap_or_default();
+        super::marks::mark_of(&text)
+            .and_then(|mark| mark.stretchy)
+            .unwrap_or_else(|| self.operator_properties(op, form).stretchy)
+    }
+
     pub(crate) fn embellished_properties(
         &self,
         node: T::NodeId,

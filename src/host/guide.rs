@@ -184,6 +184,68 @@
 //! A `font-feature-settings` set by the host or the author overrides each of these feature
 //! defaults, `dtls` included: `font-feature-settings: "dtls" 0` keeps the dot on an accented i.
 //!
+//! ### Accents, marks and stretching over and under a base
+//!
+//! formel decides what an over- or underscript looks like by itself, from the markup and the
+//! text. A host passes the text of an `<mo>` as written and does not substitute characters.
+//! The rules below are formel's. Where they differ from MathML Core, the difference is
+//! deliberate.
+//!
+//! **1. Accent or not.** A script of `munder`, `mover` or `munderover` is an accent if the
+//! element's `accent` (for the overscript) or `accentunder` (for the underscript) says so. If the
+//! element is silent, the `accent` attribute of the script's core `<mo>` decides. If both are
+//! silent, the script is an accent by default when it is a single character of a curated list:
+//! the diacritics, the arrows and the horizontal brackets (⎴⎵⏜⏝⏞⏟⏠⏡). The list is MathML 3's
+//! `accent` property without the quotation marks, primes and superscript digits. Core reads only
+//! the element's attribute. The host gets the same answer from [`accents(structure, element)`].
+//!
+//! **2. What being an accent changes.** An accent keeps its base's `math-depth`, so it is not
+//! scaled down. It sits at the accent gap from the base instead of the script gaps, and it makes
+//! the base cramped. Its width is set by the base alone, not by the other script: a hat over `x`
+//! in a `munderover` with a long underscript is the hat over `x`. A non-accent script is ordinary
+//! material set small: `math-depth` +1, `ssty`, and the script gaps, as in Core.
+//!
+//! **3. Whether a script stretches.** Stretching applies only to an `<mo>` of a single character.
+//! The operator's `stretchy` attribute decides if present. Otherwise the character's kind of mark
+//! decides:
+//!
+//! - The wide diacritics (hat, tilde, caron) stretch. The others (grave, acute, macron, breve,
+//!   dot, diaeresis, ring) do not, so a bare macron is `\bar`, not an overline.
+//! - Lines (U+203E, U+0305, `_`, U+0332, U+2015) stretch.
+//! - Arrows and horizontal brackets stretch.
+//!
+//! Characters that are not marks fall back to the operator dictionary. The dictionary is not used
+//! for marks because it lists some encodings of a mark and not others (U+0302 is stretchy there,
+//! U+0303 is missing), and because its entries depend on the operator's form, which means nothing
+//! for a script.
+//!
+//! **4. The mark's role.** A character is drawn as a mark only in the role of one: when it is an
+//! accent or when it is stretched. Then all encodings of a mark are one mark, and formel draws its
+//! combining form: the form above over the base, the form below under it where one exists. For
+//! example, `^`, U+02C6 and U+0302 all become U+0302 over the base and U+032D under it. The spacing
+//! accents decompose to the combining marks in Unicode or are drawn alike by fonts. `^`, `~` and
+//! `` ` `` are in MathML because they are easy to type. Only the combining forms have stretch
+//! variants. A script in neither role is drawn as written: `^` is the caret, `~` the tilde on the
+//! math axis, `→` the arrow of a relation. Arrows are special in two ways: an arrow that is an
+//! accent and does not stretch is the vector accent, its combining form (U+2192 becomes U+20D7);
+//! a stretched arrow is the combining arrow if the font can stretch it, and is drawn as written
+//! otherwise.
+//!
+//! **5. How a script stretches.** A stretched line (including a macron with `stretchy="true"`) is
+//! a rule as wide as the base, `OverbarRuleThickness` or `UnderbarRuleThickness` thick, at the
+//! overbar or underbar gap when it is an accent. A rule keeps the dot of an i under it. Every
+//! other stretched script follows TeX's rule: the largest variant no wider than the base, or an
+//! assembly as wide as the base when the base is wider than every variant. Core takes the
+//! smallest variant that covers the base, which can be twice as wide as the base on a font's
+//! ladder of sizes. Fonts are designed for TeX's rule. A top accent may use the base's trailing
+//! italic correction in its target. At a script level, the `ssty` glyph usually has no variants,
+//! and the plain glyph's variants are used. A stretchy base, such as the arrow under a label,
+//! still covers its scripts, as in Core.
+//!
+//! **6. The base of an accent.** Under an accent that is not a rule, a single soft-dotted letter
+//! loses its dot through `dtls`, as described above. Over a tall base, an accent uses its `flac`
+//! form.
+//!
 //! ## 5. Table spacing
 //!
 //! MathML Core spaces a table only through cell padding, `mtd { padding: 0.5ex 0.4em; }`. formel

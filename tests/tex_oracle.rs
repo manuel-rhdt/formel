@@ -105,7 +105,7 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
     // U+0303 with only `accent="true"`, and the operator dictionary does not make U+0303 stretchy:
     // the narrow tilde, 20 lower than TeX's wide one.
     ("accent-widehat-pandoc", "verified: italic correction of `b` (14) dropped between adjacent letters"),
-    ("accent-widetilde-pandoc", "verified: italic correction of `b` (14) dropped, and the narrow tilde (U+0303 is not stretchy)"),
+    ("accent-widetilde-pandoc", "verified: italic correction of `b` (14) dropped between adjacent letters"),
     // \big and its kin are `\left( \vcenter to s{} \right.` in amsmath: the box keeps the empty
     // \vcenter, s tall and centred on the axis, which is a little taller than the delimiter TeX
     // picks for it (1095 units for the 1200 of \big). MathML has only the delimiter.
@@ -165,10 +165,9 @@ const KNOWN_GLYPH_DIFFERENCES: &[(&str, &str)] = &[
     // math-core's sizes for \bigg and \Bigg (see `KNOWN_DIFFERENCES`).
     ("size-bigg", "verified: the 2093 parenthesis (math-core's 2.047em) vs TeX's 2393"),
     ("size-bigg-cap", "verified: the 2393 parenthesis (math-core's 2.470em) vs TeX's 2991"),
-    // pandoc's markup (see `KNOWN_DIFFERENCES`): `c` 14 units to the left, and for the tilde the
-    // accent glyph itself instead of a variant.
+    // pandoc's markup (see `KNOWN_DIFFERENCES`): `c` 14 units to the left.
     ("accent-widehat-pandoc", "verified: `c` at 958 vs 972, without the italic correction of `b`"),
-    ("accent-widetilde-pandoc", "verified: the unstretched tilde (U+0303 is not stretchy), and `c` at 958 vs 972"),
+    ("accent-widetilde-pandoc", "verified: `c` at 958 vs 972: the italic correction of `b` (14) dropped"),
 ];
 
 #[derive(Debug, Clone, Copy)]

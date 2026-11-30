@@ -1276,7 +1276,26 @@ fn accent_over(doc: &mut Doc, base: Id, accent: &str, is_accent: bool) -> (Id, I
 
 #[test]
 fn ascii_accents_are_replaced_by_combining_accents() {
-    for plain in ["^", "~", "\u{2192}", "\u{2190}"] {
+    // As an accent, every encoding of a diacritic is its combining form; as ordinary material
+    // over a base (not an accent, not stretched) a character is drawn as written.
+    for (plain, spacing, combining) in [("^", "\u{2C6}", "\u{302}"), ("~", "\u{2DC}", "\u{303}")] {
+        let drawn = |text: &str, is_accent: bool| {
+            let mut doc = Doc::new();
+            let base = doc.tok(Mi, "x");
+            let mo = doc.tok(Mo, text);
+            doc.set_attr(mo, "stretchy", "false");
+            let mover = doc.el(Mover, &[base, mo]);
+            doc.set_attr(mover, "accent", if is_accent { "true" } else { "false" });
+            let root = doc.el(Math, &[mover]);
+            doc.run(root);
+            doc.glyph_ids(mo)
+        };
+        assert_eq!(drawn(plain, true), drawn(combining, true), "{plain:?}");
+        assert_eq!(drawn(spacing, true), drawn(combining, true), "{spacing:?}");
+        assert_ne!(drawn(plain, false), drawn(combining, false), "{plain:?}");
+    }
+    // An arrow is the vector accent (its combining form) only as an accent that does not stretch.
+    for plain in ["\u{2192}", "\u{2190}"] {
         let drawn = |is_accent: bool| {
             let mut doc = Doc::new();
             let base = doc.tok(Mi, "x");
@@ -1302,8 +1321,8 @@ fn ascii_accents_are_replaced_by_combining_accents() {
     assert_eq!(drawn("^"), drawn("\u{302}"));
 }
 
-/// Under a base, an accent becomes its combining form below (U+0330 for `~`), never the form
-/// above it.
+/// Under a base, an accent becomes its combining form below (U+0330 for `~` and U+0303), never
+/// the form above it.
 #[test]
 fn accents_under_a_base_are_not_replaced_by_the_forms_above() {
     let mut doc = Doc::new();
@@ -1320,7 +1339,8 @@ fn accents_under_a_base_are_not_replaced_by_the_forms_above() {
     other.set_attr(munder, "accentunder", "true");
     let root = other.el(Math, &[munder]);
     other.run(root);
-    assert_ne!(doc.glyph_ids(mo), other.glyph_ids(mo2));
+    // (U+0303 is the tilde too: under a base it is the tilde below)
+    assert_eq!(doc.glyph_ids(mo), other.glyph_ids(mo2));
     let mut below = Doc::new();
     let base = below.tok(Mi, "x");
     let mo3 = below.tok(Mo, "\u{330}");
@@ -1333,8 +1353,9 @@ fn accents_under_a_base_are_not_replaced_by_the_forms_above() {
     assert_eq!(doc.glyph_ids(mo), below.glyph_ids(mo3));
 }
 
-/// Over- and underscripts stretched across their base that are not accents (`accent="false"`) use the combining form when the font can stretch only that, and keep a character
-/// the font can stretch itself (the arrows). A narrow accent (`\hat`, not stretchy) is untouched.
+/// Over- and underscripts stretched across their base that are not accents (`accent="false"`)
+/// use the combining form when the font can stretch it, as accents do. A narrow accent (`\hat`,
+/// not stretchy) is untouched.
 #[test]
 fn stretched_scripts_use_the_stretchable_combining_form() {
     let drawn = |text: &str, accent: bool, stretchy: bool| {
@@ -1353,8 +1374,9 @@ fn stretched_scripts_use_the_stretchable_combining_form() {
     let (spacing, width, base_width) = drawn("\u{2C6}", false, true);
     assert_eq!(spacing, drawn("\u{302}", false, true).0);
     assert!(width > 0.6 * base_width, "{width} is most of {base_width}");
-    // the font stretches the spacing arrow itself: not replaced
-    assert_ne!(drawn("\u{2192}", false, true).0, drawn("\u{20D7}", false, true).0);
+    // an arrow is one mark however it is encoded: stretched, it is the combining arrow when the
+    // font can stretch that
+    assert_eq!(drawn("\u{2192}", false, true).0, drawn("\u{20D7}", false, true).0);
     // `\hat` stays the narrow accent
     let (hat, hat_width, _) = drawn("\u{2C6}", true, false);
     assert_eq!(hat, drawn("\u{302}", true, false).0);
@@ -1400,18 +1422,17 @@ fn stretchy_accents_take_the_largest_variant_that_fits_the_base() {
     assert!(hat_width > plain.layout(mo).size.width);
 }
 
-/// Stretchy scripts that are not accents keep the rule of MathML Core 5.3.2: the first size
-/// variant that is at least as wide as the base.
+/// A stretched diacritic takes TeX's variant, the largest that fits the base, also when it is not
+/// an accent: what it is decides how it stretches, not where it sits (see `tests/marks.rs`).
+/// MathML Core takes the first variant that covers the base.
 #[test]
-fn stretchy_scripts_take_the_first_variant_that_covers_the_base() {
+fn stretchy_scripts_take_the_largest_variant_that_fits_the_base() {
     let mut doc = Doc::new();
     let h = doc.tok(Mi, "H");
     let (_, hat) = accent_over(&mut doc, h, "^", false);
     let base_width = doc.layout(h).size.width;
     let hat_width = doc.layout(hat).size.width;
-    assert!(hat_width >= base_width, "{hat_width} covers {base_width}");
-    // but it is the smallest such variant: not wider than twice the base
-    assert!(hat_width < 2.0 * base_width);
+    assert!(hat_width <= base_width, "{hat_width} fits in {base_width}");
 }
 
 /// As in MathML 3, an `accent` attribute on the core operator of the script decides when the

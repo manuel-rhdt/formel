@@ -108,14 +108,6 @@ pub(crate) fn is_bar(text: &str) -> bool {
     )
 }
 
-/// Whether `text` is a horizontal line that spans its base (`\overline`, `\underline`), as opposed
-/// to a short accent such as the macron of `\bar`. MathJax writes `\overline` and `\underline` as
-/// U+2015 HORIZONTAL BAR, in an `mover`/`munder` with `accent="true"` and without `stretchy`, so
-/// the line has to be recognised by its character alone.
-pub(crate) fn is_line(text: &str) -> bool {
-    matches!(single_char(text), Some('_' | '\u{305}' | '\u{332}' | '\u{2015}'))
-}
-
 /// Whether `text` is an accent by default: a script made of it is an accent when neither the
 /// under/over element (`accent`, `accentunder`) nor the operator (`accent`) says otherwise. This
 /// is MathML 3's `accent` property of the operator dictionary, curated: its diacritics, arrows and
