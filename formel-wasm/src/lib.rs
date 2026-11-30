@@ -738,8 +738,11 @@ type LatexResult = Result<String, Box<math_core::LatexError>>;
 
 fn convert_latex_raw(latex: &str, display: bool) -> Result<LatexResult, String> {
     use math_core::{LatexToMathML, MathCoreConfig, MathDisplay};
-
-    let converter = LatexToMathML::new(MathCoreConfig::default(), Vec::new())
+    let config = MathCoreConfig {
+        allow_unreliable_rendering: true,
+        ..Default::default()
+    };
+    let converter = LatexToMathML::new(config, Vec::new())
         .map_err(|e| format!("invalid macro definition: {e:?}"))?;
     let display = if display {
         MathDisplay::Block
