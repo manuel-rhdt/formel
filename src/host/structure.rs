@@ -5,9 +5,9 @@
 //! and whether the base is cramped. The engine takes the same decision during layout. A host
 //! that writes the rule as a selector (`mover:not([accent="true"]) > :nth-child(2)`) gets a
 //! script size that disagrees with the placement whenever the accent comes from the operator.
-//! So hosts call [`script_is_accent`] while they compute styles. That happens before a
-//! [`MathTree`](super::MathTree) exists, so these helpers read the document through the smaller
-//! [`MathStructure`].
+//! So hosts resolve the accents with [`accents`] (or [`script_is_accent`]) and give the result
+//! to their stylesheet. That happens before a [`MathTree`](super::MathTree) exists, so these
+//! helpers read the document through the smaller [`MathStructure`].
 
 use std::borrow::Cow;
 
@@ -61,7 +61,7 @@ impl<T: MathTree + ?Sized> MathStructure for T {
 
 /// Whether the child at `index` of `parent` is an accent: the overscript of `<mover>` or
 /// `<munderover>` (`accent`), or the underscript of `<munder>` or `<munderover>`
-/// (`accentunder`). `false` for any other child.
+/// (`accentunder`). `false` for any other child, and for a script that is missing.
 ///
 /// The `accent`/`accentunder` attribute of `parent` decides. Without it, as in MathML 3, the
 /// `accent` attribute of the script's core operator decides. Without that, the operator
@@ -87,6 +87,41 @@ pub fn script_is_accent<S: MathStructure + ?Sized>(
     accent_decision(structure, parent, attribute, script)
 }
 
+/// Which scripts of an under/over element are accents.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Accents {
+    /// The underscript of `<munder>` or `<munderover>` is an accent: the effective
+    /// `accentunder`.
+    pub under: bool,
+    /// The overscript of `<mover>` or `<munderover>` is an accent: the effective `accent`.
+    pub over: bool,
+}
+
+/// The effective `accentunder` and `accent` of `element`, resolved as in [`script_is_accent`].
+/// Both are `false` for an element that is not `<munder>`, `<mover>` or `<munderover>`.
+///
+/// A host computes these once per element, before the cascade, and exposes them to its user
+/// agent stylesheet as two flags only that stylesheet can see, e.g. the pseudo-classes
+/// `:-host-accent` and `:-host-accentunder`. MathML Core's rules for under- and overscripts
+/// then apply unchanged, with the flags in place of `[accent="true" i]` and
+/// `[accentunder="true" i]` (see [the guide](super::guide)).
+pub fn accents<S: MathStructure + ?Sized>(structure: &S, element: S::NodeId) -> Accents {
+    use MathElement::*;
+    let (under, over) = match structure.element(element) {
+        Some(Munder) => (Some(1), None),
+        Some(Mover) => (None, Some(1)),
+        Some(Munderover) => (Some(1), Some(2)),
+        _ => (None, None),
+    };
+    let is_accent = |index: Option<usize>| {
+        index.is_some_and(|index| script_is_accent(structure, element, index))
+    };
+    Accents {
+        under: is_accent(under),
+        over: is_accent(over),
+    }
+}
+
 /// [`script_is_accent`] for a `script` already found, with the attribute of `parent` that
 /// applies to it.
 pub(crate) fn accent_decision<S: MathStructure + ?Sized>(
@@ -95,11 +130,16 @@ pub(crate) fn accent_decision<S: MathStructure + ?Sized>(
     attribute: &str,
     script: Option<S::NodeId>,
 ) -> bool {
+    // Without the script there is nothing to place as an accent, whatever the attribute says
+    // (as for the engine, which lays out such an element as invalid markup).
+    let Some(script) = script else {
+        return false;
+    };
     let is_true = |value: &str| value.trim().eq_ignore_ascii_case("true");
     if let Some(value) = structure.attribute(parent, attribute) {
         return is_true(&value);
     }
-    let Some(op) = script.and_then(|script| core_operator(structure, script)) else {
+    let Some(op) = core_operator(structure, script) else {
         return false;
     };
     match structure.attribute(op, "accent") {

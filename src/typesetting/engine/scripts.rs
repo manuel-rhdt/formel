@@ -323,8 +323,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
     /// ordinary overscript (math-core's `\overset{\to}{x}`): those are rarer than arrow accents,
     /// and `accent="false"` still says so explicitly.
     fn is_accent(&self, node: T::NodeId, attribute: &str, script: Option<T::NodeId>) -> bool {
-        script.is_some()
-            && crate::host::structure::accent_decision(&*self.tree, node, attribute, script)
+        crate::host::structure::accent_decision(&*self.tree, node, attribute, script)
     }
 
     /// Whether the script of an under/over element is a stretchy bar (`¯`, `_`, U+0305, ...), which

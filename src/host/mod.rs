@@ -10,7 +10,7 @@
 //! derived by mlayout. All lengths are CSS px.
 //!
 //! [`guide`] says what the host's stylesheet and token text must provide, and which helpers
-//! ([`script_is_accent`], [`token_text`]) keep them consistent with the layout.
+//! ([`accents`], [`token_text`]) keep them consistent with the layout.
 
 #[doc = include_str!("../../docs/host-guide.md")]
 pub mod guide {}
@@ -36,7 +36,8 @@ pub use self::font::{
 pub use self::geometry::{Edges, Point, Rect, Size};
 pub use self::output::{ForeignMetrics, Fragment, NodeLayout, PositionedGlyph};
 pub use self::structure::{
-    MathStructure, TokenText, core_operator, is_space_like, script_is_accent, token_text,
+    Accents, MathStructure, TokenText, accents, core_operator, is_space_like, script_is_accent,
+    token_text,
 };
 pub use self::style::{
     Direction, Form, MathComputedStyle, MathShift, MathStyle, OperatorOverrides,

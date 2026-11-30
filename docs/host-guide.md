@@ -62,60 +62,63 @@ mover[accent="true" i] > :first-child,
 munderover[accent="true" i] > :first-child { math-shift: compact; }
 ```
 
-Do **not** use them. formel decides whether a script is an accent from more than the
-`accent`/`accentunder` attribute of the element. As in MathML 3, it also reads the `accent`
-attribute of the script's operator, and the operator dictionary's default. Converters depend on
-this: Temml writes `<mover><mi>x</mi><mo>^</mo></mover>` for `\hat{x}` with no `accent`
-attribute anywhere. If the stylesheet and the layout disagree, the accent is placed as an
-accent but drawn at script size, or the other way round.
+Keep the rules, but not the attribute selectors. formel decides whether a script is an accent
+from more than the `accent`/`accentunder` attribute of the element. As in MathML 3, it also
+reads the `accent` attribute of the script's operator, and the operator dictionary's default.
+Converters depend on this: Temml writes `<mover><mi>x</mi><mo>^</mo></mover>` for `\hat{x}`
+with no `accent` attribute anywhere. If the stylesheet and the layout disagree, the accent is
+placed as an accent but drawn at script size, or the other way round.
 
-Instead, keep `math-style: compact` for every script and set the rest from
-`formel::host::script_is_accent(structure, parent, index)`:
+So the host resolves the effective `accent` and `accentunder` of every `munder`, `mover` and
+`munderover` with `formel::host::accents(structure, element)`, before the cascade. It exposes
+the two results to its user agent stylesheet as flags that only that stylesheet can see. The
+rules above then stay as they are, with the flags in place of the attributes:
 
-| child of `munder`/`mover`/`munderover`        | `script_is_accent` | declarations          |
-|-----------------------------------------------|--------------------|-----------------------|
-| a script (index 1, or 2 in `munderover`)      | `false`            | `math-depth: add(1)`  |
-| a script                                      | `true`             | none (`add(0)`)       |
-| the base (index 0) of `mover`/`munderover`    | for the overscript | `math-shift: compact` |
-
-`script_is_accent` takes a `MathStructure`: the element name, element children, attributes and
-token text of the DOM, with no style. The host can implement it on its DOM node type during the
-cascade. Every `MathTree` implements it too.
-
-The declarations belong to the same origin as the other attribute mappings (section 2):
-presentational hints. Put them before the `scriptlevel` mapping, so that `scriptlevel` and
-author CSS still win.
-
-In umbruch, `construct.rs::math_hint` builds the presentational hint block of a MathML element.
-There, the accent selectors of `resources/user-agent.css` (`mover[accent="true"] > ...`,
-`mover:not([accent]) > mo[accent="true"] ...`) would be replaced. A sketch, given an
-`impl MathStructure for DomNode`:
-
-```rust,ignore
-use formel::host::{MathElement, MathElement::*, script_is_accent};
-
-if let Some(parent) = node.parent_element() {
-    let index = node.element_index(); // as :nth-child counts, from 0
-    match MathElement::from_local_name(&parent.local_name()) {
-        Munder | Mover | Munderover if index > 0 => {
-            if !script_is_accent(&dom, parent, index) {
-                css.push_str("math-depth: add(1);");
-            }
-        }
-        Mover if index == 0 && script_is_accent(&dom, parent, 1) => {
-            css.push_str("math-shift: compact;");
-        }
-        Munderover if index == 0 && script_is_accent(&dom, parent, 2) => {
-            css.push_str("math-shift: compact;");
-        }
-        _ => {}
-    }
-}
-// then displaystyle, scriptlevel, mathsize
+```css
+munder:not(:-host-accentunder) > :nth-child(2),
+mover:not(:-host-accent) > :nth-child(2),
+munderover:not(:-host-accentunder) > :nth-child(2),
+munderover:not(:-host-accent) > :nth-child(3) { math-depth: add(1); }
+mover:-host-accent > :first-child,
+munderover:-host-accent > :first-child { math-shift: compact; }
 ```
 
-`script_is_accent` reads the operator's text before `text-transform`. That makes no difference,
-because no accent character is a letter or digit that `mathvariant` changes.
+`:-host-accent` stands for the host's own name, e.g. `:-umbruch-accent`. These are ordinary
+user agent rules, so the `scriptlevel` mapping (section 2) and author CSS override them by the
+usual cascade order.
+
+The flags should not be visible to authors. A UA-only pseudo-class is the cleanest form.
+Failing that, use an internal attribute with a prefix that no parser produces, which author
+markup cannot set.
+
+`accents` takes a `MathStructure`: the element, element children, attributes and token text
+of the DOM, with no style. The host implements it on its document type, with `NodeId` the node
+handle. Every `MathTree` implements it too. It can be called on any node:
+
+- `element` must return `None` outside the MathML namespace. `MathElement::from_local_name`
+  alone is not enough, because it maps every unknown name to `Unknown`.
+- `children` must return element children only, as `:nth-child()` counts them, so that text
+  nodes and comments are skipped.
+
+`accents` returns `false` for both flags of every other element.
+
+The flag of an element depends on its scripts' subtree: the core operator's `accent` attribute
+and its text, through embellished `mrow`s. A static document computes the flags once. A host
+with a mutable DOM must recompute an element's flags when the attributes or text of its scripts
+change, as it would for `:has()`.
+
+In umbruch, the flags replace the accent selectors of `resources/user-agent.css`
+(`mover[accent="true"] > ...`, `mover:not([accent]) > mo[accent="true"] ...`). The flags of each
+element must be computed before selector matching:
+
+```rust,ignore
+let formel::host::Accents { under, over } = formel::host::accents(&dom, element);
+// matched by :-umbruch-accentunder and :-umbruch-accent
+```
+
+`accents` reads the operator's text before `text-transform`. That makes no difference,
+because no accent character is a letter or digit that `mathvariant` changes. A host that needs
+the decision for one script only can call `script_is_accent(structure, parent, index)`.
 
 ## 2. Attribute mappings
 

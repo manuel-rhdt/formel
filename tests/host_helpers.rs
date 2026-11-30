@@ -1,7 +1,10 @@
 #![cfg(feature = "mathml_parser")]
 //! The helpers for a host's stylesheet: `script_is_accent` and `token_text`.
 
-use formel::host::{MathElement, MathStructure, TokenText, script_is_accent, token_text};
+use formel::host::{
+    Accents, MathElement, MathStructure, TokenText, accents as resolve, script_is_accent,
+    token_text,
+};
 use formel::mathmlparser::parse;
 use formel::standalone::MathDocument;
 use formel::unicode_math::Family;
@@ -103,4 +106,42 @@ fn styled_dotless_letters_ask_for_dtls() {
     assert!(!token_text(MathElement::Mi, "i", Some(Family::Bold)).dotless);
     // dtls would also take the dot off the i
     assert!(!token_text(MathElement::Mi, "ıi", Some(Family::Bold)).dotless);
+}
+
+#[test]
+fn accents_of_an_element() {
+    let flags = |mathml: &str| {
+        let (doc, element) = doc(mathml);
+        resolve(&doc, element)
+    };
+    let both = |under, over| Accents { under, over };
+    assert_eq!(
+        flags("<mover><mi>x</mi><mo>^</mo></mover>"),
+        both(false, true)
+    );
+    assert_eq!(
+        flags("<munder><mi>x</mi><mo>\u{23DF}</mo></munder>"),
+        both(true, false)
+    );
+    assert_eq!(
+        flags(r#"<munderover accentunder="true"><mo>∑</mo><mi>a</mi><mo>^</mo></munderover>"#),
+        both(true, true)
+    );
+    assert_eq!(
+        flags("<munderover><mo>∑</mo><mi>a</mi><mi>b</mi></munderover>"),
+        both(false, false)
+    );
+    assert_eq!(
+        flags(r#"<mover accent="false"><mi>x</mi><mo>^</mo></mover>"#),
+        both(false, false)
+    );
+    // other elements, and an under/over element without its scripts
+    assert_eq!(
+        flags("<msup><mi>x</mi><mo>^</mo></msup>"),
+        both(false, false)
+    );
+    assert_eq!(
+        flags(r#"<mover accent="true"><mi>x</mi></mover>"#),
+        both(false, false)
+    );
 }
