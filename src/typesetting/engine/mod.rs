@@ -26,7 +26,7 @@ use self::lbox::{Content, LBox, Metrics, ScaledFont};
 /// job (e.g. as an atomic inline, or centered with `margin: auto` for `display: block math`).
 pub fn layout_math<T: MathLayoutHost>(tree: &mut T, root: T::NodeId) -> NodeLayout {
     let mut engine = Engine { tree };
-    let root_box = engine.layout_node_with_margin(root, Ctx::default(), false);
+    let root_box = engine.layout_node_with_margin(root, Ctx::default(), false, None);
     let border_origin = Point::new(0.0, -root_box.metrics.ascent);
     engine
         .emit(root_box, Point::ZERO, border_origin, &mut Vec::new(), false, true)
@@ -39,7 +39,7 @@ pub fn layout_math<T: MathLayoutHost>(tree: &mut T, root: T::NodeId) -> NodeLayo
 pub fn intrinsic_inline_size<T: MathLayoutHost>(tree: &mut T, node: T::NodeId) -> f32 {
     let mut engine = Engine { tree };
     engine
-        .layout_node_with_margin(node, Ctx::default(), false)
+        .layout_node_with_margin(node, Ctx::default(), false, None)
         .metrics
         .advance
 }
@@ -128,7 +128,13 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
     }
 
     pub(crate) fn layout_node(&mut self, node: T::NodeId, ctx: Ctx) -> Box_<T> {
-        self.layout_node_with_margin(node, ctx, true)
+        self.layout_node_with_margin(node, ctx, true, None)
+    }
+
+    /// Lays out a table cell whose content box is at least `strut` (ascent, descent) tall, inside
+    /// its padding, as TeX puts a strut into every cell of an alignment.
+    pub(crate) fn layout_cell(&mut self, node: T::NodeId, strut: Option<(f32, f32)>) -> Box_<T> {
+        self.layout_node_with_margin(node, Ctx::plain(Form::Infix), true, strut)
     }
 
     fn layout_node_with_margin(
@@ -136,12 +142,18 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         node: T::NodeId,
         ctx: Ctx,
         include_margin: bool,
+        strut: Option<(f32, f32)>,
     ) -> Box_<T> {
         let element = match self.tree.kind(node) {
             NodeKind::Math(element) => element,
             NodeKind::Foreign => {
                 let metrics = self.tree.layout_foreign(node);
-                let mut foreign = LBox::empty(metrics.width, metrics.ascent, metrics.descent);
+                let (min_ascent, min_descent) = strut.unwrap_or_default();
+                let mut foreign = LBox::empty(
+                    metrics.width,
+                    metrics.ascent.max(min_ascent),
+                    metrics.descent.max(min_descent),
+                );
                 if include_margin {
                     foreign.margin = self.tree.style(node).margin;
                 }
@@ -151,6 +163,10 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         };
         let style = self.tree.style(node);
         let content = self.layout_element(node, element, &style, ctx);
+        let content = match strut {
+            Some((ascent, descent)) => with_strut(content, ascent, descent),
+            None => content,
+        };
         let mut node_box = inflate(content, &style, include_margin);
         node_box.node = Some(node);
         node_box.phantom |= element == MathElement::Mphantom;
@@ -413,6 +429,21 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             | Content::Line { .. } => {}
         }
     }
+}
+
+/// Grows a content box to at least `ascent` above and `descent` below its baseline.
+fn with_strut<Id: Copy>(content: LBox<Id>, ascent: f32, descent: f32) -> LBox<Id> {
+    let metrics = content.metrics;
+    if metrics.ascent >= ascent && metrics.descent >= descent {
+        return content;
+    }
+    let mut strutted = LBox::boxes(vec![content]);
+    strutted.metrics = Metrics {
+        ascent: metrics.ascent.max(ascent),
+        descent: metrics.descent.max(descent),
+        ..metrics
+    };
+    strutted
 }
 
 /// Applies the CSS box model (MathML Core 3.1.1): adds padding, border and (unless this is the

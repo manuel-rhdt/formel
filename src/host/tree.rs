@@ -149,8 +149,9 @@ pub trait MathTree {
 
     fn style(&self, node: Self::NodeId) -> MathComputedStyle;
 
-    /// The minimum (ascent, descent) in px for each row of a MathML table.
-    /// With no strut, row dimensions come from their contents and cell styles.
+    /// The strut of a MathML table: the minimum (ascent, descent) in px of the content box of
+    /// each of its cells, inside the cell's padding, as TeX puts a strut into every cell. Rows
+    /// without cells are this tall too. With no strut, rows take their size from their cells.
     fn table_row_strut(&self, _table: Self::NodeId) -> Option<(f32, f32)> {
         None
     }

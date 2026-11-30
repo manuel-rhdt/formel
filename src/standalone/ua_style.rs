@@ -23,6 +23,7 @@ pub(super) fn resolve<F: MathFont>(
     };
     let mut resolver = Resolver {
         document,
+        parents: document.parents(),
         font,
         styles: vec![root_style; document.len()],
         texts: vec![None; document.len()],
@@ -35,6 +36,7 @@ pub(super) fn resolve<F: MathFont>(
 
 struct Resolver<'a, F> {
     document: &'a MathDocument,
+    parents: Vec<Option<NodeId>>,
     font: &'a F,
     styles: Vec<MathComputedStyle>,
     texts: Vec<Option<String>>,
@@ -126,7 +128,7 @@ impl<'a, F: MathFont> Resolver<'a, F> {
         }
 
         // Keep Core's horizontal padding between cells and trim it at row edges as Gecko does.
-        // The row strut supplies the default vertical spacing. Frame spacing is separate.
+        // The strut supplies the default vertical spacing. Frame spacing is separate.
         if element == MathElement::Mtd {
             style.padding = Edges {
                 right: 0.4 * style.font_size,
@@ -142,6 +144,28 @@ impl<'a, F: MathFont> Resolver<'a, F> {
                     if column + 1 == row.children.len() {
                         style.padding.right = 0.0;
                     }
+                }
+            }
+            // A display-style table is an amsmath alignment (`align`, `gather`, `aligned`, ...),
+            // which puts `\jot` (3 pt at 10 pt) between its lines, half above and half below
+            // each boundary between rows:
+            //   mtable[displaystyle="true" i] > mtr:not(:first-child) > mtd { padding-top: 0.15em }
+            //   mtable[displaystyle="true" i] > mtr:not(:last-child) > mtd { padding-bottom: 0.15em }
+            if let Some((row, _)) = parent
+                && matches!(doc.node(row).element, MathElement::Mtr | MathElement::Mlabeledtr)
+                && let Some(table) = self.parents[row]
+                && doc.node(table).element == MathElement::Mtable
+                && doc
+                    .attribute(table, "displaystyle")
+                    .is_some_and(|value| value.trim().eq_ignore_ascii_case("true"))
+            {
+                let rows = &doc.node(table).children;
+                let half_jot = 0.15 * style.font_size;
+                if rows.first() != Some(&row) {
+                    style.padding.top = half_jot;
+                }
+                if rows.last() != Some(&row) {
+                    style.padding.bottom = half_jot;
                 }
             }
             // Inline `style="padding-left: 0; ..."`, as produced by LaTeX-to-MathML converters.

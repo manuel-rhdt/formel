@@ -8,8 +8,8 @@
 //! `rowlines`, `frame`, `framespacing` and `align`, `side` and `minlabelspacing` (for the labels of
 //! `<mlabeledtr>`). List-valued attributes repeat their last value.
 //!
-//! Adjacent cells touch. Spacing comes from cell padding and any minimum row dimensions
-//! supplied by the host. The legacy `columnspacing` and `rowspacing` attributes are ignored.
+//! Adjacent cells touch. Spacing comes from cell padding around any strut supplied by the host
+//! (a minimum size of the content of every cell). The legacy `columnspacing` and `rowspacing` attributes are ignored.
 //! Cells may span rows and columns with `rowspan` and `columnspan`; table lines stop at the
 //! cells that span them.
 
@@ -116,7 +116,10 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
 
     pub(crate) fn layout_table(&mut self, node: T::NodeId, style: &MathComputedStyle) -> Box_<T> {
         let length = |value: &str| parse_math_length(value, style);
-        let (min_row_ascent, min_row_descent) = self.tree.table_row_strut(node).unwrap_or_default();
+        // The strut goes into every cell, inside its padding, and also sets the height of rows
+        // without cells.
+        let strut = self.tree.table_row_strut(node);
+        let (min_row_ascent, min_row_descent) = strut.unwrap_or_default();
         let column_aligns = self.list_attribute(node, "columnalign", ColumnAlign::parse);
         let row_aligns = self.list_attribute(node, "rowalign", RowAlign::parse);
         let column_lines = self.list_attribute(node, "columnlines", LineStyle::parse);
@@ -208,7 +211,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                         occupied.insert((r, c));
                     }
                 }
-                let lbox = self.layout_node(cell_node, Ctx::plain(Form::Infix));
+                let lbox = self.layout_cell(cell_node, strut);
                 cells.push(Cell {
                     node: cell_node,
                     lbox,
