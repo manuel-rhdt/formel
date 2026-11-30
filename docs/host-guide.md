@@ -45,6 +45,8 @@ msqrt > *, mroot > :first-child { math-shift: compact; }
 mtable { math-style: compact; }
 ```
 
+The `mtd` padding is the one Core rule formel replaces (section 5).
+
 `font-size: math` scales the font size by the font's `ScriptPercentScaleDown` and
 `ScriptScriptPercentScaleDown` when `math-depth` changes. `formel::host::script_scale_factor`
 computes the factor.
@@ -182,7 +184,40 @@ The host needs to know about these only to avoid doing them twice:
 A `font-feature-settings` set by the host or the author overrides each of these feature
 defaults, `dtls` included: `font-feature-settings: "dtls" 0` keeps the dot on an accented i.
 
-## 5. Structure
+## 5. Table spacing
+
+MathML Core spaces a table only through cell padding, `mtd { padding: 0.5ex 0.4em; }`. formel
+deviates from this to match LaTeX's `array`, and the standalone document does it as follows:
+
+- Cells have 0.4em of horizontal padding and no vertical padding. The first cell of a row has
+  no left padding and the last has no right padding, as in Gecko, so the table has no outer
+  horizontal padding.
+- Vertical spacing comes from a row strut. Every row is at least 0.84em above and 0.36em below
+  its baseline. That is LaTeX's 12 pt `array` strut at 10 pt, split 70/30.
+- An inline `style` with `padding` on an `mtd`, as LaTeX converters write it, still overrides
+  the cell padding.
+
+The strut is a host hook, `MathTree::table_row_strut`. Its default is `None`, which gives Core's
+behaviour. The padding comes from the stylesheet. A host that wants the same tables as the
+standalone document implements the strut and uses these rules instead of Core's:
+
+```css
+mtd { padding: 0 0.4em; }
+mtr > mtd:first-child, mlabeledtr > mtd:first-child { padding-left: 0; }
+mtr > mtd:last-child, mlabeledtr > mtd:last-child { padding-right: 0; }
+```
+
+```rust,ignore
+fn table_row_strut(&self, table: Self::NodeId) -> Option<(f32, f32)> {
+    let em = self.style(table).font_size;
+    Some((0.84 * em, 0.36 * em))
+}
+```
+
+umbruch currently has `mtd { padding: 0.25em 0.4em; }` and no strut, so its tables are looser
+at the edges and take their row heights from the content.
+
+## 6. Structure
 
 `MathTree::children` returns rendered children only. It skips `display: none` elements,
 comments and whitespace-only text. `MathStructure::children` returns the element children that
