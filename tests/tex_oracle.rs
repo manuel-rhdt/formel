@@ -88,8 +88,10 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
     // (UpperLimitGapMin 200 above; below the larger of LowerLimitGapMin 167 and LowerLimitBaselineDropMin
     // 600 minus the label's height, 291 for a script-size `n`), MathML like any other script over
     // an overbar or underbar (OverbarVerticalGap and UnderbarVerticalGap, 120 each).
-    ("overbrace", "verified: label gap 120 vs 200 (-80)"),
-    ("brace-over-label-text", "verified: label gap 120 vs 200 (-80)"),
+    ("overbrace", "verified: assembled brace (+9) and label gap 120 vs 200 (-80)"),
+    ("brace-over-label-text", "verified: assembled brace (+9) and label gap 120 vs 200 (-80)"),
+    ("brace-over-bare", "verified: with trailing italic correction Formel assembles the brace, 9 units taller than this LuaTeX 1.17 fixture"),
+    ("brace-over-bare-text", "verified: with trailing italic correction Formel assembles the brace, 9 units taller than this LuaTeX 1.17 fixture"),
     ("underbrace", "verified: label gap 120 vs 291 (-171)"),
     ("brace-under-label-text", "verified: label gap 120 vs 291 (-171)"),
     // Temml writes `\widehat` and its kin as stretchy over- and underscripts without `accent`, with
@@ -139,12 +141,16 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
 /// integral. Roots: nor does the height of the index. Arrows: nor does how a
 /// stretched one is assembled from its parts. The other cases are not compared glyph by glyph yet.
 const GLYPH_CHECKED: &[&str] = &[
-    "accent-", "frac-", "paren-nested-fraction", "sqrt-", "sum-", "int-", "arrow-", "size-",
+    "accent-", "brace-over-bare", "frac-", "paren-nested-fraction", "sqrt-", "sum-", "int-", "arrow-", "size-",
 ];
 
 /// Cases among those that are not where TeX puts their glyphs (see `glyph_positions_match_tex`),
 /// with why.
 const KNOWN_GLYPH_DIFFERENCES: &[(&str, &str)] = &[
+    ("brace-over-bare", "verified: the corrected stretch target selects an assembly, where the LuaTeX 1.17 fixture uses one glyph"),
+    ("brace-over-bare-text", "verified: the corrected stretch target selects an assembly, where the LuaTeX 1.17 fixture uses one glyph"),
+    ("arrow-overrightarrow", "verified: the trailing italic correction extends the assembly 25 units farther right than the LuaTeX 1.17 fixture"),
+    ("arrow-overleftarrow", "verified: the trailing italic correction extends the assembly 25 units farther right than the LuaTeX 1.17 fixture"),
     // The index of a root. The font puts the *bottom* of the degree at RadicalDegreeBottomRaisePercent
     // (60%) of the height of the radical sign, and so does MathML Core (it adds the descent of the
     // degree's box). TeX puts its *baseline* there: the same 360.5 units for every index. The

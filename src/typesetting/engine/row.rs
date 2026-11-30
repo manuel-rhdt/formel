@@ -440,7 +440,6 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         let base_glyph = base.glyph_code;
 
         if needed_width > 0.0 {
-            let target = font.units(needed_width);
             // A bar is a rule of the width of the base, as in TeX (`\overline` is a rule). The size
             // variants of a bar make a ladder, and the smallest rung that covers the base is up to
             // twice as wide as it (the bars of STIX Two Math over one letter), while the largest one
@@ -472,13 +471,20 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 }
                 return bar;
             }
+            let tex_top_accent = ctx.accent_over && is_tex_top_accent(&text);
+            let target_width = if tex_top_accent {
+                needed_width.max(ctx.tex_accent_width)
+            } else {
+                needed_width
+            };
+            let target = font.units(target_width);
             if ctx.accent_over || ctx.accent_under {
                 match self.tex_accent_variant(&font, base_glyph, target, options) {
                     Some(TexAccent::Base) => return self.layout_text(node, &text, style, ctx),
                     Some(TexAccent::Variant(glyph)) => {
                         let mut accent = LBox::glyphs(font.run(node, vec![(Vector::default(), glyph)]));
                         accent.metrics.italic_correction = glyph.italic_correction as f32 * font.scale;
-                        accent.tex_top_accent = ctx.accent_over && is_tex_top_accent(&text);
+                        accent.tex_top_accent = tex_top_accent;
                         return accent;
                     }
                     None => {}
@@ -490,7 +496,12 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                     font.font.stretch_with_italic_correction(glyph, true, target, options);
                 let mut stretched = LBox::glyphs(font.run(node, parts));
                 stretched.metrics.italic_correction = italic_correction as f32 * font.scale;
-                stretched.tex_top_accent = ctx.accent_over && is_tex_top_accent(&text);
+                stretched.tex_top_accent = tex_top_accent;
+                if stretched.metrics.advance > needed_width {
+                    // Align a glyph stretched past the MathML base to the center of the
+                    // corrected TeX width, leaving the base's own attachment point intact.
+                    stretched.metrics.top_accent_attachment -= (target_width - needed_width) / 2.0;
+                }
                 return stretched;
             }
         }

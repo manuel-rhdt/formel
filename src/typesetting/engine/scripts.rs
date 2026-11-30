@@ -422,12 +422,21 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         if let Some(stretch) = ctx.stretch {
             max_width = max_width.max(stretch.width);
         }
+        // LuaTeX sizes a top accent to the packed width of its base. For a compound
+        // base this includes the final glyph's italic correction, which can determine
+        // whether the accent uses a prebuilt glyph or an assembly. Keep MathML row
+        // advances unchanged and pass the corrected width only to accent sizing.
+        let tex_accent_width = boxes[0]
+            .as_ref()
+            .filter(|base| !base.is_single_glyph())
+            .map_or(0.0, |base| base.metrics.advance + base.metrics.italic_correction);
         let mut stretch_ctxs = [slots[0].1, slots[1].1, slots[2].1];
         for (i, slot) in slots.iter().enumerate() {
             let mut stretch = slot.1.stretch.unwrap_or_default();
             stretch.width = max_width;
             stretch_ctxs[i] = Ctx {
                 stretch: Some(stretch),
+                tex_accent_width: if slot.1.accent_over { tex_accent_width } else { 0.0 },
                 ..slot.1
             };
             if is_stretchy(self, slot) {
