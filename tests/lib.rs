@@ -146,9 +146,9 @@ fn table_retains_column_spacing_and_uses_a_strut_per_row() {
 }
 
 #[test]
-fn display_style_table_puts_a_jot_between_rows() {
-    // amsmath alignments set lines 12 pt + \jot (3 pt) apart at 10 pt; the jot is not added
-    // above the first row or below the last.
+fn display_style_table_puts_space_between_rows() {
+    // 0.4em between the struts of adjacent rows of an alignment, a little more than amsmath's
+    // \jot (0.3em); none above the first row or below the last.
     layout_xml(
         "<mtable displaystyle=\"true\"><mtr><mtd><mn>1</mn></mtd></mtr>\
          <mtr><mtd><mn>1</mn></mtd></mtr></mtable>",
@@ -163,8 +163,8 @@ fn display_style_table_puts_a_jot_between_rows() {
             let em = TEST_FONT.with(|font| font.units_per_em() as f32);
             let first_baseline = rows[0].location.y + rows[0].baseline;
             let second_baseline = rows[1].location.y + rows[1].baseline;
-            assert!((second_baseline - first_baseline - 1.5 * em).abs() < 1e-2);
-            assert!((table.size.height - 2.7 * em).abs() < 1e-2);
+            assert!((second_baseline - first_baseline - 1.6 * em).abs() < 1e-2);
+            assert!((table.size.height - 2.8 * em).abs() < 1e-2);
         },
     );
 }
