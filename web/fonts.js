@@ -55,6 +55,48 @@ export function normalizeFontUrl(value) {
   } catch { return null; }
 }
 
+// Font names in shared links are untrusted display metadata, not verified identities.
+export function normalizeFontName(value) {
+  return typeof value === "string"
+    ? value.replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim().slice(0, 160)
+    : "";
+}
+
+// Prefer Unicode full names (name ID 4), then typographic family or family.
+export function readFontName(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (bytes.length < 12) return "";
+  const count = view.getUint16(4);
+  for (let i = 0; i < count; i++) {
+    const at = 12 + i * 16;
+    if (at + 16 > bytes.length) break;
+    if (view.getUint32(at) !== 0x6e616d65) continue;
+    const start = view.getUint32(at + 8), end = start + view.getUint32(at + 12);
+    if (end > bytes.length || start + 6 > end) return "";
+    const records = view.getUint16(start + 2), storage = start + view.getUint16(start + 4);
+    let best = "", score = -1;
+    for (let j = 0; j < records; j++) {
+      const r = start + 6 + 12 * j;
+      if (r + 12 > end) break;
+      const platform = view.getUint16(r), lang = view.getUint16(r + 4), id = view.getUint16(r + 6);
+      if (![0, 3].includes(platform) || ![4, 16, 1].includes(id)) continue;
+      const length = view.getUint16(r + 8), pos = storage + view.getUint16(r + 10);
+      if (pos + length > end || length % 2) continue;
+      const name = normalizeFontName(new TextDecoder("utf-16be").decode(bytes.subarray(pos, pos + length)));
+      const rank = (id === 4 ? 30 : id === 16 ? 20 : 10) + (lang === 0x409 ? 2 : 0);
+      if (name && rank > score) { best = name; score = rank; }
+    }
+    return best;
+  }
+  return "";
+}
+
+export function fallbackFontName(url) {
+  const path = new URL(url).pathname.split("/").pop();
+  try { return normalizeFontName(decodeURIComponent(path).replace(/\.(otf|ttf|woff2)$/i, "")); }
+  catch { return normalizeFontName(path); }
+}
+
 const MAX_DOWNLOAD = 10 * 1024 * 1024;
 const MAX_FONT = 32 * 1024 * 1024;
 
