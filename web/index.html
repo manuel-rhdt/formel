@@ -451,7 +451,7 @@
 </section>
 
 <footer>
-  Bundled fonts are under the
+  Math fonts (local and CDN-hosted) are under the
   <a href="fonts/LICENSES.html">OFL and GUST font licenses</a>.
   See also the <a href="THIRD_PARTY.md">third-party software licences</a>.
 </footer>
@@ -460,13 +460,14 @@
 <input id="fontfile" type="file" accept=".otf,.ttf,font/otf,font/ttf" hidden>
 
 <script type="module">
+import { fetchFont } from "./fonts.js";
 import init, { MathRenderer, latex_to_mathml, latex_error_range } from "./pkg/formel_wasm.js";
 import {
   styleSvg, sizeSvg, snippets, encodeState, decodeState, oneLine, svgDataUri, htmlImage, escapeXml,
   svgInPoints, pixelsPerEm, setPngResolution, TEXT_SIZE_RANGE,
 } from "./export.js";
 
-/** The bundled fonts, grouped in the menu. The first entry is the default. */
+/** Available fonts, grouped in the menu. The first entry is the local default. */
 const FONTS = [
   { file: "newcomputermodern-math.otf", name: "New Computer Modern Math", group: "Computer Modern" },
   { file: "texgyrepagella-math.otf", name: "TeX Gyre Pagella Math", group: "TeX Gyre" },
@@ -971,10 +972,7 @@ function prettyXml(xml) {
 function loadRenderer(file) {
   let p = renderers.get(file);
   if (!p) {
-    p = fetch(`./fonts/${file}`).then(async (res) => {
-      if (!res.ok) throw new Error(`could not load ${file} (HTTP ${res.status})`);
-      return new MathRenderer(new Uint8Array(await res.arrayBuffer()));
-    });
+    p = fetchFont(file).then((bytes) => new MathRenderer(bytes));
     p.catch(() => renderers.delete(file));   // allow a retry
     renderers.set(file, p);
   }
@@ -995,7 +993,10 @@ async function selectFont(file) {
     render();
     markCurrentFontCard();
   } catch (e) {
-    if (token === loadToken) toast(String(e?.message ?? e), true);
+    if (token === loadToken) {
+      $("font").value = lastFont;
+      toast(String(e?.message ?? e), true);
+    }
   }
 }
 
