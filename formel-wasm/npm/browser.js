@@ -13,8 +13,16 @@ import init, { MathRenderer, Rendering, latex_to_mathml, latex_error_range } fro
 import * as dom from "./dom.js";
 
 /// Where this script was loaded from, which is where the module sits next to it.
+///
+/// The package root URL on a CDN (`…/formel-wasm@0.3.0`) serves this file, so the script URL may
+/// name no file at all. Then its last segment is the directory, not a file name, and the module is
+/// inside it.
 const script = document.currentScript || document.querySelector('script[src*="formel.min.js"]');
-const base = (script && script.src) || document.baseURI;
+const scriptUrl = (script && script.src) || document.baseURI;
+// A version suffix looks like a file extension (`…/formel-wasm@0.3.0`), so test for the script
+// itself rather than for "a dot in the last segment".
+const lastSegment = new URL(scriptUrl).pathname.split("/").pop() || "";
+const base = /\.m?js$/i.test(lastSegment) ? scriptUrl : scriptUrl.replace(/\/*$/, "/");
 
 const formel = {
   // everything the ESM entry points do

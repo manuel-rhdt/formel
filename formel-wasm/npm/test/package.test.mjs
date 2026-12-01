@@ -118,41 +118,47 @@ test("the <script> bundle instantiates from the script's own directory", async (
   // be reached; the fetch below is what proves the resolution works.)
   assert.doesNotMatch(code, /^\s*(import|export)\s/m, "an IIFE must contain no module syntax");
 
-  const requested = [];
-  const sandbox = {
-    URL,
-    Response,
-    TextDecoder,
-    TextEncoder,
-    console,
-    fetch: async (input) => {
-      const url = typeof input === "string" ? input : (input && input.url) || String(input);
-      requested.push(url);
-      return new Response(wasm, { headers: { "content-type": "application/wasm" } });
-    },
-    document: {
-      // a page loading the bundle from a CDN keeps the module beside it
-      currentScript: { src: "https://cdn.example/lib/formel.min.js" },
-      querySelector: () => null,
-      baseURI: "https://cdn.example/",
-    },
+  // Runs the bundle the way a page does, from a chosen script URL, and returns what it fetched.
+  const boot = async (scriptUrl) => {
+    const requested = [];
+    const sandbox = {
+      URL,
+      Response,
+      TextDecoder,
+      TextEncoder,
+      console,
+      fetch: async (input) => {
+        const url = typeof input === "string" ? input : (input && input.url) || String(input);
+        requested.push(url);
+        return new Response(wasm, { headers: { "content-type": "application/wasm" } });
+      },
+      document: { currentScript: { src: scriptUrl }, querySelector: () => null, baseURI: "https://cdn.example/" },
+    };
+    vm.runInNewContext(code, sandbox);
+    const formel = sandbox.formel;
+    assert.ok(formel, "the bundle must define a global `formel`");
+    assert.equal(formel.ready, false);
+    assert.equal(typeof formel.MathRenderer, "function");
+    assert.equal(typeof formel.inlineHtml, "function", "the dom helpers travel with it");
+    await formel.init();
+    assert.equal(formel.ready, true);
+    return { formel, requested };
   };
 
-  vm.runInNewContext(code, sandbox);
-  const formel = sandbox.formel;
-  assert.ok(formel, "the bundle must define a global `formel`");
-  assert.equal(formel.ready, false);
-  assert.equal(typeof formel.MathRenderer, "function");
-  assert.equal(typeof formel.inlineHtml, "function", "the dom helpers travel with it");
+  // the module beside the script
+  const file = await boot("https://cdn.example/lib/formel.min.js");
+  assert.deepEqual(file.requested, ["https://cdn.example/lib/formel_wasm_bg.wasm"]);
 
-  await formel.init();
-  assert.deepEqual(requested, ["https://cdn.example/lib/formel_wasm_bg.wasm"]);
-  assert.equal(formel.ready, true);
+  // the package root URL, which is what `jsdelivr`/`unpkg` point at: there is no file name to strip
+  const root = await boot("https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@0.3.0");
+  assert.deepEqual(root.requested, [
+    "https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@0.3.0/formel_wasm_bg.wasm",
+  ]);
 
-  const renderer = new formel.MathRenderer(font);
+  const renderer = new root.formel.MathRenderer(font);
   const rendering = renderer.render_latex("\\frac{a}{b}", false);
   assert.ok(rendering.svg.startsWith("<svg"), rendering.svg.slice(0, 40));
-  assert.match(formel.inlineHtml(rendering, { size: "1em" }), /^<svg /);
+  assert.match(root.formel.inlineHtml(rendering, { size: "1em" }), /^<svg /);
 });
 
 test("the tarball contains what the export map points at", async () => {
