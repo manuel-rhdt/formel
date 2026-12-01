@@ -5,6 +5,8 @@ engine of [formel](https://github.com/manuel-rhdt/formel). It implements the Ope
 specification and [MathML Core](https://www.w3.org/TR/mathml-core/): script and fraction placement,
 stretchy operators, radicals, tables, accents, italic corrections, and math kerning.
 
+The package uses [math-core](https://github.com/tmke8/math-core) for LaTeX-to-MathML conversion and Formel for mathematical layout and rendering.
+
 MathJax and KaTeX are self-contained JavaScript typesetters: they position glyphs from their own
 bundled fonts and leave the rest of the layout to the browser. Here the layout is computed in
 WebAssembly from the OpenType MATH font **you** load, under the MathML Core rules, aiming to match
