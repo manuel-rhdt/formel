@@ -161,6 +161,52 @@ test("the <script> bundle instantiates from the script's own directory", async (
   assert.match(root.formel.inlineHtml(rendering, { size: "1em" }), /^<svg /);
 });
 
+// The automatic build: one script tag, delimiters in the page's own text. The DOM pass needs a
+// browser, so what CI owns is the delimiter splitting, which is the part with the escapes in it.
+test("the automatic build splits text into maths the way the page expects", async () => {
+  const code = await readFile(at("formel-auto.min.js"), "utf8");
+  assert.doesNotMatch(code, /^\s*(import|export)\s/m, "an IIFE must contain no module syntax");
+
+  const sandbox = {
+    URL,
+    console,
+    document: {
+      readyState: "loading", // stay out of init(): this test only exercises splitText
+      addEventListener: () => {},
+      currentScript: { src: "https://cdn.example/lib/formel-auto.min.js", getAttribute: () => null },
+      querySelector: () => null,
+      baseURI: "https://cdn.example/",
+    },
+  };
+  vm.runInNewContext(code, sandbox);
+  const formel = sandbox.formel;
+  assert.equal(typeof formel.renderAll, "function");
+  assert.equal(typeof formel.splitText, "function");
+
+  // objects made inside the vm have that realm's prototypes, so compare plain data
+  const split = (text, options) => JSON.parse(JSON.stringify(formel.splitText(text, options)));
+
+  // the delimiters KaTeX's auto-render uses by default
+  assert.deepEqual(split("a \\(x^2\\) b"), [
+    { text: "a " },
+    { tex: "x^2", display: false, whole: "\\(x^2\\)" },
+    { text: " b" },
+  ]);
+  assert.deepEqual(split("\\[\\frac{a}{b}\\]"), [
+    { tex: "\\frac{a}{b}", display: true, whole: "\\[\\frac{a}{b}\\]" },
+  ]);
+
+  // a lone $ is prose unless asked for, and then it still skips an escaped one
+  assert.deepEqual(split("costs $5 and $6"), [{ text: "costs $5 and $6" }]);
+  assert.equal(split("$x$", { dollar: true }).length, 1);
+  assert.deepEqual(split("\\$5 and $6", { dollar: true }).map((p) => p.text ?? p.tex), [
+    "\\$5 and $6",
+  ]);
+
+  // an unclosed delimiter is text, not a formula
+  assert.deepEqual(split("a \\(\\frac{1}{ b"), [{ text: "a \\(\\frac{1}{ b" }]);
+});
+
 test("the tarball contains what the export map points at", async () => {
   const output = execFileSync("npm", ["pack", "--dry-run", "--json"], {
     cwd: fileURLToPath(dist),
@@ -184,6 +230,7 @@ test("the tarball contains what the export map points at", async () => {
     "dom.js",
     "dom.d.ts",
     "formel.min.js",
+    "formel-auto.min.js",
   ]) {
     assert.ok(packed.has(required), `${required} is missing from the published files`);
   }

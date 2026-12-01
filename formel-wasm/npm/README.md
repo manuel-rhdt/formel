@@ -78,6 +78,20 @@ Without a bundler, load the ESM bundle from jsDelivr or unpkg:
 import init, { MathRenderer } from "https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@0.1/+esm";
 ```
 
+The shortest setup is one script tag — nothing to mark up in your content and no stylesheet:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@0.4.0/formel-auto.min.js"
+        data-font="/fonts/latinmodern-math.otf"></script>
+```
+
+It renders the `\( … \)` inline and `\[ … \]` display formulas in the page's text, skips `code`,
+`pre`, `script`, `style` and anything already rendered, and leaves a formula that does not parse on
+the page as its own source. `$…$` is off by default because prose has prices; `data-dollar="true"`
+takes it. `data-root` narrows the search, and without `data-font` it loads Stix Two Math from this
+repository. Everything below — `MathRenderer`, `inlineHtml`, … — is on the same `formel` object, and
+`formel.renderAll()` renders content added later.
+
 For a page without a bundler and without module support, `formel.min.js` is a classic script that
 puts the same API on `window.formel`. It fetches the module from the directory it was loaded from,
 so keep it next to `formel_wasm_bg.wasm`:

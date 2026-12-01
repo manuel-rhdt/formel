@@ -17,6 +17,7 @@
       "default": "./formel_wasm.js"
     },
     "./global": "./formel.min.js",
+    "./auto": "./formel-auto.min.js",
     "./dom": {
       "types": "./dom.d.ts",
       "default": "./dom.js"
@@ -30,6 +31,7 @@
     "formel_wasm_bg.wasm",
     "formel_wasm_bg.wasm.d.ts",
     "formel.min.js",
+    "formel-auto.min.js",
     "README.md",
     "dom.js",
     "dom.d.ts",

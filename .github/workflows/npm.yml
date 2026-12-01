@@ -91,12 +91,15 @@ jobs:
       - name: Bundle for browser script tags
         working-directory: formel-wasm/npm/dist
         run: |
-          cp ../browser.js .
+          cp ../browser.js ../auto.js .
           npx --yes esbuild@0.28.2 browser.js --bundle --minify --format=iife --target=es2020 \
             --outfile=formel.min.js
-          rm browser.js
+          npx --yes esbuild@0.28.2 auto.js --bundle --minify --format=iife --target=es2020 \
+            --outfile=formel-auto.min.js
+          rm browser.js auto.js
           # Parses only: the browser is where an IIFE that kept module syntax would fail.
           node --check formel.min.js
+          node --check formel-auto.min.js
 
       # Instantiates the real wasm-opt'ed artifact in Node and checks the file list `npm pack` makes.
       - name: Test the package

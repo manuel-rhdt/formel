@@ -1,0 +1,160 @@
+// Entry point for the automatic build: a classic script that finds the LaTeX in the page's own text
+// and renders it, so an author writes `\( … \)` and `\[ … \]` and nothing else.
+//
+//     <script src="…/formel-auto.min.js" data-font="…/stixtwo-math.otf"></script>
+//
+// Data attributes:
+//   data-font     URL of an OpenType MATH font (default: Stix Two Math from the repository)
+//   data-root     CSS selector to search (default: "body")
+//   data-dollar   "true" to take $…$ and $$…$$ as well — off by default, because prose has prices
+//
+// Everything the manual build exposes is still there (`MathRenderer`, `inlineHtml`, …) plus
+// `formel.renderAll(root?)` for content the page adds later.
+import init, { MathRenderer, Rendering, latex_to_mathml, latex_error_range } from "./formel_wasm.js";
+import * as dom from "./dom.js";
+
+const DEFAULT_FONT = "https://cdn.jsdelivr.net/gh/manuel-rhdt/formel@master/web/fonts/stixtwo-math.otf";
+const SKIP = new Set(["CODE", "PRE", "SCRIPT", "STYLE", "TEXTAREA", "KBD", "SAMP", "SVG", "MATH"]);
+
+/**
+ * Splits text into literal pieces and formulas.
+ *
+ * The delimiters are KaTeX's auto-render defaults: `$$…$$` and `\[…\]` display, `\(…\)` inline.
+ * A lone `$` is only recognized when asked for, since "costs $5 and $6" is prose.
+ *
+ * @param {string} text
+ * @param {{dollar?: boolean}} [options]
+ * @returns {Array<{text: string} | {tex: string, display: boolean, whole: string}>}
+ */
+export function splitText(text, { dollar = false } = {}) {
+  const pairs = [
+    { open: "\\[", close: "\\]", display: true },
+    { open: "\\(", close: "\\)", display: false },
+  ];
+  if (dollar) {
+    pairs.push({ open: "$$", close: "$$", display: true }, { open: "$", close: "$", display: false });
+  }
+  // longest opener first, so $$ is not eaten by $
+  pairs.sort((a, b) => b.open.length - a.open.length);
+
+  const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(
+    pairs.map((p, i) => `(?<g${i}>${escape(p.open)}(?<c${i}>[\\s\\S]*?)${escape(p.close)})`).join("|"),
+    "g",
+  );
+
+  const pieces = [];
+  let at = 0;
+  for (const match of text.matchAll(pattern)) {
+    const index = pairs.findIndex((_, i) => match.groups[`g${i}`] !== undefined);
+    if (index < 0) continue;
+    if (text[match.index - 1] === "\\") continue; // \$ stays a dollar, \[ is a delimiter
+    if (match.index > at) pieces.push({ text: text.slice(at, match.index) });
+    pieces.push({ tex: match.groups[`c${index}`].trim(), display: pairs[index].display, whole: match[0] });
+    at = match.index + match[0].length;
+  }
+  if (at < text.length) pieces.push({ text: text.slice(at) });
+  return pieces;
+}
+
+/// A formula for a page: sized in em of the surrounding text, on its baseline or as a block.
+function element(tex, display) {
+  const rendering = formel.renderer.render_latex(tex, display);
+  const span = document.createElement("span");
+  span.className = "formel";
+  span.innerHTML = formel.inlineHtml(rendering, { size: "1em", display });
+  rendering.free();
+  return span;
+}
+
+/// Replaces every formula in the text below `root`, leaving code and existing maths alone.
+function renderAll(root) {
+  const start = typeof root === "string" ? document.querySelector(root) : root || document.querySelector(formel.root);
+  if (!start || !formel.renderer) return 0;
+
+  const walker = document.createTreeWalker(start, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      const value = node.nodeValue;
+      if (value.indexOf("\\") < 0 && !(formel.dollar && value.indexOf("$") >= 0)) return NodeFilter.FILTER_REJECT;
+      for (let p = node.parentElement; p; p = p.parentElement) {
+        if (SKIP.has(p.tagName) || p.classList.contains("formel")) return NodeFilter.FILTER_REJECT;
+      }
+      return NodeFilter.FILTER_ACCEPT;
+    },
+  });
+
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+
+  let count = 0;
+  for (const node of nodes) {
+    const pieces = splitText(node.nodeValue, { dollar: formel.dollar });
+    if (!pieces.some((p) => p.tex !== undefined)) continue;
+    const fragment = document.createDocumentFragment();
+    for (const piece of pieces) {
+      if (piece.text !== undefined) {
+        fragment.append(piece.text);
+        continue;
+      }
+      try {
+        fragment.append(element(piece.tex, piece.display));
+        count++;
+      } catch (e) {
+        // a broken formula stays on the page as its own source
+        console.warn("formel:", e.message, piece.tex);
+        fragment.append(piece.whole);
+      }
+    }
+    node.replaceWith(fragment);
+  }
+  return count;
+}
+
+const script = document.currentScript || document.querySelector('script[src*="formel-auto.min.js"]');
+const scriptUrl = (script && script.src) || document.baseURI;
+// A version suffix looks like a file extension (`…/formel-wasm@0.3.0`), so test for the script
+// itself rather than for "a dot in the last segment".
+const lastSegment = new URL(scriptUrl).pathname.split("/").pop() || "";
+const base = /\.m?js$/i.test(lastSegment) ? scriptUrl : scriptUrl.replace(/\/*$/, "/");
+const attr = (name, fallback) => (script && script.getAttribute(`data-${name}`)) ?? fallback;
+
+const formel = {
+  ...dom,
+  MathRenderer,
+  Rendering,
+  latex_to_mathml,
+  latex_error_range,
+  splitText,
+  renderAll,
+  ready: false,
+  renderer: null,
+  root: attr("root", "body"),
+  dollar: attr("dollar", "false") === "true",
+};
+
+/**
+ * Instantiates the module, loads the font, renders the page and resolves with this object.
+ *
+ * @param {object} [options]
+ * @param {string} [options.wasmUrl] the module's URL; defaults to the file next to this script
+ * @param {string} [options.font] the font's URL; defaults to `data-font` or Stix Two Math
+ */
+formel.init = function ({ wasmUrl, font } = {}) {
+  if (formel.ready) return Promise.resolve(formel);
+  const fontUrl = font || attr("font", DEFAULT_FONT);
+  const wasm = new URL(wasmUrl || "formel_wasm_bg.wasm", base);
+  return Promise.all([init({ module_or_path: wasm }), fetch(fontUrl).then((r) => r.arrayBuffer())])
+    .then(([, bytes]) => {
+      formel.renderer = new MathRenderer(new Uint8Array(bytes));
+      formel.ready = true;
+      renderAll();
+      return formel;
+    });
+};
+
+globalThis.formel = formel;
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => formel.init(), { once: true });
+} else {
+  formel.init();
+}
