@@ -330,6 +330,12 @@
       <img id="imgout" alt="" aria-describedby="a11ymath" hidden title="Drag into another app, or right-click to copy or save the image">
       <div id="a11ymath" class="sr-only"></div>
       <span class="placeholder" id="placeholder">Loading…</span>
+      <div id="externalfontnotice" hidden style="text-align:center;max-width:100%;padding:1em;overflow-wrap:anywhere">
+        <p>This formula uses an external font.</p>
+        <button id="externaldownload" class="btn" type="button"></button>
+        <p class="hint">Or choose another font below.</p>
+        <p id="externalerror" role="status"></p>
+      </div>
     </div>
     <div class="meta" id="meta"></div>
   </div>
@@ -354,6 +360,14 @@
     <span class="spacer"></span>
     <button id="optionsbtn" class="btn" type="button" aria-expanded="false" aria-controls="options">Options <span class="chev" aria-hidden="true">▾</span></button>
   </div>
+
+  <form id="fonturlform" hidden>
+    <div class="bar"><label class="field" style="flex:1;min-width:0"><span>Font URL</span>
+      <input id="fonturl" type="url" required placeholder="https://…/math-font.woff2" maxlength="4096" style="width:100%">
+    </label><button class="btn" type="submit">Load</button></div>
+    <p class="hint">OTF, TTF or WOFF2 with a MATH table. <a href="https://mathfonts.github.io/" target="_blank" rel="noopener noreferrer">Find math fonts</a>.</p>
+    <p id="fonturlerror" role="status"></p>
+  </form>
 
   <div id="options" hidden>
     <div class="optgrid">
@@ -460,7 +474,7 @@
 <input id="fontfile" type="file" accept=".otf,.ttf,font/otf,font/ttf" hidden>
 
 <script type="module">
-import { fetchFont } from "./fonts.js";
+import { fetchFont, fetchExternalFont, normalizeFontUrl } from "./fonts.js";
 import init, { MathRenderer, latex_to_mathml, latex_error_range } from "./pkg/formel_wasm.js";
 import {
   styleSvg, sizeSvg, snippets, encodeState, decodeState, oneLine, svgDataUri, htmlImage, escapeXml,
@@ -485,6 +499,9 @@ const FONTS = [
   { file: "concrete-math.otf", name: "Concrete Math", group: "Euler & Concrete" },
 ];
 const CUSTOM = "custom";
+const EXTERNAL = "external";
+let externalUrl = null;
+const externalRenderers = new Map();
 
 const EXAMPLES = {
   latex: String.raw`x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}`,
@@ -700,6 +717,7 @@ function currentState() {
     mode: radio("mode"),
     source: $("src").value,
     font: fontFile,
+    fontUrl: fontFile === EXTERNAL ? externalUrl : null,
     display: radio("display") === "block",
     fg: $("fg").value,
     bg: radio("bgmode") === "none" ? null : $("bg").value,
@@ -732,6 +750,7 @@ function applyState(state, hasSource) {
   $("textsize").value = state.textSize;
   lastTextSize = state.textSize;
   fontFile = state.font;
+  externalUrl = state.fontUrl;
   $("font").value = state.font;
 }
 
@@ -788,6 +807,7 @@ function render() {
   const source = $("src").value;
   scheduleHashUpdate();
   clearAccessibleFormula();
+  if (fontFile === EXTERNAL && !renderer) showExternalNotice();
   setGeneratedMathML(null, "Enter LaTeX to generate MathML.");
   if (!source.trim()) {
     valid = false;
@@ -858,7 +878,7 @@ function isLight(hex) {
 
 function showPlaceholder(text) {
   $("placeholder").textContent = text;
-  $("placeholder").hidden = false;
+  $("placeholder").hidden = fontFile === EXTERNAL && !renderer;
   $("imgout").hidden = true;
 }
 
@@ -980,12 +1000,25 @@ function loadRenderer(file) {
 }
 
 async function selectFont(file) {
+  if (file === EXTERNAL) { $("fonturlform").hidden = false; $("fonturl").focus(); return; }
   const token = ++loadToken;
+  $("fonturlform").hidden = true;
+  $("externaldownload").disabled = false;
+  if (fontFile === EXTERNAL && !renderer) {
+    externalUrl = null;
+    fontFile = file;
+    lastFont = file;
+    $("externalfontnotice").hidden = true;
+    showPlaceholder("Loading font…");
+    scheduleHashUpdate();
+  }
   try {
     if (!renderer) $("meta").textContent = "loading font…";
     const r = file === CUSTOM ? customRenderer.renderer : await loadRenderer(file);
     if (token !== loadToken) return;           // a newer selection won
     renderer = r;
+    externalUrl = null;
+    $("externalfontnotice").hidden = true;
     fontFile = file;
     fontName = file === CUSTOM ? customRenderer.name : FONTS.find((f) => f.file === file)?.name ?? file;
     $("font").value = file;
@@ -997,6 +1030,62 @@ async function selectFont(file) {
       $("font").value = lastFont;
       toast(String(e?.message ?? e), true);
     }
+  }
+}
+
+function showExternalNotice() {
+  valid = false;
+  rendering = null;
+  $("imgout").hidden = true;
+  $("placeholder").hidden = true;
+  $("externalfontnotice").hidden = false;
+  $("externaldownload").textContent = "Download font from: " + new URL(externalUrl).host;
+  $("externaldownload").title = externalUrl;
+  $("meta").textContent = "";
+  $("snippet").value = "";
+  $("out").classList.remove("stale", "dark");
+  refreshExportState();
+}
+
+// Restoring a link only stages the URL. This function never initiates a request.
+function stageExternalFont(url) {
+  ++loadToken;
+  externalUrl = url;
+  fontFile = lastFont = EXTERNAL;
+  renderer = null;
+  $("font").value = EXTERNAL;
+  $("fonturl").value = url;
+  $("externalerror").textContent = "";
+  $("externaldownload").disabled = false;
+  showExternalNotice();
+  render();
+  markCurrentFontCard();
+}
+
+// Called only by the two explicit user actions (form submit / download button).
+async function downloadExternalFont() {
+  const url = externalUrl;
+  const token = ++loadToken;
+  $("externaldownload").disabled = true;
+  $("externalerror").textContent = "Downloading font…";
+  try {
+    let pending = externalRenderers.get(url);
+    if (!pending) {
+      pending = fetchExternalFont(url).then(bytes => new MathRenderer(bytes));
+      externalRenderers.set(url, pending);
+      pending.catch(() => externalRenderers.delete(url));
+    }
+    const r = await pending;
+    if (token !== loadToken) return;
+    renderer = r;
+    fontName = new URL(url).host;
+    $("externalfontnotice").hidden = true;
+    $("externalerror").textContent = "";
+    render();
+  } catch (error) {
+    if (token === loadToken) $("externalerror").textContent = String(error?.message ?? error);
+  } finally {
+    if (token === loadToken) $("externaldownload").disabled = false;
   }
 }
 
@@ -1413,6 +1502,16 @@ for (const [label, fonts] of fontGroups) {
 }
 const uploadOption = new Option("Upload font file…", CUSTOM);
 $("font").add(uploadOption);
+$("font").add(new Option("Load font from URL…", EXTERNAL));
+$("fonturlform").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const url = normalizeFontUrl($("fonturl").value);
+  if (!url) { $("fonturlerror").textContent = "Enter a valid HTTPS font URL without credentials."; return; }
+  $("fonturlerror").textContent = "";
+  stageExternalFont(url);
+  downloadExternalFont();
+});
+$("externaldownload").addEventListener("click", downloadExternalFont);
 const galleryEntry = new Map(GALLERY.flatMap(({ items }) => items));
 for (const { group, items } of GALLERY) {
   const optgroup = document.createElement("optgroup");
@@ -1575,7 +1674,8 @@ currentMode = radio("mode");
 lastFont = state.font;
 updateMode(null);
 render(); // generate MathML immediately, even while the font is loading
-await selectFont(state.font);
+if (state.fontUrl) stageExternalFont(state.fontUrl);
+else await selectFont(state.font);
 render();   // once more, warm: the first call's time is mostly the engine starting up
 </script>
 </body>
