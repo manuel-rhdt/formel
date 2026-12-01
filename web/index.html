@@ -208,7 +208,8 @@
   .fact p { margin: 0; }
   .fact .big, .fact .moduleinfo { color: var(--text); font-weight: 600; font-size: 1rem; font-variant-numeric: tabular-nums; }
   .links { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; margin: .9rem 0 0; font-size: .9rem; }
-  .about details.panel { margin-top: 1rem; color: var(--text); }
+  #spokenformula { color: var(--text); overflow-wrap: anywhere; }
+  #accessibility .fact { margin-top: .75rem; }
 
   /* drop target for font files */
   body.dropping::after {
@@ -265,8 +266,20 @@
       aria-describedby="error" placeholder="Type LaTeX, e.g. \frac{a}{b}"></textarea>
   </div>
   <div id="error" role="alert" hidden><span id="errormsg"></span><button id="errorjump" type="button">show</button></div>
-  <p class="hint">The playground uses <a href="https://github.com/tmke8/math-core">math-core</a> for LaTeX-to-MathML conversion and Formel for mathematical layout and rendering.</p>
+  <p class="hint" style="margin: .5rem .9rem .75rem">The playground uses <a href="https://github.com/tmke8/math-core">math-core</a> for LaTeX-to-MathML conversion and Formel for mathematical layout and rendering.</p>
 </section>
+
+<details class="card panel" id="mathmldetails">
+  <summary>Generated MathML <span class="sub">Read-only · converted by math-core</span></summary>
+  <div class="panelbody">
+    <div class="bar">
+      <button id="editmathml" class="btn" type="button" disabled>Edit as MathML</button>
+      <button id="copymathml" class="btn quiet" type="button" disabled>Copy</button>
+    </div>
+    <p id="mathmlstatus">Enter LaTeX to generate MathML.</p>
+    <pre id="mathml" aria-label="Generated MathML" tabindex="0" hidden></pre>
+  </div>
+</details>
 
 <!-- ============ output ============ -->
 <section class="card stage" aria-label="Rendered formula">
@@ -380,16 +393,16 @@
     <a href="https://github.com/manuel-rhdt/formel#gallery">Font gallery ↗</a>
   </p>
 
-  <details class="card panel" id="mathmldetails">
-    <summary>The MathML behind this formula <span class="sub">LaTeX is converted to MathML Core, then laid out</span></summary>
-    <div class="panelbody">
-      <div class="bar">
-        <button id="editmathml" class="btn" type="button">Edit as MathML</button>
-        <button id="copymathml" class="btn quiet" type="button">Copy</button>
-      </div>
-      <pre id="mathml"></pre>
-    </div>
-  </details>
+</section>
+
+<section class="about" id="accessibility" aria-labelledby="accessibilityheading">
+  <h2 id="accessibilityheading">Accessibility</h2>
+  <p>Formel provides an accessible description of the formula, used as the alternative text for the
+    rendered image. Screen readers may also interpret its MathML directly, depending on their support.</p>
+  <div class="fact">
+    <p>Generated alternative text</p>
+    <p id="spokenformula">Enter a valid formula to see its alternative text.</p>
+  </div>
 </section>
 
 <footer>
@@ -706,15 +719,32 @@ function styled() {
   return styleSvg(rendering.svg, { ...colors(), alt: rendering.alt, mathml: rendering.mathml });
 }
 
+function setGeneratedMathML(mathml, message = "") {
+  const available = mathml !== null;
+  $("mathml").textContent = available ? prettyXml(mathml) : "";
+  $("mathml").hidden = !available;
+  $("mathmlstatus").textContent = message;
+  $("mathmlstatus").hidden = available;
+  $("editmathml").disabled = !available;
+  $("copymathml").disabled = !available;
+}
+
+function clearAccessibleFormula() {
+  $("spokenformula").textContent = "Enter a valid formula to see its alternative text.";
+  $("a11ymath").textContent = "";
+  $("imgout").alt = "";
+  $("imgout").setAttribute("aria-hidden", "true");
+}
+
 function render() {
-  if (!renderer) return;
   const source = $("src").value;
   scheduleHashUpdate();
+  clearAccessibleFormula();
+  setGeneratedMathML(null, "Enter LaTeX to generate MathML.");
   if (!source.trim()) {
     valid = false;
     clearError();
     showPlaceholder("Type a formula above, or pick one from Examples.");
-    $("a11ymath").textContent = "";
     $("meta").textContent = "";
     refreshExportState();
     return;
@@ -726,8 +756,11 @@ function render() {
   } catch (e) {
     let range = null;
     try { range = latex_error_range(source, radio("display") === "block"); } catch { /* no range */ }
+    setGeneratedMathML(null, "Fix the LaTeX error to generate MathML.");
     return fail(e, range ? [range[0], range[1]] : null);
   }
+  if (isLatex()) setGeneratedMathML(mathml);
+  if (!renderer) return;
   try {
     const r = renderer.render(mathml, false);
     rendering = {
@@ -741,8 +774,9 @@ function render() {
   }
   valid = true;
   clearError();
-  $("mathml").textContent = prettyXml(mathml);
+  $("spokenformula").textContent = rendering.alt;
   $("a11ymath").innerHTML = mathml;
+  $("imgout").removeAttribute("aria-hidden");
   $("meta").textContent = "";
   const ms = performance.now() - t0;
   $("rendertime").textContent = `${ms < 10 ? ms.toFixed(1) : Math.round(ms)} ms`;
@@ -761,7 +795,7 @@ function fail(e, range) {
 }
 
 function refreshExportState() {
-  for (const id of ["copy", "download", "copysvg", "copyhtml", "copysnippet", "editmathml", "copymathml"]) {
+  for (const id of ["copy", "download", "copysvg", "copyhtml", "copysnippet"]) {
     $(id).disabled = !valid;
   }
   $("out").classList.toggle("ready", valid);
@@ -786,7 +820,7 @@ function refreshOutput() {
   renderSeq++;
   // the standalone file, as downloaded; the preview's CSS size overrides its width and height
   setSvg(fileSvg().svg);
-  $("imgout").alt = rendering.alt;
+  $("imgout").alt = valid ? rendering.alt : "";
   $("imgout").hidden = false;
   $("placeholder").hidden = true;
   $("out").classList.toggle("stale", !valid);
@@ -823,7 +857,7 @@ function updateSnippet() {
   const s = snippets({
     inlineSvg: styleSvg(rendering.inlineSvg.replaceAll('"currentColor"', `"${inlineColor()}"`), { bg, alt: rendering.alt }),
     imgSvg: styleSvg(rendering.svg, { fg, bg, alt: rendering.alt }),
-    mathml: $("mathml").textContent,
+    mathml: prettyXml(rendering.mathml),
     alt: rendering.alt,
     display: rendering.display,
     width: rendering.width,
@@ -1307,6 +1341,7 @@ function updateMode(previous) {
   $("src").value = saved[mode];
   $("displayopt").hidden = mode !== "latex";
   $("mathmldetails").hidden = mode !== "latex";
+  $("src").setAttribute("aria-label", mode === "latex" ? "LaTeX source" : "MathML source");
   $("src").placeholder = mode === "latex" ? String.raw`Type LaTeX, e.g. \frac{a}{b}` : "Type MathML, e.g. <math><mi>x</mi></math>";
   autosize();
 }
@@ -1486,6 +1521,7 @@ if (!state.display || state.fg !== "#000000" || state.bg || state.textSize !== 1
 currentMode = radio("mode");
 lastFont = state.font;
 updateMode(null);
+render(); // generate MathML immediately, even while the font is loading
 await selectFont(state.font);
 render();   // once more, warm: the first call's time is mostly the engine starting up
 </script>
