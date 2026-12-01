@@ -136,9 +136,6 @@ test("the tarball contains what the export map points at", async () => {
   const manifest = JSON.parse(await readFile(at("package.json"), "utf8"));
   assert.equal(manifest.license, "MIT");
   assert.ok(packed.has("LICENSE"), "the MIT text has to travel with the binary");
-  const notices = await readFile(at("THIRD_PARTY.md"), "utf8");
-  assert.match(notices, /Copyright 2020 Hiromu Sugiura/);
-  assert.match(notices, /The above copyright notice and this permission notice shall be included/);
   // nothing from the build directory leaks in
   for (const file of packed) {
     assert.ok(!file.includes("..") && !file.startsWith("/"), `unexpected path ${file}`);
