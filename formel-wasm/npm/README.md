@@ -89,7 +89,9 @@ It renders the `\( … \)` inline and `\[ … \]` display formulas in the page's
 `pre`, `script`, `style` and anything already rendered, and leaves a formula that does not parse on
 the page as its own source. `$…$` is off by default because prose has prices; `data-dollar="true"`
 takes it. `data-root` narrows the search, and without `data-font` it loads Stix Two Math from this
-repository. Everything below — `MathRenderer`, `inlineHtml`, … — is on the same `formel` object, and
+repository. In hand-written HTML, escape a formula's `&`, `<` and `>` (`&amp;`, `&lt;`,
+`&gt;`): the renderer reads the element's text, so the entities never reach it, but a raw `<` is what
+a parser is entitled to read as the start of a tag. Everything below — `MathRenderer`, `inlineHtml`, … — is on the same `formel` object, and
 `formel.renderAll()` renders content added later.
 
 For a page without a bundler and without module support, `formel.min.js` is a classic script that
