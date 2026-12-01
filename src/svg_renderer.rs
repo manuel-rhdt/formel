@@ -6,7 +6,7 @@ use crate::standalone::{MathDocument, NodeId};
 
 use ::svg::Document;
 use ::svg::node::Node;
-use ::svg::node::element::{Group, Line, Path, Rectangle, Title};
+use ::svg::node::element::{Group, Line, Path, Rectangle, Title, Use};
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -225,6 +225,16 @@ pub struct Inline<'a> {
     pub color: &'a str,
     /// A centred block rather than a formula on the text baseline.
     pub display: bool,
+    /// The formula's MathML, kept in the page next to the picture for search engines, scrapers and
+    /// copying: the output becomes `<span class="formel">`, holding the `<svg>` and then the
+    /// markup in a `<span class="formel-source" aria-hidden="true">` that is hidden visually and
+    /// from assistive technology (which reads the SVG's title instead). The markup goes in as it
+    /// is, so it has to be a trusted `<math>` element.
+    pub source: Option<&'a str>,
+    /// Draw nothing but a `<use>` of this URL, e.g. `eq/1f2e.svg#formel`, which points at an
+    /// `<svg>` with the same `viewBox` (the output of this function, given that `id`). A page
+    /// with many formulas then refers to one file per formula instead of carrying the outlines.
+    pub href: Option<&'a str>,
 }
 
 impl Inline<'static> {
@@ -234,9 +244,15 @@ impl Inline<'static> {
             font_size,
             color: "currentColor",
             display: false,
+            source: None,
+            href: None,
         }
     }
 }
+
+/// Hides an element visually but keeps it in the page, as the usual `.visually-hidden` class does.
+const VISUALLY_HIDDEN: &str = "position:absolute;width:1px;height:1px;margin:-1px;padding:0;\
+border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap";
 
 /// Renders a laid-out document to an `<svg>` element that can be put into an HTML document as it
 /// is.
@@ -246,6 +262,10 @@ impl Inline<'static> {
 /// of an italic `f`) is drawn through `overflow="visible"`. Its `width` and `height` are in `em`,
 /// so the formula takes its size from the text around it (set `font-size` on the element to scale
 /// it), and an inline formula is lowered with `vertical-align` so that its baseline is the line's.
+/// A display formula is a centred block that shrinks to the width of its container if it has to.
+///
+/// The title from `a11y` comes with `role="math"`, so that a screen reader announces a formula
+/// rather than an image. With [`Inline::source`], the MathML follows in a hidden span.
 ///
 /// For a file or an `<img>`, which cannot paint outside their own box, use
 /// [`render_to_string`] with [`Fit::Ink`] and a margin instead.
@@ -262,25 +282,56 @@ pub fn render_inline_to_string<F: GlyphOutlines + ?Sized>(
         fit: Fit::Box,
         ..Default::default()
     };
-    let mut svg = build_document(
-        document,
-        layouts,
-        font,
-        units_per_em,
-        flags,
-        a11y,
-        inline.color,
-    );
+    let mut svg = svg_root(document, layouts, flags, a11y, "math");
+    match inline.href {
+        Some(href) => {
+            let view = flags.fit.view_box(
+                &layouts[&document.root().expect("document has a root")],
+                0.0,
+            );
+            svg.append(
+                Use::new()
+                    .set("href", href)
+                    .set("x", view.origin.x)
+                    .set("y", view.origin.y)
+                    .set("width", view.size.width)
+                    .set("height", view.size.height),
+            );
+        }
+        None => draw(
+            document,
+            layouts,
+            font,
+            units_per_em,
+            flags,
+            inline.color,
+            &mut svg,
+        ),
+    }
     let root = document.root().expect("document has a root");
     let style = if inline.display {
-        "display:block;margin:1em auto".to_owned()
+        "display:block;margin:1em auto;max-width:100%;height:auto".to_owned()
     } else {
         let root_layout = &layouts[&root];
         let depth = root_layout.size.height - root_layout.baseline;
         format!("vertical-align:{}", css_em(-depth / inline.font_size))
     };
     svg.assign("style", style);
-    svg.to_string()
+    let svg = svg.to_string();
+    match inline.source {
+        None => svg,
+        Some(source) => {
+            let block = if inline.display {
+                r#" style="display:block""#
+            } else {
+                ""
+            };
+            format!(
+                r#"<span class="formel"{block}>{svg}<span class="formel-source" aria-hidden="true" style="{VISUALLY_HIDDEN}">{}</span></span>"#,
+                source.trim()
+            )
+        }
+    }
 }
 
 /// A length in em with up to three decimals, without trailing zeros and without `-0`.
@@ -301,6 +352,28 @@ fn build_document<F: GlyphOutlines + ?Sized>(
     flags: Flags,
     a11y: A11y<'_>,
     paint: &str,
+) -> Document {
+    let mut svg_document = svg_root(document, layouts, flags, a11y, "img");
+    draw(
+        document,
+        layouts,
+        font,
+        units_per_em,
+        flags,
+        paint,
+        &mut svg_document,
+    );
+    svg_document
+}
+
+/// The `<svg>` element with its `viewBox`, size and title, and nothing drawn yet. A title comes
+/// with `role`.
+fn svg_root(
+    document: &MathDocument,
+    layouts: &HashMap<NodeId, NodeLayout>,
+    flags: Flags,
+    a11y: A11y<'_>,
+    role: &str,
 ) -> Document {
     let root = document.root().expect("document has a root");
     let root_layout = &layouts[&root];
@@ -337,10 +410,23 @@ fn build_document<F: GlyphOutlines + ?Sized>(
             .unwrap_or_else(|| crate::speech::speak_document(document, root)),
     };
     if !title.is_empty() {
-        svg_document.assign("role", "img");
+        svg_document.assign("role", role);
         svg_document.append(Title::new(title));
     }
+    svg_document
+}
 
+/// Draws the formula into `svg_document`.
+fn draw<F: GlyphOutlines + ?Sized>(
+    document: &MathDocument,
+    layouts: &HashMap<NodeId, NodeLayout>,
+    font: &F,
+    units_per_em: f32,
+    flags: Flags,
+    paint: &str,
+    svg_document: &mut Document,
+) {
+    let root = document.root().expect("document has a root");
     let mut ink_group = Group::new().set("stroke", "none").set("fill", "#FFE6E6");
     let mut logical_group = Group::new()
         .set("stroke", "#FF0000")
@@ -439,7 +525,6 @@ fn build_document<F: GlyphOutlines + ?Sized>(
         svg_document.append(logical_group);
     }
     svg_document.append(black_group);
-    svg_document
 }
 
 /// Draws a glyph from the font. Outlines are in font units with y pointing up, so

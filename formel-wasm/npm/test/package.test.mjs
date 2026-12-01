@@ -77,10 +77,12 @@ test("the ./dom helpers work on a real rendering", async () => {
   assert.equal((styled.match(/<title/g) || []).length, 1, styled);
   assert.match(styled, /fill="#336699"/);
 
-  // the renderer's element for HTML, as it is
+  // the renderer's HTML: the <svg> as math, then the MathML (with its LaTeX) hidden
   const element = renderer.render_latex_inline("\\frac{a}{b}", false);
-  assert.match(element, /^<svg [^>]*style="vertical-align:-\d/, element);
+  assert.match(element, /^<span class="formel"><svg [^>]*role="math"[^>]*style="vertical-align:-\d/, element);
   assert.match(element, /fill="currentColor"/, element);
+  assert.match(element, /<\/svg><span class="formel-source" aria-hidden="true" style="[^"]*"><math/, element);
+  assert.match(element, /application\/x-tex">\\frac\{a\}\{b\}</, element);
 
   const snippets = dom.snippets({
     inlineSvg: rendering.inline_svg,

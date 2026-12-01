@@ -264,7 +264,7 @@ function placeInline(inlineSvg, { color = "currentColor", display = false, extra
   const open = svg.match(/^<svg\b[^>]*>/);
   if (!open || (!display && !extraStyle)) return svg;
   const own = open[0].match(/\sstyle="([^"]*)"/);
-  const style = extraStyle + (display ? "display:block;margin:1em auto" : own ? own[1] : "");
+  const style = extraStyle + (display ? "display:block;margin:1em auto;max-width:100%;height:auto" : own ? own[1] : "");
   const tag = open[0].replace(/\sstyle="[^"]*"/, "").replace(/^<svg/, `<svg style="${style}"`);
   return tag + svg.slice(open[0].length);
 }

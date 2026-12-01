@@ -74,7 +74,7 @@ test("inlineHtml scales through the element's font size and recolours", () => {
 
 test("inlineHtml makes a display formula a centred block", () => {
   const html = inlineHtml(RENDERING, { display: true });
-  assert.match(html, /^<svg style="display:block;margin:1em auto"/, html);
+  assert.match(html, /^<svg style="display:block;margin:1em auto;max-width:100%;height:auto"/, html);
   assert.doesNotMatch(html, /vertical-align/);
 });
 
@@ -103,7 +103,7 @@ test("snippets use the inline svg as it is and give the img negative margins", (
 
 test("snippets centre a display formula", () => {
   const { svg, img } = snippets({ ...IMAGE, inlineSvg: INLINE, alt: "f", display: true });
-  assert.match(svg, /^<svg style="display:block;margin:1em auto"/, svg);
+  assert.match(svg, /^<svg style="display:block;margin:1em auto;max-width:100%;height:auto"/, svg);
   assert.match(img, /display:block;margin:0\.95em auto 0\.95em/, img);
 });
 

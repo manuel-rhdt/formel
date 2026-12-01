@@ -725,6 +725,7 @@ fn inline_svg_sits_on_the_baseline_in_the_text_colour() {
         assert!(svg.contains("fill=\"currentColor\""), "{svg}");
         assert!(!svg.contains("\"black\""), "{svg}");
         assert!(svg.contains("<title>a over b</title>"), "{svg}");
+        assert!(open.contains("role=\"math\""), "{open}");
 
         let block = render(Inline {
             display: true,
@@ -732,9 +733,80 @@ fn inline_svg_sits_on_the_baseline_in_the_text_colour() {
             ..Inline::new(upem)
         });
         assert!(
-            block.contains("style=\"display:block;margin:1em auto\""),
+            block.contains("style=\"display:block;margin:1em auto;max-width:100%;height:auto\""),
             "{block}"
         );
         assert!(block.contains("fill=\"#336699\""), "{block}");
+    })
+}
+
+/// The source MathML follows the picture, hidden from sight and from screen readers; a reference
+/// draws nothing but a `<use>` covering the same box.
+#[cfg(feature = "svg")]
+#[test]
+fn inline_svg_keeps_the_source_and_can_refer_to_a_file() {
+    use formel::svg_renderer::{self, A11y, Inline};
+
+    TEST_FONT.with(|font| {
+        let upem = font.units_per_em() as f32;
+        let source = "<math><msup><mi>x</mi><mn>2</mn></msup></math>";
+        let doc = mathmlparser::parse(source.as_bytes()).unwrap();
+        let typeset = formel::layout(
+            &doc,
+            font,
+            StyleOptions {
+                font_size: upem,
+                ..Default::default()
+            },
+        );
+        let root = &typeset.layouts[&doc.root().unwrap()];
+        let render = |inline| {
+            svg_renderer::render_inline_to_string(
+                &doc,
+                &typeset.layouts,
+                font,
+                upem,
+                inline,
+                A11y::titled("x squared"),
+            )
+        };
+
+        let html = render(Inline {
+            source: Some(source),
+            ..Inline::new(upem)
+        });
+        assert!(html.starts_with("<span class=\"formel\"><svg "), "{html}");
+        let hidden = html.split("</svg>").nth(1).unwrap();
+        assert!(
+            hidden.starts_with("<span class=\"formel-source\" aria-hidden=\"true\" style=\""),
+            "{hidden}"
+        );
+        assert!(hidden.contains("clip-path:inset(50%)"), "{hidden}");
+        assert!(
+            hidden.ends_with(&format!("\">{source}</span></span>")),
+            "{hidden}"
+        );
+
+        let block = render(Inline {
+            source: Some(source),
+            display: true,
+            ..Inline::new(upem)
+        });
+        assert!(block.starts_with("<span class=\"formel\" style=\"display:block\"><svg "));
+
+        let reference = render(Inline {
+            href: Some("eq/x2.svg#formel"),
+            ..Inline::new(upem)
+        });
+        assert!(!reference.contains("<path"), "{reference}");
+        assert!(
+            reference.contains("<title>x squared</title>"),
+            "{reference}"
+        );
+        let used = format!(
+            "<use height=\"{}\" href=\"eq/x2.svg#formel\" width=\"{}\" x=\"0\" y=\"0\"/>",
+            root.size.height, root.size.width
+        );
+        assert!(reference.contains(&used), "{reference}");
     })
 }

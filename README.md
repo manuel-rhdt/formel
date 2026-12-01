@@ -41,7 +41,8 @@ document.querySelector("#formula").innerHTML = inlineHtml(eq, { size: "1em" });
 `inlineHtml` sets the size, aligns the formula to the surrounding text baseline, and uses `currentColor`
 (pass `{ display: true }` for a centered block). Without the helper module,
 `renderer.render_latex_inline(tex, false)` (or `renderer.render_inline(mathml)`) returns the same
-`<svg>` element at 1em, ready to put into the page. `eq.svg` and `renderer.render_svg(mathml)` are the
+`<svg>` at 1em, ready to put into the page, followed by the MathML in a hidden span for search engines
+and scrapers. `eq.svg` and `renderer.render_svg(mathml)` are the
 image variant, with a small margin around the ink, for files and `<img>`.
 
 The package does not bundle fonts; any OpenType MATH font works. Full JavaScript docs are in
@@ -71,7 +72,9 @@ let svg = svg_renderer::render_to_string(&doc, &typeset.layouts, &font, upem, De
 `render_to_string` makes an image, with a small margin around the ink. To put a formula into an HTML
 document, use `svg_renderer::render_inline_to_string(&doc, &typeset.layouts, &font, upem,
 svg_renderer::Inline::new(upem), Default::default())`: the `<svg>` element then takes exactly the
-formula's room, sits on the text baseline, and is painted in `currentColor`.
+formula's room, sits on the text baseline, and is painted in `currentColor`. `Inline::source` adds
+the MathML after it in a hidden span, and `Inline::href` draws a `<use>` of a file instead of the
+glyphs.
 
 Without optional features, `formel` exposes `formel::host` so you can embed math layout into your own
 text or CSS engine and draw the positioned glyphs yourself. See [docs.rs/formel](https://docs.rs/formel)
