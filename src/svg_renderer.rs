@@ -6,7 +6,7 @@ use crate::standalone::{MathDocument, NodeId};
 
 use ::svg::Document;
 use ::svg::node::Node;
-use ::svg::node::element::{Group, Line, Path, Rectangle, Title, Use};
+use ::svg::node::element::{Group, Line, Path, Rectangle, Title};
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -223,7 +223,9 @@ pub struct Inline<'a> {
     /// What everything is painted with, as a CSS colour. `currentColor` (the default) follows the
     /// colour of the surrounding text.
     pub color: &'a str,
-    /// A centred block rather than a formula on the text baseline.
+    /// A display formula rather than one on the text baseline. Its `<svg>` gets
+    /// `class="formel-display"` and no style of its own: how it is placed (usually
+    /// `display:block; margin:1em auto`) is left to the page's stylesheet.
     pub display: bool,
     /// The formula's MathML, kept in the page next to the picture for search engines, scrapers and
     /// copying: the output becomes `<span class="formel">`, holding the `<svg>` and then the
@@ -231,10 +233,6 @@ pub struct Inline<'a> {
     /// from assistive technology (which reads the SVG's title instead). The markup goes in as it
     /// is, so it has to be a trusted `<math>` element.
     pub source: Option<&'a str>,
-    /// Draw nothing but a `<use>` of this URL, e.g. `eq/1f2e.svg#formel`, which points at an
-    /// `<svg>` with the same `viewBox` (the output of this function, given that `id`). A page
-    /// with many formulas then refers to one file per formula instead of carrying the outlines.
-    pub href: Option<&'a str>,
 }
 
 impl Inline<'static> {
@@ -245,7 +243,6 @@ impl Inline<'static> {
             color: "currentColor",
             display: false,
             source: None,
-            href: None,
         }
     }
 }
@@ -262,7 +259,7 @@ border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap";
 /// of an italic `f`) is drawn through `overflow="visible"`. Its `width` and `height` are in `em`,
 /// so the formula takes its size from the text around it (set `font-size` on the element to scale
 /// it), and an inline formula is lowered with `vertical-align` so that its baseline is the line's.
-/// A display formula is a centred block that shrinks to the width of its container if it has to.
+/// A display formula is left unplaced, with `class="formel-display"` for the page's stylesheet.
 ///
 /// The title from `a11y` comes with `role="math"`, so that a screen reader announces a formula
 /// rather than an image. With [`Inline::source`], the MathML follows in a hidden span.
@@ -283,51 +280,31 @@ pub fn render_inline_to_string<F: GlyphOutlines + ?Sized>(
         ..Default::default()
     };
     let mut svg = svg_root(document, layouts, flags, a11y, "math");
-    match inline.href {
-        Some(href) => {
-            let view = flags.fit.view_box(
-                &layouts[&document.root().expect("document has a root")],
-                0.0,
-            );
-            svg.append(
-                Use::new()
-                    .set("href", href)
-                    .set("x", view.origin.x)
-                    .set("y", view.origin.y)
-                    .set("width", view.size.width)
-                    .set("height", view.size.height),
-            );
-        }
-        None => draw(
-            document,
-            layouts,
-            font,
-            units_per_em,
-            flags,
-            inline.color,
-            &mut svg,
-        ),
-    }
-    let root = document.root().expect("document has a root");
-    let style = if inline.display {
-        "display:block;margin:1em auto;max-width:100%;height:auto".to_owned()
+    draw(
+        document,
+        layouts,
+        font,
+        units_per_em,
+        flags,
+        inline.color,
+        &mut svg,
+    );
+    if inline.display {
+        svg.assign("class", "formel-display");
     } else {
-        let root_layout = &layouts[&root];
+        let root_layout = &layouts[&document.root().expect("document has a root")];
         let depth = root_layout.size.height - root_layout.baseline;
-        format!("vertical-align:{}", css_em(-depth / inline.font_size))
-    };
-    svg.assign("style", style);
+        svg.assign(
+            "style",
+            format!("vertical-align:{}", css_em(-depth / inline.font_size)),
+        );
+    }
     let svg = svg.to_string();
     match inline.source {
         None => svg,
         Some(source) => {
-            let block = if inline.display {
-                r#" style="display:block""#
-            } else {
-                ""
-            };
             format!(
-                r#"<span class="formel"{block}>{svg}<span class="formel-source" aria-hidden="true" style="{VISUALLY_HIDDEN}">{}</span></span>"#,
+                r#"<span class="formel">{svg}<span class="formel-source" aria-hidden="true" style="{VISUALLY_HIDDEN}">{}</span></span>"#,
                 source.trim()
             )
         }

@@ -732,19 +732,17 @@ fn inline_svg_sits_on_the_baseline_in_the_text_colour() {
             color: "#336699",
             ..Inline::new(upem)
         });
-        assert!(
-            block.contains("style=\"display:block;margin:1em auto;max-width:100%;height:auto\""),
-            "{block}"
-        );
+        let open = &block[..block.find('>').unwrap()];
+        assert!(open.contains("class=\"formel-display\""), "{open}");
+        assert!(!open.contains("style="), "placed by the page: {open}");
         assert!(block.contains("fill=\"#336699\""), "{block}");
     })
 }
 
-/// The source MathML follows the picture, hidden from sight and from screen readers; a reference
-/// draws nothing but a `<use>` covering the same box.
+/// The source MathML follows the picture, hidden from sight and from screen readers.
 #[cfg(feature = "svg")]
 #[test]
-fn inline_svg_keeps_the_source_and_can_refer_to_a_file() {
+fn inline_svg_keeps_the_source() {
     use formel::svg_renderer::{self, A11y, Inline};
 
     TEST_FONT.with(|font| {
@@ -759,22 +757,17 @@ fn inline_svg_keeps_the_source_and_can_refer_to_a_file() {
                 ..Default::default()
             },
         );
-        let root = &typeset.layouts[&doc.root().unwrap()];
-        let render = |inline| {
-            svg_renderer::render_inline_to_string(
-                &doc,
-                &typeset.layouts,
-                font,
-                upem,
-                inline,
-                A11y::titled("x squared"),
-            )
-        };
-
-        let html = render(Inline {
-            source: Some(source),
-            ..Inline::new(upem)
-        });
+        let html = svg_renderer::render_inline_to_string(
+            &doc,
+            &typeset.layouts,
+            font,
+            upem,
+            Inline {
+                source: Some(source),
+                ..Inline::new(upem)
+            },
+            A11y::titled("x squared"),
+        );
         assert!(html.starts_with("<span class=\"formel\"><svg "), "{html}");
         let hidden = html.split("</svg>").nth(1).unwrap();
         assert!(
@@ -786,27 +779,5 @@ fn inline_svg_keeps_the_source_and_can_refer_to_a_file() {
             hidden.ends_with(&format!("\">{source}</span></span>")),
             "{hidden}"
         );
-
-        let block = render(Inline {
-            source: Some(source),
-            display: true,
-            ..Inline::new(upem)
-        });
-        assert!(block.starts_with("<span class=\"formel\" style=\"display:block\"><svg "));
-
-        let reference = render(Inline {
-            href: Some("eq/x2.svg#formel"),
-            ..Inline::new(upem)
-        });
-        assert!(!reference.contains("<path"), "{reference}");
-        assert!(
-            reference.contains("<title>x squared</title>"),
-            "{reference}"
-        );
-        let used = format!(
-            "<use height=\"{}\" href=\"eq/x2.svg#formel\" width=\"{}\" x=\"0\" y=\"0\"/>",
-            root.size.height, root.size.width
-        );
-        assert!(reference.contains(&used), "{reference}");
     })
 }

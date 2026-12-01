@@ -209,23 +209,17 @@ impl MathRenderer {
     /// The `<svg>` takes exactly the room the layout gave the formula (no margin; ink overhanging
     /// the formula's box is drawn outside it), is sized in em of the surrounding text (set
     /// `font-size` on it to scale it), and is painted in `currentColor`. An inline formula sits on
-    /// the text baseline; one with `display="block"` becomes a centred block. Screen readers read
-    /// its title, the formula spoken, as math.
+    /// the text baseline. One with `display="block"` gets `class="formel-display"` and no style:
+    /// the page's stylesheet places it, e.g.
+    /// `.formel-display { display: block; margin: 1em auto; max-width: 100%; height: auto }`.
+    /// Screen readers read its title, the formula spoken, as math.
     ///
     /// Both are wrapped in `<span class="formel">`, and the MathML goes in a
     /// `<span class="formel-source" aria-hidden="true">` that is hidden visually: search engines,
     /// scrapers and the page's own scripts still find it. It is copied in as it is, so `mathml`
     /// has to be trusted markup. [`Rendering::inline_svg`] is the `<svg>` alone.
     pub fn render_inline(&self, mathml: &str) -> Result<String, JsError> {
-        self.render_inline_inner(mathml, None)
-    }
-
-    /// Like [`render_inline`](Self::render_inline), but the `<svg>` draws nothing itself: it holds
-    /// a `<use>` of `href` (e.g. `"eq/1f2e.svg#formel"`), which has to point at
-    /// [`Rendering::inline_svg`] for the same formula, given that `id`. A page with many formulas
-    /// can then load each picture as a file.
-    pub fn render_inline_ref(&self, mathml: &str, href: &str) -> Result<String, JsError> {
-        self.render_inline_inner(mathml, Some(href))
+        self.render_inline_inner(mathml)
     }
 
     /// Converts LaTeX (without surrounding `$`) and renders it with
@@ -294,7 +288,7 @@ impl MathRenderer {
         authored_alt_text(mathml).unwrap_or_else(|| speech::speak_document(document, root))
     }
 
-    fn render_inline_inner(&self, mathml: &str, href: Option<&str>) -> Result<String, JsError> {
+    fn render_inline_inner(&self, mathml: &str) -> Result<String, JsError> {
         let document = self.parse(mathml)?;
         let typeset = formel::layout(&document, &self.font, self.options());
         let root = document.root().expect("checked in parse");
@@ -309,7 +303,6 @@ impl MathRenderer {
         let inline = svg_renderer::Inline {
             display,
             source: Some(&source),
-            href,
             ..self.inline()
         };
         Ok(self.inline_svg(mathml, &document, &typeset.layouts, inline))
@@ -510,14 +503,12 @@ mod tests {
         let block = r
             .render_latex_inline("\\frac{a}{b}", true)
             .unwrap_or_else(|_| panic!("render failed"));
+        let open = &block[..block.find("<title>").unwrap()];
         assert!(
-            block.starts_with("<span class=\"formel\" style=\"display:block\">"),
+            open.starts_with("<span class=\"formel\"><svg class=\"formel-display\" "),
             "{block}"
         );
-        assert!(
-            block.contains("style=\"display:block;margin:1em auto;max-width:100%;height:auto\""),
-            "{block}"
-        );
+        assert!(!open.contains("style="), "placed by the page: {open}");
 
         // a fragment comes back as a <math> element
         let fragment = r
@@ -527,14 +518,6 @@ mod tests {
             fragment.contains("\"><math><mi>x</mi></math></span></span>"),
             "{fragment}"
         );
-
-        // a reference draws nothing itself
-        let reference = r
-            .render_inline_ref("<math><mi>x</mi></math>", "x.svg#formel")
-            .unwrap_or_else(|_| panic!("render failed"));
-        assert!(reference.contains("href=\"x.svg#formel\""), "{reference}");
-        assert!(!reference.contains("<path"), "{reference}");
-        assert!(reference.contains("<math><mi>x</mi></math>"), "{reference}");
 
         // the rendering carries the same element, placed inline
         let rendering = r

@@ -106,7 +106,7 @@ test("display snippets are centered blocks", () => {
   });
   assert.ok(s.img.includes("display:block;margin:1em auto"), s.img);
   assert.ok(!s.img.includes("vertical-align"), s.img);
-  assert.ok(s.svg.includes('style="display:block;margin:1em auto;max-width:100%;height:auto"'), s.svg);
+  assert.ok(s.svg.includes('style="display:block;margin:1em auto"'), s.svg);
   assert.ok(!s.svg.includes("vertical-align"), s.svg);
 });
 

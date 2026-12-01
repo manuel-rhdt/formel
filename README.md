@@ -73,8 +73,8 @@ let svg = svg_renderer::render_to_string(&doc, &typeset.layouts, &font, upem, De
 document, use `svg_renderer::render_inline_to_string(&doc, &typeset.layouts, &font, upem,
 svg_renderer::Inline::new(upem), Default::default())`: the `<svg>` element then takes exactly the
 formula's room, sits on the text baseline, and is painted in `currentColor`. `Inline::source` adds
-the MathML after it in a hidden span, and `Inline::href` draws a `<use>` of a file instead of the
-glyphs.
+the MathML after it in a hidden span. A display formula gets `class="formel-display"` and is placed
+by your stylesheet.
 
 Without optional features, `formel` exposes `formel::host` so you can embed math layout into your own
 text or CSS engine and draw the positioned glyphs yourself. See [docs.rs/formel](https://docs.rs/formel)
