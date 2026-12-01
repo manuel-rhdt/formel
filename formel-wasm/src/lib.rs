@@ -5,7 +5,7 @@
 //! await init();
 //! const font = new Uint8Array(await (await fetch("font.otf")).arrayBuffer());
 //! const renderer = new MathRenderer(font);
-//! // an <svg> element for the page, on the text baseline, in the text colour
+//! // an <svg> for the page, on the text baseline, in the text colour, with the MathML hidden after it
 //! container.innerHTML = renderer.render_latex_inline("\\frac{a}{b}", false);
 //! container.innerHTML = renderer.render_inline("<math><mi>x</mi></math>");
 //! ```
@@ -203,22 +203,28 @@ impl MathRenderer {
         self.font.units_per_em()
     }
 
-    /// Renders MathML to an `<svg>` element that goes into an HTML document as it is.
+    /// Renders MathML to HTML that goes into a document as it is: the formula's `<svg>`, followed
+    /// by the MathML itself, hidden.
     ///
-    /// The element takes exactly the room the layout gave the formula (no margin; ink overhanging
+    /// The `<svg>` takes exactly the room the layout gave the formula (no margin; ink overhanging
     /// the formula's box is drawn outside it), is sized in em of the surrounding text (set
     /// `font-size` on it to scale it), and is painted in `currentColor`. An inline formula sits on
-    /// the text baseline; one with `display="block"` becomes a centred block.
+    /// the text baseline. One with `display="block"` gets `class="formel-display"` and no style:
+    /// the page's stylesheet places it, e.g.
+    /// `.formel-display { display: block; margin: 1em auto; max-width: 100%; height: auto }`.
+    /// Screen readers read its title, the formula spoken, as math.
+    ///
+    /// Both are wrapped in `<span class="formel">`, and the MathML goes in a
+    /// `<span class="formel-source" aria-hidden="true">` that is hidden visually: search engines,
+    /// scrapers and the page's own scripts still find it. It is copied in as it is, so `mathml`
+    /// has to be trusted markup. [`Rendering::inline_svg`] is the `<svg>` alone.
     pub fn render_inline(&self, mathml: &str) -> Result<String, JsError> {
-        let document = self.parse(mathml)?;
-        let typeset = formel::layout(&document, &self.font, self.options());
-        let root = document.root().expect("checked in parse");
-        let display = document.attribute(root, "display") == Some("block");
-        Ok(self.inline_svg(mathml, &document, &typeset.layouts, display))
+        self.render_inline_inner(mathml)
     }
 
     /// Converts LaTeX (without surrounding `$`) and renders it with
-    /// [`render_inline`](Self::render_inline): an `<svg>` element ready for an HTML document.
+    /// [`render_inline`](Self::render_inline). The hidden MathML keeps the LaTeX in an
+    /// `<annotation encoding="application/x-tex">`.
     pub fn render_latex_inline(&self, latex: &str, display: bool) -> Result<String, JsError> {
         self.render_inline(&latex_to_mathml(latex, display)?)
     }
@@ -282,26 +288,49 @@ impl MathRenderer {
         authored_alt_text(mathml).unwrap_or_else(|| speech::speak_document(document, root))
     }
 
+    fn render_inline_inner(&self, mathml: &str) -> Result<String, JsError> {
+        let document = self.parse(mathml)?;
+        let typeset = formel::layout(&document, &self.font, self.options());
+        let root = document.root().expect("checked in parse");
+        let display = document.attribute(root, "display") == Some("block");
+        // a fragment is wrapped, as the parser does, so that the page gets a `<math>` element
+        let mathml = mathml.trim();
+        let source = if mathml.starts_with("<math") {
+            mathml.to_owned()
+        } else {
+            format!("<math>{mathml}</math>")
+        };
+        let inline = svg_renderer::Inline {
+            display,
+            source: Some(&source),
+            ..self.inline()
+        };
+        Ok(self.inline_svg(mathml, &document, &typeset.layouts, inline))
+    }
+
+    /// An inline formula at the size of the layout from [`options`](Self::options).
+    fn inline(&self) -> svg_renderer::Inline<'static> {
+        use formel::host::MathFont;
+
+        svg_renderer::Inline::new(self.font.units_per_em() as f32)
+    }
+
     fn inline_svg(
         &self,
         mathml: &str,
         document: &formel::standalone::MathDocument,
         layouts: &std::collections::HashMap<formel::standalone::NodeId, formel::host::NodeLayout>,
-        display: bool,
+        inline: svg_renderer::Inline<'_>,
     ) -> String {
         use formel::host::MathFont;
 
-        let units_per_em = self.font.units_per_em() as f32;
         let alt = self.alt(mathml, document);
         svg_renderer::render_inline_to_string(
             document,
             layouts,
             &self.font,
-            units_per_em,
-            svg_renderer::Inline {
-                display,
-                ..svg_renderer::Inline::new(units_per_em)
-            },
+            self.font.units_per_em() as f32,
+            inline,
             svg_renderer::A11y::titled(&alt),
         )
     }
@@ -324,7 +353,7 @@ impl MathRenderer {
         let view = svg_renderer::view_box(root_layout, flags.margin);
         let alt = self.alt(mathml, &document);
         // placed inline whatever the markup says: `inlineHtml` makes it a block on request
-        let inline_svg = self.inline_svg(mathml, &document, &typeset.layouts, false);
+        let inline_svg = self.inline_svg(mathml, &document, &typeset.layouts, self.inline());
         let svg = svg_renderer::render_to_string_with(
             &document,
             &typeset.layouts,
@@ -447,21 +476,47 @@ mod tests {
         let inline = r
             .render_latex_inline("\\frac{a}{b}", false)
             .unwrap_or_else(|_| panic!("render failed"));
+        let inline = inline
+            .strip_prefix("<span class=\"formel\">")
+            .unwrap_or_else(|| panic!("{inline}"));
         let open = &inline[..inline.find('>').unwrap()];
         assert!(open.starts_with("<svg"), "{open}");
+        assert!(open.contains("role=\"math\""), "{open}");
         assert!(open.contains("viewBox=\"0 0 "), "{open}");
         assert!(open.contains("overflow=\"visible\""), "{open}");
         assert!(open.contains("style=\"vertical-align:-0."), "{open}");
         assert!(open.contains("em\" "), "sized in em: {open}");
         assert!(inline.contains("fill=\"currentColor\""));
         assert!(inline.contains("<title>"), "{inline}");
+        // the MathML follows, hidden, with the LaTeX in it
+        let source = inline.split("</svg>").nth(1).unwrap();
+        assert!(
+            source.starts_with("<span class=\"formel-source\" aria-hidden=\"true\""),
+            "{source}"
+        );
+        assert!(source.contains("<math"), "{source}");
+        assert!(
+            source.contains("<annotation encoding=\"application/x-tex\">\\frac{a}{b}</annotation>"),
+            "{source}"
+        );
 
         let block = r
             .render_latex_inline("\\frac{a}{b}", true)
             .unwrap_or_else(|_| panic!("render failed"));
+        let open = &block[..block.find("<title>").unwrap()];
         assert!(
-            block.contains("style=\"display:block;margin:1em auto\""),
+            open.starts_with("<span class=\"formel\"><svg class=\"formel-display\" "),
             "{block}"
+        );
+        assert!(!open.contains("style="), "placed by the page: {open}");
+
+        // a fragment comes back as a <math> element
+        let fragment = r
+            .render_inline("<mi>x</mi>")
+            .unwrap_or_else(|_| panic!("render failed"));
+        assert!(
+            fragment.contains("\"><math><mi>x</mi></math></span></span>"),
+            "{fragment}"
         );
 
         // the rendering carries the same element, placed inline

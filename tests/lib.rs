@@ -725,16 +725,59 @@ fn inline_svg_sits_on_the_baseline_in_the_text_colour() {
         assert!(svg.contains("fill=\"currentColor\""), "{svg}");
         assert!(!svg.contains("\"black\""), "{svg}");
         assert!(svg.contains("<title>a over b</title>"), "{svg}");
+        assert!(open.contains("role=\"math\""), "{open}");
 
         let block = render(Inline {
             display: true,
             color: "#336699",
             ..Inline::new(upem)
         });
-        assert!(
-            block.contains("style=\"display:block;margin:1em auto\""),
-            "{block}"
-        );
+        let open = &block[..block.find('>').unwrap()];
+        assert!(open.contains("class=\"formel-display\""), "{open}");
+        assert!(!open.contains("style="), "placed by the page: {open}");
         assert!(block.contains("fill=\"#336699\""), "{block}");
+    })
+}
+
+/// The source MathML follows the picture, hidden from sight and from screen readers.
+#[cfg(feature = "svg")]
+#[test]
+fn inline_svg_keeps_the_source() {
+    use formel::svg_renderer::{self, A11y, Inline};
+
+    TEST_FONT.with(|font| {
+        let upem = font.units_per_em() as f32;
+        let source = "<math><msup><mi>x</mi><mn>2</mn></msup></math>";
+        let doc = mathmlparser::parse(source.as_bytes()).unwrap();
+        let typeset = formel::layout(
+            &doc,
+            font,
+            StyleOptions {
+                font_size: upem,
+                ..Default::default()
+            },
+        );
+        let html = svg_renderer::render_inline_to_string(
+            &doc,
+            &typeset.layouts,
+            font,
+            upem,
+            Inline {
+                source: Some(source),
+                ..Inline::new(upem)
+            },
+            A11y::titled("x squared"),
+        );
+        assert!(html.starts_with("<span class=\"formel\"><svg "), "{html}");
+        let hidden = html.split("</svg>").nth(1).unwrap();
+        assert!(
+            hidden.starts_with("<span class=\"formel-source\" aria-hidden=\"true\" style=\""),
+            "{hidden}"
+        );
+        assert!(hidden.contains("clip-path:inset(50%)"), "{hidden}");
+        assert!(
+            hidden.ends_with(&format!("\">{source}</span></span>")),
+            "{hidden}"
+        );
     })
 }
