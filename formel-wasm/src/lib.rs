@@ -5,7 +5,9 @@
 //! await init();
 //! const font = new Uint8Array(await (await fetch("font.otf")).arrayBuffer());
 //! const renderer = new MathRenderer(font);
-//! container.innerHTML = renderer.render_svg("<math><mi>x</mi></math>");
+//! // an <svg> element for the page, on the text baseline, in the text colour
+//! container.innerHTML = renderer.render_latex_inline("\\frac{a}{b}", false);
+//! container.innerHTML = renderer.render_inline("<math><mi>x</mi></math>");
 //! ```
 
 use formel::host::{CompositeFont, CompositeFontError, FontFace, FontFeatures, UnicodeRanges};
@@ -20,9 +22,14 @@ use wasm_bindgen::prelude::*;
 
 /// The result of [`MathRenderer::render`]: the SVG and where the baseline is in it.
 ///
-/// All lengths are in font design units (see [`MathRenderer::units_per_em`]) and describe the
-/// SVG's `viewBox`, margin included. Dividing by `units_per_em` gives em of the font, which is
-/// what you need to size an inline image next to text and align it on the baseline.
+/// All lengths are in font design units (see [`MathRenderer::units_per_em`]). Dividing by
+/// `units_per_em` gives em of the font, which is what CSS wants.
+///
+/// The SVG is fitted to the formula's ink with a small margin, so that it works as a file or an
+/// `<img>`, which cannot paint outside their own box; `width`, `height` and `baseline` describe
+/// that image. The formula itself takes less room in a line: its box (`box_*`) leaves out the
+/// margin and any ink overhanging it, such as the hook of an integral. Inline HTML should take
+/// exactly the box, which is what `inlineHtml` from `@manuel-rhdt/formel-wasm/dom` does.
 #[wasm_bindgen]
 pub struct Rendering {
     svg: String,
@@ -30,6 +37,9 @@ pub struct Rendering {
     width: f32,
     height: f32,
     baseline: f32,
+    inline_svg: String,
+    /// The formula's box within the viewBox: x, y, width, height.
+    formula_box: [f32; 4],
     units_per_em: u32,
 }
 
@@ -48,6 +58,14 @@ impl Rendering {
         self.alt.clone()
     }
 
+    /// The formula as an `<svg>` element for an HTML document: fitted to the formula's box, sized
+    /// in em, lowered onto the text baseline, painted in `currentColor`. `inlineHtml` scales and
+    /// recolours it; see [`MathRenderer::render_inline`].
+    #[wasm_bindgen(getter)]
+    pub fn inline_svg(&self) -> String {
+        self.inline_svg.clone()
+    }
+
     /// Width of the SVG's `viewBox`.
     #[wasm_bindgen(getter)]
     pub fn width(&self) -> f32 {
@@ -64,6 +82,30 @@ impl Rendering {
     #[wasm_bindgen(getter)]
     pub fn baseline(&self) -> f32 {
         self.baseline
+    }
+
+    /// Distance from the left edge of the SVG's `viewBox` to the formula's box.
+    #[wasm_bindgen(getter)]
+    pub fn box_x(&self) -> f32 {
+        self.formula_box[0]
+    }
+
+    /// Distance from the top edge of the SVG's `viewBox` to the formula's box.
+    #[wasm_bindgen(getter)]
+    pub fn box_y(&self) -> f32 {
+        self.formula_box[1]
+    }
+
+    /// Width of the formula's box: the room it takes in a line.
+    #[wasm_bindgen(getter)]
+    pub fn box_width(&self) -> f32 {
+        self.formula_box[2]
+    }
+
+    /// Height of the formula's box.
+    #[wasm_bindgen(getter)]
+    pub fn box_height(&self) -> f32 {
+        self.formula_box[3]
     }
 
     /// The font's design units per em. Dividing `width`, `height` or `baseline` by it gives em of
@@ -161,8 +203,30 @@ impl MathRenderer {
         self.font.units_per_em()
     }
 
-    /// Renders a MathML string (a `<math>` element or a fragment with one root) to an SVG
-    /// string. The SVG is sized in font design units, so scale it with CSS (`height: 2em`).
+    /// Renders MathML to an `<svg>` element that goes into an HTML document as it is.
+    ///
+    /// The element takes exactly the room the layout gave the formula (no margin; ink overhanging
+    /// the formula's box is drawn outside it), is sized in em of the surrounding text (set
+    /// `font-size` on it to scale it), and is painted in `currentColor`. An inline formula sits on
+    /// the text baseline; one with `display="block"` becomes a centred block.
+    pub fn render_inline(&self, mathml: &str) -> Result<String, JsError> {
+        let document = self.parse(mathml)?;
+        let typeset = formel::layout(&document, &self.font, self.options());
+        let root = document.root().expect("checked in parse");
+        let display = document.attribute(root, "display") == Some("block");
+        Ok(self.inline_svg(mathml, &document, &typeset.layouts, display))
+    }
+
+    /// Converts LaTeX (without surrounding `$`) and renders it with
+    /// [`render_inline`](Self::render_inline): an `<svg>` element ready for an HTML document.
+    pub fn render_latex_inline(&self, latex: &str, display: bool) -> Result<String, JsError> {
+        self.render_inline(&latex_to_mathml(latex, display)?)
+    }
+
+    /// Renders a MathML string (a `<math>` element or a fragment with one root) to an SVG image:
+    /// fitted to the formula's ink with a small margin, for a file or an `<img>`. Its `viewBox` is
+    /// in font design units and its size in em. To put a formula into an HTML document, use
+    /// [`render_inline`](Self::render_inline) instead, which also aligns it to the text.
     pub fn render_svg(&self, mathml: &str) -> Result<String, JsError> {
         Ok(self.render_inner(mathml, false)?.svg)
     }
@@ -190,24 +254,64 @@ impl MathRenderer {
 }
 
 impl MathRenderer {
-    fn render_inner(&self, mathml: &str, debug: bool) -> Result<Rendering, JsError> {
-        use formel::host::MathFont;
-
+    /// Parses MathML, rejecting an empty document.
+    fn parse(&self, mathml: &str) -> Result<formel::standalone::MathDocument, JsError> {
         let document = mathmlparser::parse(mathml.as_bytes())
             .map_err(|e| JsError::new(&format!("could not parse MathML: {e}")))?;
         if document.root().is_none() {
             return Err(JsError::new("the MathML document is empty"));
         }
+        Ok(document)
+    }
 
-        // A font size of one em per font unit makes px equal font units. As in MathML Core
-        // (`math { math-style: compact }`), `<math>` is inline unless it has `display="block"`.
-        let units_per_em = self.font.units_per_em() as f32;
-        let options = StyleOptions {
-            font_size: units_per_em,
+    /// Layout at a font size of one em per font unit, so that px are font units. As in MathML Core
+    /// (`math { math-style: compact }`), `<math>` is inline unless it has `display="block"`.
+    fn options(&self) -> StyleOptions {
+        use formel::host::MathFont;
+
+        StyleOptions {
+            font_size: self.font.units_per_em() as f32,
             math_style: formel::host::MathStyle::Compact,
             font_features: self.font_features,
-        };
-        let typeset = formel::layout(&document, &self.font, options);
+        }
+    }
+
+    /// The accessible name: the author's own text, else the formula read aloud.
+    fn alt(&self, mathml: &str, document: &formel::standalone::MathDocument) -> String {
+        let root = document.root().expect("checked in parse");
+        authored_alt_text(mathml).unwrap_or_else(|| speech::speak_document(document, root))
+    }
+
+    fn inline_svg(
+        &self,
+        mathml: &str,
+        document: &formel::standalone::MathDocument,
+        layouts: &std::collections::HashMap<formel::standalone::NodeId, formel::host::NodeLayout>,
+        display: bool,
+    ) -> String {
+        use formel::host::MathFont;
+
+        let units_per_em = self.font.units_per_em() as f32;
+        let alt = self.alt(mathml, document);
+        svg_renderer::render_inline_to_string(
+            document,
+            layouts,
+            &self.font,
+            units_per_em,
+            svg_renderer::Inline {
+                display,
+                ..svg_renderer::Inline::new(units_per_em)
+            },
+            svg_renderer::A11y::titled(&alt),
+        )
+    }
+
+    fn render_inner(&self, mathml: &str, debug: bool) -> Result<Rendering, JsError> {
+        use formel::host::MathFont;
+
+        let document = self.parse(mathml)?;
+        let typeset = formel::layout(&document, &self.font, self.options());
+        let units_per_em = self.font.units_per_em() as f32;
         let flags = svg_renderer::Flags {
             show_logical_bounds: debug,
             // the layout is in font units here (font_size = units_per_em), so an em is that
@@ -218,8 +322,9 @@ impl MathRenderer {
         let root = document.root().expect("checked above");
         let root_layout = &typeset.layouts[&root];
         let view = svg_renderer::view_box(root_layout, flags.margin);
-        let alt =
-            authored_alt_text(mathml).unwrap_or_else(|| speech::speak_document(&document, root));
+        let alt = self.alt(mathml, &document);
+        // placed inline whatever the markup says: `inlineHtml` makes it a block on request
+        let inline_svg = self.inline_svg(mathml, &document, &typeset.layouts, false);
         let svg = svg_renderer::render_to_string_with(
             &document,
             &typeset.layouts,
@@ -234,6 +339,14 @@ impl MathRenderer {
             width: view.size.width,
             height: view.size.height,
             baseline: root_layout.baseline - view.origin.y,
+            inline_svg,
+            // the root's box is at (0, 0) in the layout's coordinates
+            formula_box: [
+                -view.origin.x,
+                -view.origin.y,
+                root_layout.size.width,
+                root_layout.size.height,
+            ],
             units_per_em: units_per_em as u32,
         })
     }
@@ -308,6 +421,62 @@ mod tests {
         assert!(svg.starts_with("<svg"), "{svg}");
         assert!(svg.contains("<path"), "glyph outlines expected");
         assert!(svg.contains("<rect"), "fraction rule expected");
+    }
+
+    /// The formula's box is what the layout gave the root: inside the image, apart from the margin
+    /// and the ink overhanging it.
+    #[test]
+    fn formula_box_leaves_out_margin_and_overhang() {
+        let r = renderer();
+        let margin = svg_renderer::DEFAULT_MARGIN_EM * r.units_per_em() as f32;
+        let f = r
+            .render("<math><mi>f</mi></math>", false)
+            .unwrap_or_else(|_| panic!("render failed"));
+        assert!((f.box_y() - margin).abs() < 1e-3);
+        assert!((f.height() - f.box_height() - 2.0 * margin).abs() < 1e-3);
+        assert!(f.box_x() >= margin - 1e-3);
+        // italic f overhangs its box, so the image is wider than box and margins
+        assert!(f.width() - f.box_width() > 2.0 * margin + 1.0);
+    }
+
+    /// The inline SVG goes into HTML as it is: fitted to the box, on the baseline or a block as
+    /// the markup says, in the text colour, named.
+    #[test]
+    fn inline_svg_is_ready_for_html() {
+        let r = renderer();
+        let inline = r
+            .render_latex_inline("\\frac{a}{b}", false)
+            .unwrap_or_else(|_| panic!("render failed"));
+        let open = &inline[..inline.find('>').unwrap()];
+        assert!(open.starts_with("<svg"), "{open}");
+        assert!(open.contains("viewBox=\"0 0 "), "{open}");
+        assert!(open.contains("overflow=\"visible\""), "{open}");
+        assert!(open.contains("style=\"vertical-align:-0."), "{open}");
+        assert!(open.contains("em\" "), "sized in em: {open}");
+        assert!(inline.contains("fill=\"currentColor\""));
+        assert!(inline.contains("<title>"), "{inline}");
+
+        let block = r
+            .render_latex_inline("\\frac{a}{b}", true)
+            .unwrap_or_else(|_| panic!("render failed"));
+        assert!(
+            block.contains("style=\"display:block;margin:1em auto\""),
+            "{block}"
+        );
+
+        // the rendering carries the same element, placed inline
+        let rendering = r
+            .render("<math><mfrac><mi>a</mi><mi>b</mi></mfrac></math>", false)
+            .unwrap_or_else(|_| panic!("render failed"));
+        let size = format!(
+            "height=\"{:.3}em\"",
+            rendering.box_height() / r.units_per_em() as f32
+        );
+        assert!(
+            rendering.inline_svg().contains(&size),
+            "{}",
+            rendering.inline_svg()
+        );
     }
 
     #[test]

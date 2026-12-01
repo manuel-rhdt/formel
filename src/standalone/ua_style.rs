@@ -4,8 +4,7 @@
 use super::{MathDocument, NodeId, StyleOptions};
 use crate::host::{
     Edges, MathComputedStyle, MathElement, MathFont, MathShift, MathStyle,
-    parse_font_feature_settings, parse_math_length,
-    script_scale_factor,
+    parse_font_feature_settings, parse_math_length, script_scale_factor,
 };
 use crate::host::{TokenText, script_is_accent, token_text};
 use crate::unicode_math::Family;
@@ -153,7 +152,10 @@ impl<'a, F: MathFont> Resolver<'a, F> {
             //   mtable[displaystyle="true" i] > mtr:not(:first-child) > mtd { padding-top: 0.2em }
             //   mtable[displaystyle="true" i] > mtr:not(:last-child) > mtd { padding-bottom: 0.2em }
             if let Some((row, _)) = parent
-                && matches!(doc.node(row).element, MathElement::Mtr | MathElement::Mlabeledtr)
+                && matches!(
+                    doc.node(row).element,
+                    MathElement::Mtr | MathElement::Mlabeledtr
+                )
                 && let Some(table) = self.parents[row]
                 && doc.node(table).element == MathElement::Mtable
                 && doc
@@ -176,7 +178,9 @@ impl<'a, F: MathFont> Resolver<'a, F> {
         }
 
         if element.is_token() {
-            let variant = doc.attribute(node, "mathvariant").and_then(Family::from_mathvariant);
+            let variant = doc
+                .attribute(node, "mathvariant")
+                .and_then(Family::from_mathvariant);
             if let Some(text) = doc.node(node).text.as_deref() {
                 let TokenText { text, dotless } = token_text(element, text, variant);
                 // Unicode has a dotless i and j only in italic: in any other family (bold, say)
@@ -256,9 +260,10 @@ impl<'a, F: MathFont> Resolver<'a, F> {
             MathElement::Msub | MathElement::Msubsup => index == 1,
             MathElement::Mmultiscripts => {
                 // Scripts come in (sub, sup) pairs, before and after <mprescripts/>.
-                let prescripts = node.children.iter().position(|&c| {
-                    self.document.node(c).element == MathElement::Mprescripts
-                });
+                let prescripts = node
+                    .children
+                    .iter()
+                    .position(|&c| self.document.node(c).element == MathElement::Mprescripts);
                 match prescripts {
                     Some(p) if index > p => (index - p) % 2 == 1,
                     _ => index % 2 == 1,
@@ -276,7 +281,10 @@ impl<'a, F: MathFont> Resolver<'a, F> {
 }
 
 /// The value of `property` in an inline `style` attribute (the last declaration wins).
-pub(super) fn inline_style_property<'a>(style_attribute: &'a str, property: &str) -> Option<&'a str> {
+pub(super) fn inline_style_property<'a>(
+    style_attribute: &'a str,
+    property: &str,
+) -> Option<&'a str> {
     style_attribute
         .split(';')
         .filter_map(|declaration| declaration.split_once(':'))
@@ -293,8 +301,15 @@ fn parse_math_depth(value: &str, parent_style: &MathComputedStyle) -> Option<i32
         return Some(parent_style.math_depth + i32::from(compact));
     }
     let lower = value.to_ascii_lowercase();
-    if let Some(argument) = lower.strip_prefix("add(").and_then(|rest| rest.strip_suffix(')')) {
-        return argument.trim().parse::<i32>().ok().map(|n| parent_style.math_depth + n);
+    if let Some(argument) = lower
+        .strip_prefix("add(")
+        .and_then(|rest| rest.strip_suffix(')'))
+    {
+        return argument
+            .trim()
+            .parse::<i32>()
+            .ok()
+            .map(|n| parent_style.math_depth + n);
     }
     value.parse::<i32>().ok()
 }
@@ -320,10 +335,30 @@ fn apply_inline_padding(style: &mut MathComputedStyle, inline: &str) {
             "padding" => {
                 let values: Vec<f32> = value.split_whitespace().filter_map(length).collect();
                 padding = match values.as_slice() {
-                    [all] => Edges { top: *all, right: *all, bottom: *all, left: *all },
-                    [v, h] => Edges { top: *v, right: *h, bottom: *v, left: *h },
-                    [t, h, b] => Edges { top: *t, right: *h, bottom: *b, left: *h },
-                    [t, r, b, l] => Edges { top: *t, right: *r, bottom: *b, left: *l },
+                    [all] => Edges {
+                        top: *all,
+                        right: *all,
+                        bottom: *all,
+                        left: *all,
+                    },
+                    [v, h] => Edges {
+                        top: *v,
+                        right: *h,
+                        bottom: *v,
+                        left: *h,
+                    },
+                    [t, h, b] => Edges {
+                        top: *t,
+                        right: *h,
+                        bottom: *b,
+                        left: *h,
+                    },
+                    [t, r, b, l] => Edges {
+                        top: *t,
+                        right: *r,
+                        bottom: *b,
+                        left: *l,
+                    },
                     _ => padding,
                 };
             }

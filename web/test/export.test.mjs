@@ -10,6 +10,10 @@ import { deflateSync, crc32 as zlibCrc32 } from "node:zlib";
 const RAW = '<svg viewBox="-10 -10 200 100" xmlns="http://www.w3.org/2000/svg">\n' +
   '<g fill="black" stroke="none"><path d="M0 0"/></g>\n</svg>';
 
+// What the renderer writes for HTML: fitted to the box, in em, on the baseline, in the text colour.
+const INLINE = '<svg height="1em" overflow="visible" style="vertical-align:-0.2em" viewBox="0 0 2000 1000" ' +
+  'width="2em"><g fill="currentColor" stroke="none"><path d="M0 0"/></g></svg>';
+
 test("escapeXml escapes markup characters", () => {
   assert.equal(escapeXml(`a<b>&"c"`), "a&lt;b&gt;&amp;&quot;c&quot;");
 });
@@ -85,29 +89,30 @@ test("base64 handles large inputs without overflowing the stack", () => {
 
 test("inline snippets sit on the baseline", () => {
   const s = snippets({
-    svg: RAW, alt: 'E = mc^2 "quoted"', display: false,
+    inlineSvg: INLINE, imgSvg: RAW, alt: 'E = mc^2 "quoted"', display: false,
     width: 2000, height: 1000, baseline: 800, unitsPerEm: 1000,
   });
   // 1000 units = 1em; 200 units below the baseline = 0.2em
   assert.ok(s.img.includes("height:1em;vertical-align:-0.2em"), s.img);
   assert.ok(s.img.includes('alt="E = mc^2 &quot;quoted&quot;"'), s.img);
   assert.ok(s.img.startsWith('<img src="data:image/svg+xml,%3Csvg '), s.img);
-  assert.ok(s.svg.includes('width="2em" height="1em" style="vertical-align:-0.2em"'), s.svg);
+  // the renderer's inline svg is already placed
+  assert.equal(s.svg, INLINE);
 });
 
 test("display snippets are centered blocks", () => {
   const s = snippets({
-    svg: RAW, alt: "x", display: true, width: 3000, height: 1500, baseline: 1000, unitsPerEm: 1000,
+    inlineSvg: INLINE, imgSvg: RAW, alt: "x", display: true, width: 3000, height: 1500, baseline: 1000, unitsPerEm: 1000,
   });
   assert.ok(s.img.includes("display:block;margin:1em auto"), s.img);
   assert.ok(!s.img.includes("vertical-align"), s.img);
-  assert.ok(s.svg.includes("display:block;margin:1em auto"), s.svg);
+  assert.ok(s.svg.includes('style="display:block;margin:1em auto"'), s.svg);
+  assert.ok(!s.svg.includes("vertical-align"), s.svg);
 });
 
-test("the img snippet can use another SVG than the inline one", () => {
-  const inline = RAW.replace('"black"', '"currentColor"');
+test("the img snippet uses the image, the svg snippet the inline element", () => {
   const s = snippets({
-    svg: inline, imgSvg: RAW, mathml: "<math/>", alt: "x", display: false,
+    inlineSvg: INLINE, imgSvg: RAW, mathml: "<math/>", alt: "x", display: false,
     width: 1000, height: 1000, baseline: 800, unitsPerEm: 1000,
   });
   assert.ok(s.svg.includes('fill="currentColor"'));

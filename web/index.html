@@ -729,7 +729,8 @@ function render() {
   try {
     const r = renderer.render(mathml, false);
     rendering = {
-      svg: r.svg, width: r.width, height: r.height, baseline: r.baseline, unitsPerEm: renderer.units_per_em(),
+      svg: r.svg, inlineSvg: r.inline_svg, width: r.width, height: r.height, baseline: r.baseline, unitsPerEm: renderer.units_per_em(),
+      boxX: r.box_x, boxY: r.box_y, boxWidth: r.box_width, boxHeight: r.box_height,
       mathml, alt: altText(r.alt), display: isDisplay(mathml),
     };
     r.free();
@@ -818,7 +819,7 @@ function updateSnippet() {
   // <math> inside <svg> is parsed as foreign content, and the MathML has its own snippet.
   const { fg, bg } = colors();
   const s = snippets({
-    svg: styleSvg(rendering.svg, { fg: inlineColor(), bg, alt: rendering.alt }),
+    inlineSvg: styleSvg(rendering.inlineSvg.replaceAll('"currentColor"', `"${inlineColor()}"`), { bg, alt: rendering.alt }),
     imgSvg: styleSvg(rendering.svg, { fg, bg, alt: rendering.alt }),
     mathml: $("mathml").textContent,
     alt: rendering.alt,
@@ -826,6 +827,10 @@ function updateSnippet() {
     width: rendering.width,
     height: rendering.height,
     baseline: rendering.baseline,
+    boxX: rendering.boxX,
+    boxY: rendering.boxY,
+    boxWidth: rendering.boxWidth,
+    boxHeight: rendering.boxHeight,
     unitsPerEm: rendering.unitsPerEm,
   });
   $("snippet").value = s[kind];

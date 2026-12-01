@@ -1,19 +1,14 @@
-
-
-
 use std::borrow::Cow;
 use std::fs::File;
 use std::io;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
 
-
-
-use formel::mathmlparser;
-use formel::svg_renderer;
 use formel::host::MathFont;
+use formel::mathmlparser;
 use formel::shaper::Shaper;
 use formel::standalone::StyleOptions;
+use formel::svg_renderer;
 
 use docopt::Docopt;
 
@@ -135,6 +130,7 @@ fn main() {
                 show_logical_bounds: args.flag_show_logical_bounds,
                 margin: svg_renderer::DEFAULT_MARGIN_EM * units_per_em,
                 font_size: Some(units_per_em),
+                fit: svg_renderer::Fit::Ink,
             };
 
             svg_renderer::render(

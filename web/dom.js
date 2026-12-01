@@ -115,6 +115,18 @@ function withSize(svg, width, height) {
 }
 
 /**
+ * The formula's box in a rendering, in font units: where it sits in the SVG's `viewBox` (`x`, `y`)
+ * and its size. It is the room the formula takes in a line; the image around it adds a margin and
+ * the ink that overhangs the box. Renderings without the box fields fall back to the whole image.
+ */
+function formulaBox({ width, height, boxX, boxY, boxWidth, boxHeight }) {
+  if (![boxX, boxY, boxWidth, boxHeight].every(Number.isFinite)) {
+    return { x: 0, y: 0, width, height };
+  }
+  return { x: boxX, y: boxY, width: boxWidth, height: boxHeight };
+}
+
+/**
  * Gives the SVG an absolute size, so that it works on its own (the renderer's SVG only has a
  * `viewBox`). `pxPerEm` is the size of one em of the font; `unitsPerEm` converts font units.
  */
@@ -242,33 +254,68 @@ export function svgDataUriEncoded(svg) {
 }
 
 /**
+ * The inline `<svg>` of a rendering (`Rendering.inline_svg`), painted in `color` and, with
+ * `display`, made a centred block. The renderer has already fitted it to the formula's box, sized
+ * it in em and lowered it onto the baseline; `extraStyle` is put in front of its own style.
+ */
+function placeInline(inlineSvg, { color = "currentColor", display = false, extraStyle = "" } = {}) {
+  let svg = String(inlineSvg);
+  if (color !== "currentColor") svg = svg.replaceAll('"currentColor"', `"${escapeXml(color)}"`);
+  const open = svg.match(/^<svg\b[^>]*>/);
+  if (!open || (!display && !extraStyle)) return svg;
+  const own = open[0].match(/\sstyle="([^"]*)"/);
+  const style = extraStyle + (display ? "display:block;margin:1em auto" : own ? own[1] : "");
+  const tag = open[0].replace(/\sstyle="[^"]*"/, "").replace(/^<svg/, `<svg style="${style}"`);
+  return tag + svg.slice(open[0].length);
+}
+
+/**
  * Snippets for embedding a rendering in a web page.
  *
  * @param {object} p
- * @param {string} p.svg        SVG for inline use (see `styleSvg`); it may paint with `currentColor`
- * @param {string} [p.imgSvg]   SVG for an `<img>`, which cannot inherit the text color; defaults to `svg`
+ * @param {string} p.inlineSvg  the rendering's `inline_svg`, possibly through `styleSvg`; it paints
+ *                              with `currentColor` unless recoloured
+ * @param {string} p.imgSvg     the rendering's `svg` for an `<img>`, which cannot inherit the text
+ *                              color, so give it a colour with `styleSvg`
  * @param {string} [p.mathml]   the formula's MathML, offered as-is for browsers that render it natively
  * @param {string} p.alt        alternative text
  * @param {boolean} p.display   block formula (centered) rather than inline
  * @param {number} p.width      viewBox width in font units
  * @param {number} p.height     viewBox height in font units
  * @param {number} p.baseline   distance from the top of the viewBox to the baseline
+ * @param {number} [p.boxX]     the formula's box in the viewBox (`Rendering.box_x` and so on)
+ * @param {number} [p.boxY]
+ * @param {number} [p.boxWidth]
+ * @param {number} [p.boxHeight]
  * @param {number} p.unitsPerEm font units per em
  *
- * Sizes are in em, so the formula is as big as the surrounding text. For inline formulas the
- * image is shifted down by the part of the box below the baseline, so it lines up with the text.
+ * Sizes are in em, so the formula is as big as the surrounding text. An inline formula takes
+ * exactly the room of its box: the `<svg>` is made so by the renderer, and the `<img>`, which
+ * cannot paint outside itself, gives the margin and the overhanging ink back with negative
+ * margins. Either sits on the text baseline.
  */
-export function snippets({ svg, imgSvg = svg, mathml = "", alt, display, width, height, baseline, unitsPerEm }) {
-  const w = em(width / unitsPerEm);
-  const h = em(height / unitsPerEm);
-  const below = em((height - baseline) / unitsPerEm);
+export function snippets({
+  inlineSvg, imgSvg, mathml = "", alt, display, width, height, baseline, unitsPerEm,
+  boxX, boxY, boxWidth, boxHeight,
+}) {
+  const box = formulaBox({ width, height, boxX, boxY, boxWidth, boxHeight });
+  const units = (v) => em(v / unitsPerEm);
+  // a CSS length rather than `-${…}`, which would write `--` for a formula above the baseline
+  const lowered = units(-(box.height - (baseline - box.y)));
   const attrAlt = escapeXml(oneLine(alt));
-  const position = display ? "display:block;margin:1em auto" : `vertical-align:-${below}`;
+
+  // the image is larger than the box by these amounts on each side
+  const top = box.y;
+  const bottom = height - box.y - box.height;
+  const left = box.x;
+  const right = width - box.x - box.width;
+  const imgPosition = display
+    ? `display:block;margin:${units(unitsPerEm - top)} auto ${units(unitsPerEm - bottom)}`
+    : `vertical-align:${lowered};margin:${[top, right, bottom, left].map((v) => (v ? `-${units(v)}` : "0")).join(" ")}`;
 
   return {
-    // inline <svg> needs explicit sizes, otherwise browsers default to 300x150
-    svg: withSize(svg, w, h).replace(/(height="[^"]*")/, `$1 style="${position}"`),
-    img: `<img src="${svgDataUriEncoded(imgSvg)}" alt="${attrAlt}" style="height:${h};${position}">`,
+    svg: placeInline(inlineSvg, { display }),
+    img: `<img src="${svgDataUriEncoded(imgSvg)}" alt="${attrAlt}" style="height:${units(height)};${imgPosition}">`,
     mathml,
   };
 }
@@ -282,7 +329,10 @@ const CSS_LENGTH = /^([\d.]+(?:e[-+]?\d+)?)\s*(em|rem|px|pt|pc|ex|ch|vw|vh|vmin|
  * `size` is one em of the formula: `"1.2em"` for a formula a fifth larger than the text it sits
  * in, `"18px"` for an absolute one, a bare number meaning px. The formula sits on the line's
  * baseline, so `element.innerHTML = inlineHtml(rendering)` is all an inline formula needs; with
- * `display: true` it becomes a centred block instead.
+ * `display: true` it becomes a centred block instead. The element is the renderer's
+ * `inline_svg`: it takes exactly the formula's box, and ink overhanging the box (the hook of an
+ * integral) is drawn outside the element rather than widening it. `size` becomes its `font-size`,
+ * since its width, height and baseline shift are all in em of that.
  *
  * `color` defaults to `currentColor`, so the formula takes the page's text colour.
  *
@@ -301,19 +351,12 @@ export function inlineHtml(
   }
   const value = Number(match[1]);
   const unit = match[2] ?? "em";
-  const upem = rendering.units_per_em;
-  if (!(upem > 0)) {
-    throw new TypeError("inlineHtml: the rendering needs units_per_em");
+  if (typeof rendering.inline_svg !== "string") {
+    throw new TypeError("inlineHtml: the rendering needs inline_svg");
   }
-
-  const scale = (units) => Number(((units * value) / upem).toFixed(3));
-  const width = `${scale(rendering.width)}${unit}`;
-  const height = `${scale(rendering.height)}${unit}`;
-  const below = scale(rendering.height - rendering.baseline);
-  const position = display ? "display:block;margin:1em auto" : `vertical-align:${-below}${unit}`;
-
-  const styled = styleSvg(rendering.svg, { fg: color, alt });
-  return withSize(styled, width, height).replace(/(height="[^"]*")/, `$1 style="${position}"`);
+  // The element is sized in em of its own font size, so scaling it is setting that.
+  const scaled = value === 1 && unit === "em" ? "" : `font-size:${value}${unit};`;
+  return placeInline(styleSvg(rendering.inline_svg, { alt }), { color, display, extraStyle: scaled });
 }
 
 /**

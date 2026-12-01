@@ -137,7 +137,11 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 }
             }
             // before the name: a lone U+2061 follows it, else the child is the name
-            let name = if apply == child { i.checked_sub(1) } else { Some(i) };
+            let name = if apply == child {
+                i.checked_sub(1)
+            } else {
+                Some(i)
+            };
             if let Some(previous) = name.and_then(|name| name.checked_sub(1)) {
                 if self.tex_class(children[previous]).spaced_before_name() {
                     let name = name.expect("there is a child before the name");
@@ -211,7 +215,8 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         if prefix.is_some_and(|e| e.flags.intersects(Flags::LARGEOP | Flags::MOVABLE_LIMITS)) {
             return TexClass::Op;
         }
-        let is_fence = |e: Option<operator_dict::Entry>| e.is_some_and(|e| e.flags.contains(Flags::FENCE));
+        let is_fence =
+            |e: Option<operator_dict::Entry>| e.is_some_and(|e| e.flags.contains(Flags::FENCE));
         match explicit_form {
             Some(Form::Prefix) if is_fence(prefix) => return TexClass::Open,
             Some(Form::Postfix) if is_fence(entry(Form::Postfix)) => return TexClass::Close,

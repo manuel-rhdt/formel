@@ -1,12 +1,12 @@
 //! Scripts (`msub`, `msup`, `msubsup`, `mmultiscripts`) and limits/accents (`munder`,
 //! `mover`, `munderover`).
 
-use super::marks;
 use super::lbox::{LBox, Metrics};
+use super::marks;
 use super::{Box_, Ctx, Engine};
 use crate::host::{
-    CornerPosition, Form, MathComputedStyle, MathConstant, MathElement, MathLayoutHost,
-    MathShift, MathStyle,
+    CornerPosition, Form, MathComputedStyle, MathConstant, MathElement, MathLayoutHost, MathShift,
+    MathStyle,
 };
 
 impl<'t, T: MathLayoutHost> Engine<'t, T> {
@@ -35,7 +35,14 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         let script_ctx = Ctx::plain(Form::Postfix);
         let subscript = subscript.map(|s| self.layout_node(s, script_ctx));
         let superscript = superscript.map(|s| self.layout_node(s, script_ctx));
-        self.attach_scripts(node, nucleus, base_is_largeop, subscript, superscript, style)
+        self.attach_scripts(
+            node,
+            nucleus,
+            base_is_largeop,
+            subscript,
+            superscript,
+            style,
+        )
     }
 
     /// `<mmultiscripts>`: the base, followed by (subscript, superscript) pairs, optionally
@@ -111,7 +118,9 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         style: &MathComputedStyle,
     ) -> Box_<T> {
         let is_empty = |pairs: &Vec<(Option<Box_<T>>, Option<Box_<T>>)>| {
-            pairs.iter().all(|(sub, sup)| sub.is_none() && sup.is_none())
+            pairs
+                .iter()
+                .all(|(sub, sup)| sub.is_none() && sup.is_none())
         };
         if is_empty(&post) && is_empty(&pre) {
             return LBox::boxes(vec![nucleus]);
@@ -136,7 +145,9 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             } else {
                 nucleus.metrics.ascent - constant(MathConstant::SuperscriptBaselineDropMax)
             };
-            std_shift_up.max(min_shift_up).max(min_shift_from_baseline_drop)
+            std_shift_up
+                .max(min_shift_up)
+                .max(min_shift_from_baseline_drop)
         };
         let subscript_shift_down = |subscript: &Box_<T>, nucleus: &Box_<T>| {
             // As in TeX, a single-character nucleus doesn't constrain the shift by its depth
@@ -147,12 +158,16 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 nucleus.metrics.descent + constant(MathConstant::SubscriptBaselineDropMin)
             };
             let std_shift_down = constant(MathConstant::SubscriptShiftDown);
-            let min_shift_down =
-                subscript.metrics.ascent - constant(MathConstant::SubscriptTopMax);
-            std_shift_down.max(min_shift_down).max(min_shift_from_baseline_drop)
+            let min_shift_down = subscript.metrics.ascent - constant(MathConstant::SubscriptTopMax);
+            std_shift_down
+                .max(min_shift_down)
+                .max(min_shift_from_baseline_drop)
         };
 
-        let pair_shifts = |subscript: &Option<Box_<T>>, superscript: &Option<Box_<T>>| match (subscript, superscript) {
+        let pair_shifts = |subscript: &Option<Box_<T>>, superscript: &Option<Box_<T>>| match (
+            subscript,
+            superscript,
+        ) {
             (Some(sub), Some(sup)) => {
                 let mut super_shift = superscript_shift_up(sup, &nucleus);
                 let mut sub_shift = subscript_shift_down(sub, &nucleus);
@@ -231,7 +246,8 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                     );
                 } else {
                     script.origin.x = x;
-                    script.origin.y = nucleus.origin.y + if position.is_top() { -shift } else { shift };
+                    script.origin.y =
+                        nucleus.origin.y + if position.is_top() { -shift } else { shift };
                 }
                 placed.push(script);
             }
@@ -266,8 +282,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             (false, true) => nucleus.metrics.italic_correction,
             _ => 0.0,
         };
-        attachment.origin.x =
-            nucleus.origin.x + nucleus.metrics.advance + italic_correction + kern;
+        attachment.origin.x = nucleus.origin.x + nucleus.metrics.advance + italic_correction + kern;
         attachment.origin.y = nucleus.origin.y + if position.is_top() { -shift } else { shift };
     }
 
@@ -284,8 +299,10 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         } else {
             (nucleus.last_glyph(), attachment.first_glyph())
         };
-        let (Some((nucleus_glyph, nucleus_owner, _)), Some((attachment_glyph, attachment_owner, _))) =
-            (nucleus_glyph, attachment_glyph)
+        let (
+            Some((nucleus_glyph, nucleus_owner, _)),
+            Some((attachment_glyph, attachment_owner, _)),
+        ) = (nucleus_glyph, attachment_glyph)
         else {
             return 0.0;
         };
@@ -436,7 +453,9 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         let tex_accent_width = boxes[0]
             .as_ref()
             .filter(|base| !base.is_single_glyph())
-            .map_or(0.0, |base| base.metrics.advance + base.metrics.italic_correction);
+            .map_or(0.0, |base| {
+                base.metrics.advance + base.metrics.italic_correction
+            });
         let mut stretch_ctxs = [slots[0].1, slots[1].1, slots[2].1];
         for (i, slot) in slots.iter().enumerate() {
             let mut stretch = slot.1.stretch.unwrap_or_default();
@@ -445,14 +464,19 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             // in an `munderover` with a long underscript is the hat over `x`. The base was laid
             // out before the scripts (it is the first slot).
             stretch.width = match &boxes[0] {
-                Some(base) if slot.2 => {
-                    base.metrics.advance.max(ctx.stretch.map_or(0.0, |s| s.width))
-                }
+                Some(base) if slot.2 => base
+                    .metrics
+                    .advance
+                    .max(ctx.stretch.map_or(0.0, |s| s.width)),
                 _ => max_width,
             };
             stretch_ctxs[i] = Ctx {
                 stretch: Some(stretch),
-                tex_accent_width: if slot.1.accent_over { tex_accent_width } else { 0.0 },
+                tex_accent_width: if slot.1.accent_over {
+                    tex_accent_width
+                } else {
+                    0.0
+                },
                 ..slot.1
             };
             if is_stretchy(self, slot) {
@@ -543,8 +567,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 shift = constant(MathConstant::UpperLimitBaselineRiseMin) + nucleus.metrics.ascent;
             } else {
                 gap = constant(MathConstant::LowerLimitGapMin);
-                shift =
-                    constant(MathConstant::LowerLimitBaselineDropMin) + nucleus.metrics.descent;
+                shift = constant(MathConstant::LowerLimitBaselineDropMin) + nucleus.metrics.descent;
             }
         } else if nucleus_is_stretchy {
             if as_over {

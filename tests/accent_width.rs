@@ -43,7 +43,12 @@ fn accent_box_marked(
 
 /// The layouts of the base and the accent of an accent over or under `base`, in px at one em per
 /// font unit, both relative to the over or under element.
-fn accent_layouts(font: &Shaper, base: &str, accent: &str, under: bool) -> (NodeLayout, NodeLayout) {
+fn accent_layouts(
+    font: &Shaper,
+    base: &str,
+    accent: &str,
+    under: bool,
+) -> (NodeLayout, NodeLayout) {
     accent_layouts_marked(font, base, accent, under, true)
 }
 
@@ -82,7 +87,10 @@ fn accent_layouts_with_mark(
     let [base, accent] = document.node(mover).children[..] else {
         panic!("an mover has a base and an accent")
     };
-    (result.layouts[&base].clone(), result.layouts[&accent].clone())
+    (
+        result.layouts[&base].clone(),
+        result.layouts[&accent].clone(),
+    )
 }
 
 /// The rectangle that the layout paints (relative to its border box): the rule of a bar.
@@ -107,13 +115,19 @@ fn bases() -> Vec<(String, String)> {
         ("one letter".into(), "<mi>z</mi>".into()),
         ("two letters".into(), letters("AB")),
         ("four letters".into(), letters("ABABAB")),
-        ("more than the largest variant".into(), letters(&"AB".repeat(12))),
+        (
+            "more than the largest variant".into(),
+            letters(&"AB".repeat(12)),
+        ),
     ]
 }
 
 #[test]
 fn a_bar_over_a_base_is_a_rule_as_wide_as_the_base() {
-    for (name, font) in [("STIX Two Math", STIX), ("New Computer Modern Math", NEW_CM)] {
+    for (name, font) in [
+        ("STIX Two Math", STIX),
+        ("New Computer Modern Math", NEW_CM),
+    ] {
         let font = Shaper::from_static(font, 0).unwrap();
         for accent in ["\u{AF}", "\u{305}"] {
             for (what, base) in bases() {
@@ -143,20 +157,20 @@ fn a_bar_over_a_base_is_a_rule_as_wide_as_the_base() {
 /// the line came out through the base instead of above or below it.
 #[test]
 fn a_line_accent_without_stretchy_spans_its_base() {
-    for (name, data) in [("STIX Two Math", STIX), ("New Computer Modern Math", NEW_CM)] {
+    for (name, data) in [
+        ("STIX Two Math", STIX),
+        ("New Computer Modern Math", NEW_CM),
+    ] {
         let font = Shaper::from_static(data, 0).unwrap();
         for (accent, under) in [("\u{305}", false), ("\u{332}", true)] {
             for (what, base) in bases() {
                 let (base_layout, accent_layout) =
                     accent_layouts_marked(&font, &base, accent, under, false);
                 let (base_width, bar_width) = (base_layout.size.width, accent_layout.ink_width);
-                let rule = accent_layout
-                    .fragments
-                    .iter()
-                    .find_map(|f| match f {
-                        Fragment::Rule(rect) => Some(rect.size),
-                        _ => None,
-                    });
+                let rule = accent_layout.fragments.iter().find_map(|f| match f {
+                    Fragment::Rule(rect) => Some(rect.size),
+                    _ => None,
+                });
                 assert!(
                     (bar_width - base_width).abs() <= 1.0,
                     "{name}: a line ({accent:?}, under: {under}) without stretchy over {what}: \
@@ -214,9 +228,13 @@ fn paired_harpoons_use_mathml_core_accent_placement() {
     for harpoon in ["⇋", "⇌"] {
         for base in ["<mi>x</mi>", "<mi>A</mi>"] {
             let (base, accent) = accent_layouts(&font, base, harpoon, false);
-            let expected_bottom = base.location.y + base.baseline - base.baseline.max(accent_base_height);
+            let expected_bottom =
+                base.location.y + base.baseline - base.baseline.max(accent_base_height);
             let bottom = accent.location.y + accent.size.height;
-            assert!((bottom - expected_bottom).abs() < 0.01, "{harpoon}: {bottom} vs {expected_bottom}");
+            assert!(
+                (bottom - expected_bottom).abs() < 0.01,
+                "{harpoon}: {bottom} vs {expected_bottom}"
+            );
         }
     }
 }
@@ -234,12 +252,19 @@ fn an_overbrace_uses_the_compound_bases_trailing_italic_correction() {
         brace.fragments.as_slice(),
         [Fragment::Glyphs { glyphs, .. }] if glyphs.len() == 5
     ));
-    assert!((brace.ink_width - 4030.0).abs() < 3.0, "{}", brace.ink_width);
+    assert!(
+        (brace.ink_width - 4030.0).abs() < 3.0,
+        "{}",
+        brace.ink_width
+    );
 }
 
 #[test]
 fn an_arrow_over_a_base_fits_the_tex_stretch_target() {
-    for (name, font) in [("STIX Two Math", STIX), ("New Computer Modern Math", NEW_CM)] {
+    for (name, font) in [
+        ("STIX Two Math", STIX),
+        ("New Computer Modern Math", NEW_CM),
+    ] {
         let font = Shaper::from_static(font, 0).unwrap();
         for (what, base) in bases() {
             let (base_width, arrow_width) = accent_over(&font, &base, "\u{2192}");
@@ -269,7 +294,10 @@ fn an_arrow_over_a_base_fits_the_tex_stretch_target() {
 /// 47 to 55 units for a rule thickness of 68).
 #[test]
 fn a_bar_has_the_rule_thickness_of_the_font() {
-    for (name, data) in [("STIX Two Math", STIX), ("New Computer Modern Math", NEW_CM)] {
+    for (name, data) in [
+        ("STIX Two Math", STIX),
+        ("New Computer Modern Math", NEW_CM),
+    ] {
         let font = Shaper::from_static(data, 0).unwrap();
         for (accent, under, constant) in [
             ("\u{AF}", false, MathConstant::OverbarRuleThickness),
@@ -296,7 +324,10 @@ fn a_bar_has_the_rule_thickness_of_the_font() {
 /// tall base.
 #[test]
 fn a_bar_is_as_far_from_its_base_as_the_font_says() {
-    for (name, data) in [("STIX Two Math", STIX), ("New Computer Modern Math", NEW_CM)] {
+    for (name, data) in [
+        ("STIX Two Math", STIX),
+        ("New Computer Modern Math", NEW_CM),
+    ] {
         let font = Shaper::from_static(data, 0).unwrap();
         for (accent, under) in [("\u{AF}", false), ("\u{305}", false), ("\u{332}", true)] {
             let gap = font.constant(if under {
@@ -307,7 +338,10 @@ fn a_bar_is_as_far_from_its_base_as_the_font_says() {
             for (what, base) in bases() {
                 let (base_layout, bar) = accent_layouts(&font, &base, accent, under);
                 let rule = painted_rule(&bar);
-                let (top, bottom) = (bar.location.y + rule.origin.y, bar.location.y + rule.origin.y + rule.size.height);
+                let (top, bottom) = (
+                    bar.location.y + rule.origin.y,
+                    bar.location.y + rule.origin.y + rule.size.height,
+                );
                 let distance = if under {
                     top - (base_layout.location.y + base_layout.size.height)
                 } else {

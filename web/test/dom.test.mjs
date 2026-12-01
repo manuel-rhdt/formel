@@ -10,35 +10,6 @@ const RENDERED =
   '<svg width="3.200em" height="1.100em" role="img" viewBox="-50 -50 3200 1100">' +
   '<title>a over b</title><g fill="black" stroke="none"><path d="M0 0"/></g></svg>';
 
-test("snippets does not add a second width and height", () => {
-  const { svg } = snippets({
-    svg: RENDERED,
-    alt: "a over b",
-    display: false,
-    width: 3200,
-    height: 1100,
-    baseline: 900,
-    unitsPerEm: 1000,
-  });
-  const open = svg.match(/^<svg[^>]*>/)[0];
-  assert.equal((open.match(/width=/g) || []).length, 1, open);
-  assert.equal((open.match(/height=/g) || []).length, 1, open);
-  assert.match(open, /height="1\.1em" style="vertical-align:-0\.2em"/);
-});
-
-test("snippets aligns a display formula by centring it", () => {
-  const { svg } = snippets({
-    svg: RENDERED,
-    alt: "",
-    display: true,
-    width: 3200,
-    height: 1100,
-    baseline: 900,
-    unitsPerEm: 1000,
-  });
-  assert.match(svg, /style="display:block;margin:1em auto"/);
-});
-
 test("sizeSvg replaces the em size the renderer wrote", () => {
   const { svg, width, height } = sizeSvg(RENDERED, 48, 1000);
   assert.ok(Math.abs(width - 153.6) < 1e-9, String(width));
@@ -68,25 +39,76 @@ test("svgDataUriEncoded escapes what breaks an attribute, not everything", () =>
   assert.ok(uri.includes("M0"), uri);
 });
 
-test("inlineHtml sizes the formula and keeps it on the baseline", () => {
-  const rendering = {
-    svg: RENDERED,
-    width: 3200,
-    height: 1100,
-    baseline: 900,
-    alt: "a over b",
-    units_per_em: 1000,
-  };
-  // 3.2em and 1.1em at 1.5em, with 0.2em below the baseline
-  const html = inlineHtml(rendering, { size: "1.5em" });
-  assert.match(html, /width="4\.8em" height="1\.65em"/, html);
-  assert.match(html, /style="vertical-align:-0\.3em"/, html);
-  assert.equal((html.match(/^<svg[^>]*>/, "")[0].match(/width=/g) || []).length, 1);
+// What the renderer writes for HTML (`Rendering.inline_svg`): fitted to the formula's box, in em,
+// lowered onto the baseline, in the text colour.
+const INLINE =
+  '<svg height="1em" overflow="visible" role="img" style="vertical-align:-0.2em" viewBox="0 0 3000 1000" ' +
+  'width="3em" xmlns="http://www.w3.org/2000/svg"><title>f</title>' +
+  '<g fill="currentColor" stroke="none"><path d="M0 0"/></g></svg>';
+
+const RENDERING = { inline_svg: INLINE, alt: "f" };
+
+test("inlineHtml is the renderer's inline svg at 1em, in the text colour", () => {
+  const html = inlineHtml(RENDERING);
+  const open = html.match(/^<svg[^>]*>/)[0];
+  assert.match(open, /style="vertical-align:-0\.2em"/, open);
+  assert.match(open, /viewBox="0 0 3000 1000"/, open);
+  assert.match(open, /overflow="visible"/, open);
+  assert.match(open, /width="3em" /, open);
+  assert.equal((open.match(/style=/g) || []).length, 1, open);
+  assert.match(html, /fill="currentColor"/);
+  assert.equal((html.match(/<title/g) || []).length, 1, html);
+});
+
+test("inlineHtml scales through the element's font size and recolours", () => {
+  const html = inlineHtml(RENDERING, { size: "1.5em", color: "#336699" });
+  assert.match(html, /style="font-size:1\.5em;vertical-align:-0\.2em"/, html);
+  assert.match(html, /fill="#336699"/, html);
+  assert.doesNotMatch(html, /currentColor/);
 
   // a bare number is px
-  const px = inlineHtml(rendering, { size: 18 });
-  assert.match(px, /width="57\.6px" height="19\.8px"/, px);
-  assert.match(px, /vertical-align:-3\.6px/, px);
+  assert.match(inlineHtml(RENDERING, { size: 18 }), /style="font-size:18px;vertical-align:-0\.2em"/);
+  assert.throws(() => inlineHtml(RENDERING, { size: "wide" }), TypeError);
+  assert.throws(() => inlineHtml({ svg: INLINE, alt: "" }), TypeError);
+});
 
-  assert.throws(() => inlineHtml(rendering, { size: "wide" }), TypeError);
+test("inlineHtml makes a display formula a centred block", () => {
+  const html = inlineHtml(RENDERING, { display: true });
+  assert.match(html, /^<svg style="display:block;margin:1em auto"/, html);
+  assert.doesNotMatch(html, /vertical-align/);
+});
+
+// The image for an <img>: 50 units of margin on every side and 30 more on the left for
+// overhanging ink, around a box of 3000 × 1000 with the baseline 800 below its top.
+const IMAGE = {
+  imgSvg: '<svg width="3.130em" height="1.100em" viewBox="-80 -50 3130 1100"><path d="M0 0"/></svg>',
+  width: 3130,
+  height: 1100,
+  baseline: 850,
+  boxX: 80,
+  boxY: 50,
+  boxWidth: 3000,
+  boxHeight: 1000,
+  unitsPerEm: 1000,
+};
+
+test("snippets use the inline svg as it is and give the img negative margins", () => {
+  const { svg, img } = snippets({ ...IMAGE, inlineSvg: INLINE, alt: "f", display: false });
+  assert.equal(svg, INLINE);
+  // the image keeps its margin and overhang but takes only the box's room: the margin box of an
+  // inline replaced element is what the line lays out, and its bottom edge sits on the baseline
+  // shifted by vertical-align
+  assert.match(img, /style="height:1\.1em;vertical-align:-0\.2em;margin:-0\.05em -0\.05em -0\.05em -0\.08em"/, img);
+});
+
+test("snippets centre a display formula", () => {
+  const { svg, img } = snippets({ ...IMAGE, inlineSvg: INLINE, alt: "f", display: true });
+  assert.match(svg, /^<svg style="display:block;margin:1em auto"/, svg);
+  assert.match(img, /display:block;margin:0\.95em auto 0\.95em/, img);
+});
+
+test("snippets lower a formula above the baseline with a negative length, not a double minus", () => {
+  const { img } = snippets({ ...IMAGE, baseline: 1200, inlineSvg: INLINE, alt: "", display: false });
+  assert.match(img, /vertical-align:0\.15em/, img);
+  assert.doesNotMatch(img, /--/);
 });

@@ -31,10 +31,12 @@ fn main() {
 
     let mut f = File::create(&dest_path).unwrap();
 
-    write!(f,
-           "pub static ENTITIES: [(&'static str, &'static str); {:?}] = [",
-           entities.len())
-            .unwrap();
+    write!(
+        f,
+        "pub static ENTITIES: [(&'static str, &'static str); {:?}] = [",
+        entities.len()
+    )
+    .unwrap();
     for EntityData { name, character } in entities {
         write!(f, "({:?}, {:?}),\n", name, character).unwrap();
     }

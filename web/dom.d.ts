@@ -20,10 +20,10 @@ export interface StyleOptions {
 }
 
 export interface SnippetInput {
-  /** SVG for inline use, e.g. from `styleSvg`. */
-  svg: string;
-  /** SVG for an `<img>`, which cannot inherit the text colour. Defaults to `svg`. */
-  imgSvg?: string;
+  /** The rendering's `inline_svg`, possibly through `styleSvg`; paints in `currentColor`. */
+  inlineSvg: string;
+  /** The rendering's `svg` for an `<img>`, which cannot inherit the text colour. */
+  imgSvg: string;
   mathml?: string;
   alt: string;
   /** Block formula rather than inline. */
@@ -34,6 +34,15 @@ export interface SnippetInput {
   height: number;
   /** Distance from the top of the `viewBox` to the baseline, in font units. */
   baseline: number;
+  /**
+   * The formula's box in the `viewBox`, in font units (`Rendering.box_x`, `box_y`, `box_width`,
+   * `box_height`): the room it takes in a line, without the image's margin and overhanging ink.
+   * Without them the whole image counts as the formula.
+   */
+  boxX?: number;
+  boxY?: number;
+  boxWidth?: number;
+  boxHeight?: number;
   /** Font units per em, from `MathRenderer.units_per_em()`. */
   unitsPerEm: number;
 }
@@ -87,13 +96,9 @@ export function snippets(input: SnippetInput): { svg: string; img: string; mathm
 
 /** What `inlineHtml` needs: a `Rendering` from the package, or anything with these fields. */
 export interface InlineRendering {
-  svg: string;
-  width: number;
-  height: number;
-  baseline: number;
+  /** The `<svg>` element the renderer made for HTML (`Rendering.inline_svg`). */
+  inline_svg: string;
   alt: string;
-  /** Font design units per em, as on the package's `Rendering`. */
-  units_per_em: number;
 }
 
 export interface InlineOptions {

@@ -4,10 +4,9 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-
 use formel::host::{
-    Edges, ForeignMetrics, Fragment, MathComputedStyle, MathElement, MathLayoutHost, MathShift, MathStyle,
-    MathTree, NodeKind, NodeLayout, Rect, TokenSegment, axis_height, layout_math,
+    Edges, ForeignMetrics, Fragment, MathComputedStyle, MathElement, MathLayoutHost, MathShift,
+    MathStyle, MathTree, NodeKind, NodeLayout, Rect, TokenSegment, axis_height, layout_math,
 };
 use formel::shaper::Shaper;
 
@@ -83,7 +82,11 @@ impl Doc {
     /// A foreign node of a fixed size, e.g. an image.
     fn foreign(&mut self, width: f32, ascent: f32, descent: f32) -> Id {
         let id = self.add(MathElement::Mrow, &[], None);
-        self.nodes[id].foreign = Some(ForeignMetrics { width, ascent, descent });
+        self.nodes[id].foreign = Some(ForeignMetrics {
+            width,
+            ascent,
+            descent,
+        });
         id
     }
 
@@ -204,7 +207,9 @@ fn assert_close(a: f32, b: f32) {
     assert!((a - b).abs() < 1e-3, "{} != {}", a, b);
 }
 
-use MathElement::{Math, Mfrac, Mi, Mn, Mo, Mrow, Mroot, Mspace, Msqrt, Msup, Mtable, Mtd, Mtr, Munder, Munderover};
+use MathElement::{
+    Math, Mfrac, Mi, Mn, Mo, Mroot, Mrow, Mspace, Msqrt, Msup, Mtable, Mtd, Mtr, Munder, Munderover,
+};
 
 #[test]
 fn padding_and_border_inflate_the_box() {
@@ -235,7 +240,10 @@ fn padding_and_border_inflate_the_box() {
     let extra = 3.0 + 4.0 + 1.0 + 2.0;
     // Without padding, `b` follows `a`'s italic correction. Right padding replaces it.
     let italic_correction = plain_b_x - plain_a.size.width;
-    assert_close(doc.layout(row).size.width, plain_row_width + extra - italic_correction);
+    assert_close(
+        doc.layout(row).size.width,
+        plain_row_width + extra - italic_correction,
+    );
     assert_close(doc.layout(a).size.width, plain_a.size.width + extra);
     assert_close(doc.layout(a).size.height, plain_a.size.height + 3.0);
     assert_close(doc.layout(b).location.x, plain_a.size.width + extra);
@@ -338,13 +346,19 @@ fn movable_limits_follow_math_style() {
     doc.run(underover);
     let sum_rect = doc.absolute_rect(underover, sum);
     let lower_rect = doc.absolute_rect(underover, lower);
-    assert!(lower_rect.origin.y >= sum_rect.bottom(), "limit below the sum");
+    assert!(
+        lower_rect.origin.y >= sum_rect.bottom(),
+        "limit below the sum"
+    );
 
     doc.style_subtree(underover, &|s| s.math_style = MathStyle::Compact);
     doc.run(underover);
     let sum_rect = doc.absolute_rect(underover, sum);
     let lower_rect = doc.absolute_rect(underover, lower);
-    assert!(lower_rect.origin.x >= sum_rect.right() - 1.0, "limit becomes a subscript");
+    assert!(
+        lower_rect.origin.x >= sum_rect.right() - 1.0,
+        "limit becomes a subscript"
+    );
 }
 
 #[test]
@@ -472,7 +486,10 @@ fn table_cells_form_columns_and_rows() {
     let wide = doc.layout(doc.nodes[c].children[0]).size.width;
     assert_close(rect(&doc, a).size.width, wide);
     // rows span the table
-    assert_close(doc.layout(rows[0].0).size.width, doc.layout(table).size.width);
+    assert_close(
+        doc.layout(rows[0].0).size.width,
+        doc.layout(table).size.width,
+    );
 
     // centered on the math axis
     let layout = doc.layout(table);
@@ -564,7 +581,13 @@ fn radical(base_height: &str, index_width: &str, index_height: &str) -> Radical 
     let radical = doc.el(Mroot, &[base, index]);
     let root = doc.el(Math, &[radical]);
     doc.run(root);
-    Radical { doc, root, radical, base, index }
+    Radical {
+        doc,
+        root,
+        radical,
+        base,
+        index,
+    }
 }
 
 impl Radical {
@@ -661,12 +684,17 @@ fn mpadded_lspace_and_voffset_move_the_content() {
     let plain = padded(&[]);
     let child = doc.nodes[p].children[0];
     let moved = doc.absolute_rect(root, child);
-    let original = plain.0.absolute_rect(plain.1, plain.0.nodes[plain.2].children[0]);
+    let original = plain
+        .0
+        .absolute_rect(plain.1, plain.0.nodes[plain.2].children[0]);
     assert_close(moved.origin.x - original.origin.x, 20.0);
     assert_close(original.origin.y - moved.origin.y, 10.0);
     assert_close(doc.layout(p).size.width, 80.0);
     // voffset doesn't change the box
-    assert_close(doc.layout(p).size.height, plain.0.layout(plain.2).size.height);
+    assert_close(
+        doc.layout(p).size.height,
+        plain.0.layout(plain.2).size.height,
+    );
 }
 
 fn enclosed(notation: Option<&str>) -> (Doc, Id, Id) {
@@ -729,7 +757,10 @@ fn table_cells_span_columns() {
 
     let rect = |n| doc.absolute_rect(table, n);
     // the columns grow to fit the spanning cell, which covers both of them
-    assert_close(rect(wide_cell).size.width, rect(b).right() - rect(a).origin.x);
+    assert_close(
+        rect(wide_cell).size.width,
+        rect(b).right() - rect(a).origin.x,
+    );
     assert!(rect(wide_cell).size.width >= 200.0);
 }
 
@@ -754,7 +785,10 @@ fn table_cells_span_rows() {
     assert!(rect(two).origin.y > rect(one).origin.y);
     // the spanning cell is at least as tall as its content and covers both rows
     assert!(rect(tall_cell).size.height >= 120.0);
-    assert_close(rect(tall_cell).origin.y.min(rect(one).origin.y), rect(tall_cell).origin.y);
+    assert_close(
+        rect(tall_cell).origin.y.min(rect(one).origin.y),
+        rect(tall_cell).origin.y,
+    );
     assert!(rect(tall_cell).bottom() >= rect(two).bottom() - 1e-3);
 }
 
@@ -765,7 +799,11 @@ fn table_lines_stop_at_spanning_cells() {
         let mn = doc.tok(Mn, text);
         doc.el(Mtd, &[mn])
     };
-    let (a, b, c) = (cell(&mut doc, "1"), cell(&mut doc, "2"), cell(&mut doc, "3"));
+    let (a, b, c) = (
+        cell(&mut doc, "1"),
+        cell(&mut doc, "2"),
+        cell(&mut doc, "3"),
+    );
     let row1 = doc.el(Mtr, &[a, b]);
     let wide = cell(&mut doc, "4");
     doc.set_attr(wide, "columnspan", "2");
@@ -788,7 +826,9 @@ fn table_lines_stop_at_spanning_cells() {
     assert_eq!(lines.len(), 2);
     let spanning = doc.absolute_rect(table, wide);
     for line in lines {
-        assert!(line.bottom() <= spanning.origin.y + 1e-3 || line.origin.y >= spanning.bottom() - 1e-3);
+        assert!(
+            line.bottom() <= spanning.origin.y + 1e-3 || line.origin.y >= spanning.bottom() - 1e-3
+        );
     }
 }
 
@@ -856,7 +896,10 @@ fn assert_green_square(doc: &mut Doc, table: Id, cells: &[Id], side: f32) {
 }
 
 fn squares(doc: &mut Doc, sizes: &[(f32, f32)]) -> Vec<Id> {
-    sizes.iter().map(|&(w, d)| px_space(doc, w, 0.0, d)).collect()
+    sizes
+        .iter()
+        .map(|&(w, d)| px_space(doc, w, 0.0, d))
+        .collect()
 }
 
 /// An `<mtd>` styled as the MathML Core UA style sheet does: `padding: 0.5ex 0.4em`, with 1ex
@@ -900,14 +943,22 @@ fn wpt_table_001_basic_layout() {
             for i in 0..columns - 1 {
                 let (a, b) = (rect(grid[j][i]), rect(grid[j][i + 1]));
                 assert_close(a.origin.y, b.origin.y);
-                assert!(a.right() < b.origin.x, "({i},{j}) is left of ({},{j})", i + 1);
+                assert!(
+                    a.right() < b.origin.x,
+                    "({i},{j}) is left of ({},{j})",
+                    i + 1
+                );
             }
         }
         for j in 0..rows - 1 {
             for i in 0..columns {
                 let (a, b) = (rect(grid[j][i]), rect(grid[j + 1][i]));
                 assert_close(a.origin.x, b.origin.x);
-                assert!(a.bottom() < b.origin.y, "({i},{j}) is above ({i},{})", j + 1);
+                assert!(
+                    a.bottom() < b.origin.y,
+                    "({i},{j}) is above ({i},{})",
+                    j + 1
+                );
             }
         }
     }
@@ -935,7 +986,11 @@ fn wpt_table_002_003_cell_alignment() {
         let mut tds = Vec::new();
         for (height, depth) in cells {
             let space = px_space(&mut doc, 10.0, height, depth);
-            let content = if wrapped { doc.el(Mrow, &[space]) } else { space };
+            let content = if wrapped {
+                doc.el(Mrow, &[space])
+            } else {
+                space
+            };
             tds.push(doc.el(Mtd, &[content]));
             spaces.push(space);
         }
@@ -947,7 +1002,11 @@ fn wpt_table_002_003_cell_alignment() {
         let mut trs = Vec::new();
         for width in widths {
             let space = px_space(&mut doc, width, 10.0, 0.0);
-            let content = if wrapped { doc.el(Mrow, &[space]) } else { space };
+            let content = if wrapped {
+                doc.el(Mrow, &[space])
+            } else {
+                space
+            };
             let td = doc.el(Mtd, &[content]);
             trs.push(doc.el(Mtr, &[td]));
             wide.push(space);
@@ -969,8 +1028,13 @@ fn wpt_table_002_003_cell_alignment() {
             );
         }
         for pair in wide.windows(2) {
-            let (a, b) = (doc.absolute_rect(root, pair[0]), doc.absolute_rect(root, pair[1]));
-            assert!((a.origin.x + a.size.width / 2.0 - (b.origin.x + b.size.width / 2.0)).abs() < 1.0);
+            let (a, b) = (
+                doc.absolute_rect(root, pair[0]),
+                doc.absolute_rect(root, pair[1]),
+            );
+            assert!(
+                (a.origin.x + a.size.width / 2.0 - (b.origin.x + b.size.width / 2.0)).abs() < 1.0
+            );
         }
     }
 }
@@ -1010,7 +1074,10 @@ fn wpt_table_cell_mrow_layout() {
         // positions inside the tables (the tables themselves sit side by side)
         let ra = doc.absolute_rect(root, *a);
         let rb = doc.absolute_rect(root, *b);
-        let (ta, tb) = (doc.absolute_rect(root, mtable), doc.absolute_rect(root, mtable2));
+        let (ta, tb) = (
+            doc.absolute_rect(root, mtable),
+            doc.absolute_rect(root, mtable2),
+        );
         assert_close(ra.origin.x - ta.origin.x, rb.origin.x - tb.origin.x);
         assert_close(ra.origin.y - ta.origin.y, rb.origin.y - tb.origin.y);
     }
@@ -1021,8 +1088,16 @@ fn wpt_table_cell_mrow_layout() {
 fn wpt_columnspan_rowspan_001() {
     let mut doc = Doc::new();
     let mut rows = Vec::new();
-    let first = squares(&mut doc, &[(80.0, 40.0), (40.0, 40.0), (40.0, 40.0), (40.0, 40.0)]);
-    rows.push(vec![(first[0], 2, 1), (first[1], 1, 1), (first[2], 1, 1), (first[3], 1, 1)]);
+    let first = squares(
+        &mut doc,
+        &[(80.0, 40.0), (40.0, 40.0), (40.0, 40.0), (40.0, 40.0)],
+    );
+    rows.push(vec![
+        (first[0], 2, 1),
+        (first[1], 1, 1),
+        (first[2], 1, 1),
+        (first[3], 1, 1),
+    ]);
     for _ in 0..4 {
         let row = squares(&mut doc, &[(40.0, 40.0); 5]);
         rows.push(row.into_iter().map(|c| (c, 1, 1)).collect());
@@ -1056,11 +1131,18 @@ fn wpt_columnspan_rowspan_002() {
 fn wpt_columnspan_rowspan_003() {
     let mut doc = Doc::new();
     let big = px_space(&mut doc, 160.0, 0.0, 160.0);
-    let mut rows = vec![vec![(big, 4, 4), (px_space(&mut doc, 40.0, 0.0, 40.0), 1, 1)]];
+    let mut rows = vec![vec![
+        (big, 4, 4),
+        (px_space(&mut doc, 40.0, 0.0, 40.0), 1, 1),
+    ]];
     for _ in 0..3 {
         rows.push(vec![(px_space(&mut doc, 40.0, 0.0, 40.0), 1, 1)]);
     }
-    rows.push((0..5).map(|_| (px_space(&mut doc, 40.0, 0.0, 40.0), 1, 1)).collect());
+    rows.push(
+        (0..5)
+            .map(|_| (px_space(&mut doc, 40.0, 0.0, 40.0), 1, 1))
+            .collect(),
+    );
     let (table, cells) = spanned_table(&mut doc, &rows);
     assert_green_square(&mut doc, table, &cells, 200.0);
 }
@@ -1071,12 +1153,22 @@ fn wpt_columnspan_rowspan_004() {
     let mut doc = Doc::new();
     let mut rows = Vec::new();
     let first: Vec<(Id, u32, u32)> = (0..5)
-        .map(|i| (px_space(&mut doc, 40.0, 0.0, 40.0 * (5 - i) as f32), 1, 5 - i as u32))
+        .map(|i| {
+            (
+                px_space(&mut doc, 40.0, 0.0, 40.0 * (5 - i) as f32),
+                1,
+                5 - i as u32,
+            )
+        })
         .collect();
     rows.push(first);
     rows.push(vec![(px_space(&mut doc, 40.0, 0.0, 40.0), 1, 1)]);
     for span in 2..=4u32 {
-        rows.push(vec![(px_space(&mut doc, 40.0 * span as f32, 0.0, 40.0), span, 1)]);
+        rows.push(vec![(
+            px_space(&mut doc, 40.0 * span as f32, 0.0, 40.0),
+            span,
+            1,
+        )]);
     }
     let (table, cells) = spanned_table(&mut doc, &rows);
     assert_green_square(&mut doc, table, &cells, 200.0);
@@ -1095,8 +1187,16 @@ fn wpt_columnspan_rowspan_005_006() {
             let rows_spanned = 5 - k;
             let rowspan = if zero { 0 } else { rows_spanned };
             rows.push(vec![
-                (px_space(&mut doc, 40.0 * columns as f32, 0.0, 40.0), columns, 1),
-                (px_space(&mut doc, 40.0, 0.0, 40.0 * rows_spanned as f32), 1, rowspan),
+                (
+                    px_space(&mut doc, 40.0 * columns as f32, 0.0, 40.0),
+                    columns,
+                    1,
+                ),
+                (
+                    px_space(&mut doc, 40.0, 0.0, 40.0 * rows_spanned as f32),
+                    1,
+                    rowspan,
+                ),
             ]);
         }
         let last_span = if zero { 0 } else { 1 };
@@ -1154,7 +1254,10 @@ fn labels_on_the_left_move_the_table_right() {
     assert_close(rect(label).origin.x, 0.0);
     assert!(rect(cell).origin.x >= rect(label).right() + 16.0 - 1e-3);
     let (right, ..) = labeled_table(None);
-    assert_close(doc.layout(table).size.width, right.layout(right.nodes.len() - 2).size.width);
+    assert_close(
+        doc.layout(table).size.width,
+        right.layout(right.nodes.len() - 2).size.width,
+    );
 }
 
 #[test]
@@ -1246,7 +1349,12 @@ fn alignment_groups_work_inside_padded_cells() {
         let g = group(&mut doc, "right");
         let space = px_space(&mut doc, width, 5.0, 0.0);
         let cell = doc.el(Mtd, &[g, space]);
-        doc.style_mut(cell).padding = Edges { top: 1.0, right: 7.0, bottom: 1.0, left: 3.0 };
+        doc.style_mut(cell).padding = Edges {
+            top: 1.0,
+            right: 7.0,
+            bottom: 1.0,
+            left: 3.0,
+        };
         rows.push(doc.el(Mtr, &[cell]));
         spaces.push(space);
     }
@@ -1309,7 +1417,11 @@ fn ascii_accents_are_replaced_by_combining_accents() {
             doc.glyph_ids(mo)
         };
         // as an ordinary operator (`accent="false"`) the character is left alone
-        assert_ne!(drawn(true), drawn(false), "{plain:?} is replaced in accent position");
+        assert_ne!(
+            drawn(true),
+            drawn(false),
+            "{plain:?} is replaced in accent position"
+        );
     }
     // `^` is stretchy like U+0302 and is drawn exactly like it
     let drawn = |text: &str| {
@@ -1360,7 +1472,10 @@ fn accents_under_a_base_are_not_replaced_by_the_forms_above() {
 fn stretched_scripts_use_the_stretchable_combining_form() {
     let drawn = |text: &str, accent: bool, stretchy: bool| {
         let mut doc = Doc::new();
-        let letters: Vec<Id> = "abcdef".chars().map(|c| doc.tok(Mi, &c.to_string())).collect();
+        let letters: Vec<Id> = "abcdef"
+            .chars()
+            .map(|c| doc.tok(Mi, &c.to_string()))
+            .collect();
         let base = doc.el(Mrow, &letters);
         let mo = doc.tok(Mo, text);
         doc.set_attr(mo, "stretchy", if stretchy { "true" } else { "false" });
@@ -1368,7 +1483,11 @@ fn stretched_scripts_use_the_stretchable_combining_form() {
         doc.set_attr(mover, "accent", if accent { "true" } else { "false" });
         let root = doc.el(Math, &[mover]);
         doc.run(root);
-        (doc.glyph_ids(mo), doc.layout(mo).size.width, doc.layout(base).size.width)
+        (
+            doc.glyph_ids(mo),
+            doc.layout(mo).size.width,
+            doc.layout(base).size.width,
+        )
     };
     // a stretched ˆ that is not an accent stretches like U+0302
     let (spacing, width, base_width) = drawn("\u{2C6}", false, true);
@@ -1376,7 +1495,10 @@ fn stretched_scripts_use_the_stretchable_combining_form() {
     assert!(width > 0.6 * base_width, "{width} is most of {base_width}");
     // an arrow is one mark however it is encoded: stretched, it is the combining arrow when the
     // font can stretch that
-    assert_eq!(drawn("\u{2192}", false, true).0, drawn("\u{20D7}", false, true).0);
+    assert_eq!(
+        drawn("\u{2192}", false, true).0,
+        drawn("\u{20D7}", false, true).0
+    );
     // `\hat` stays the narrow accent
     let (hat, hat_width, _) = drawn("\u{2C6}", true, false);
     assert_eq!(hat, drawn("\u{302}", true, false).0);
@@ -1386,12 +1508,18 @@ fn stretched_scripts_use_the_stretchable_combining_form() {
 #[test]
 fn wide_accents_stretch_to_the_width_of_the_base() {
     let mut doc = Doc::new();
-    let letters: Vec<Id> = "abcdef".chars().map(|c| doc.tok(Mi, &c.to_string())).collect();
+    let letters: Vec<Id> = "abcdef"
+        .chars()
+        .map(|c| doc.tok(Mi, &c.to_string()))
+        .collect();
     let base = doc.el(Mrow, &letters);
     let (mover, hat) = accent_over(&mut doc, base, "^", true);
     let (base_width, hat_width) = (doc.layout(base).size.width, doc.layout(hat).size.width);
     // wider than for a single letter; the accent doesn't make the element wider
-    assert!(hat_width > 0.6 * base_width, "{hat_width} is most of {base_width}");
+    assert!(
+        hat_width > 0.6 * base_width,
+        "{hat_width} is most of {base_width}"
+    );
     assert_close(doc.layout(mover).size.width, base_width);
 
     let mut narrow = Doc::new();
@@ -1530,7 +1658,11 @@ fn function_application_spaces_like_tex() {
     // another function: `\sin\sin x`, one thin space between the two
     assert_close(
         function_gap(|doc: &mut Doc| {
-            let (sin, apply, x) = (doc.tok(Mi, "sin"), doc.tok(Mo, "\u{2061}"), doc.tok(Mi, "x"));
+            let (sin, apply, x) = (
+                doc.tok(Mi, "sin"),
+                doc.tok(Mo, "\u{2061}"),
+                doc.tok(Mi, "x"),
+            );
             doc.el(Mrow, &[sin, apply, x])
         }),
         THIN,
@@ -1543,7 +1675,10 @@ fn function_application_spaces_like_tex() {
 fn function_application_spaces_around_a_wrapped_name() {
     let gaps = |op: &str, before: &str| {
         let mut doc = Doc::new();
-        let a = doc.tok(if before == "mspace" { Mspace } else { Mi }, if before == "mspace" { "" } else { "a" });
+        let a = doc.tok(
+            if before == "mspace" { Mspace } else { Mi },
+            if before == "mspace" { "" } else { "a" },
+        );
         let sin = doc.tok(Mi, "sin");
         let apply = doc.tok(Mo, op);
         let name = doc.el(Mrow, &[sin, apply]);
@@ -1577,8 +1712,14 @@ fn a_minus_after_a_function_name_is_a_sign() {
     let root = doc.el(Mrow, &[name, minus, x]);
     doc.run(root);
     let minus_rect = doc.absolute_rect(root, minus);
-    assert_close(minus_rect.origin.x - doc.absolute_rect(root, name).right(), THIN);
-    assert_close(doc.absolute_rect(root, x).origin.x - minus_rect.right(), 0.0);
+    assert_close(
+        minus_rect.origin.x - doc.absolute_rect(root, name).right(),
+        THIN,
+    );
+    assert_close(
+        doc.absolute_rect(root, x).origin.x - minus_rect.right(),
+        0.0,
+    );
 }
 
 /// With `lspace` or `rspace` the converter has decided (math-core writes `lspace="0.1667em"`
@@ -1601,8 +1742,14 @@ fn function_application_honours_explicit_spacing() {
     };
     let (times, sin, x) = function_row("\u{2062}", |doc: &mut Doc| doc.tok(Mi, "x"));
     let tight = gap(&times, sin, x);
-    assert_close(gap_with(Some(("lspace", "0.1667em"))) - tight, 20.0 * 0.1667);
-    assert_close(gap_with(Some(("rspace", "0.1667em"))) - tight, 20.0 * 0.1667);
+    assert_close(
+        gap_with(Some(("lspace", "0.1667em"))) - tight,
+        20.0 * 0.1667,
+    );
+    assert_close(
+        gap_with(Some(("rspace", "0.1667em"))) - tight,
+        20.0 * 0.1667,
+    );
     assert_close(gap_with(Some(("lspace", "0"))) - tight, 0.0);
     assert_close(gap_with(None) - tight, THIN);
 }
@@ -1634,11 +1781,20 @@ fn tokens_lay_out_text_and_foreign_content_on_a_baseline() {
     // the baseline is that of the tallest piece, and the box has room for the foreign content
     assert_close(token_layout.baseline, 40.0);
     assert!(token_layout.baseline > text_ascent);
-    assert_close(token_layout.size.height, 40.0 + token_layout.size.height - token_layout.baseline);
+    assert_close(
+        token_layout.size.height,
+        40.0 + token_layout.size.height - token_layout.baseline,
+    );
     assert!(token_layout.size.height - token_layout.baseline >= 3.0);
 
     // the foreign node is reported once, with a location relative to the token
-    assert_eq!(doc.set_layout_calls.iter().filter(|&&node| node == image).count(), 1);
+    assert_eq!(
+        doc.set_layout_calls
+            .iter()
+            .filter(|&&node| node == image)
+            .count(),
+        1
+    );
     let foreign_layout = doc.layout(image).clone();
     assert_close(foreign_layout.size.width, 10.0);
     assert_close(foreign_layout.size.height, 43.0);
@@ -1690,11 +1846,21 @@ fn scripts_over_and_under_any_base_get_the_limit_gaps() {
         let mut doc = Doc::new();
         let base = doc.tok(Mi, "x");
         let script = doc.tok(Mi, "a");
-        let element = doc.el(if under { MathElement::Munder } else { Mover }, &[base, script]);
-        doc.set_attr(element, if under { "accentunder" } else { "accent" }, "false");
+        let element = doc.el(
+            if under { MathElement::Munder } else { Mover },
+            &[base, script],
+        );
+        doc.set_attr(
+            element,
+            if under { "accentunder" } else { "accent" },
+            "false",
+        );
         let root = doc.el(Math, &[element]);
         doc.run(root);
-        let (base_rect, script_rect) = (doc.absolute_rect(root, base), doc.absolute_rect(root, script));
+        let (base_rect, script_rect) = (
+            doc.absolute_rect(root, base),
+            doc.absolute_rect(root, script),
+        );
         let gap = if under {
             script_rect.origin.y - (base_rect.origin.y + base_rect.size.height)
         } else {

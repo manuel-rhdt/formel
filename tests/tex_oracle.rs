@@ -46,89 +46,191 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
     // TeX centres every large operator on the math axis, MathML Core only stretches (and so
     // centres) it in display style. The text size `\bigcup` reaches from -272 to 750, so its middle
     // is at 239: TeX moves it up 11 units to the axis at 250, here it stays.
-    ("bigop-bigcup-ord-after", "verified: not centred on the axis in text style (11 units)"),
+    (
+        "bigop-bigcup-ord-after",
+        "verified: not centred on the axis in text style (11 units)",
+    ),
     // MathML Core keeps an operator's lspace/rspace at the edge of the formula, TeX drops it:
     // a lone `=` is 1334 wide here and 778 in TeX.
-    ("overset", "verified: relation spacing kept at the edges of the formula, TeX drops it; the box ends at the bottom of `=` (133 above the baseline), TeX's at the baseline"),
+    (
+        "overset",
+        "verified: relation spacing kept at the edges of the formula, TeX drops it; the box ends at the bottom of `=` (133 above the baseline), TeX's at the baseline",
+    ),
     // The italic correction of a letter. TeX adds it before the next letter or sign, whatever that
     // is, except before explicit glue (`\,`). MathML Core adds it before the next child of a row
     // that is not slanted, that is, not a glyph with a correction of its own, and so also before
     // an explicit space. A letter followed by an upright `x` (which has a correction of 16) is
     // the first case: TeX adds the correction of the first letter (7 for `n`, 90 for `f`), Core not.
-    ("italic-corr-upright-then-space", "verified: Core adds the italic correction of `n` (7) before the explicit space, TeX not"),
-    ("italic-corr-upright-then-upright", "verified: TeX adds the italic correction of `n` (7) before an upright x, Core not"),
-    ("italic-corr-italic-then-upright", "verified: TeX adds the italic correction of `f` (90) before an upright x, Core not"),
+    (
+        "italic-corr-upright-then-space",
+        "verified: Core adds the italic correction of `n` (7) before the explicit space, TeX not",
+    ),
+    (
+        "italic-corr-upright-then-upright",
+        "verified: TeX adds the italic correction of `n` (7) before an upright x, Core not",
+    ),
+    (
+        "italic-corr-italic-then-upright",
+        "verified: TeX adds the italic correction of `f` (90) before an upright x, Core not",
+    ),
     // TeX sets the letters of an operator name as separate characters and adds the italic
     // correction of each before the next (math fonts have no interword space, so TeX keeps it);
     // formel shapes the name as one run of text. `l` has 5 (`lim`, `log`), `m` 8 and `a` 11 (`max`).
-    ("lim-text", "verified: TeX adds the italic correction of `l` (5) inside `lim`"),
-    ("fn-log-base", "verified: TeX adds the italic correction of `l` (5) inside `log`"),
-    ("fn-log-base-pandoc", "verified: TeX adds the italic correction of `l` (5) inside `log`"),
-    ("fn-max-sub", "verified: TeX adds the italic corrections of `m` (8) and `a` (11) inside `max`"),
-    ("fn-max-sub-pandoc", "verified: TeX adds the italic corrections of `m` (8) and `a` (11) inside `max`"),
+    (
+        "lim-text",
+        "verified: TeX adds the italic correction of `l` (5) inside `lim`",
+    ),
+    (
+        "fn-log-base",
+        "verified: TeX adds the italic correction of `l` (5) inside `log`",
+    ),
+    (
+        "fn-log-base-pandoc",
+        "verified: TeX adds the italic correction of `l` (5) inside `log`",
+    ),
+    (
+        "fn-max-sub",
+        "verified: TeX adds the italic corrections of `m` (8) and `a` (11) inside `max`",
+    ),
+    (
+        "fn-max-sub-pandoc",
+        "verified: TeX adds the italic corrections of `m` (8) and `a` (11) inside `max`",
+    ),
     // Deliberate: no space between an operator name and a fenced argument, whatever the size of
     // the fences. TeX makes `\left( … \right)` an Inner atom, with a thin space after an Op.
     // (math-core writes that space as `lspace` on the U+2061, which formel honours.)
-    ("fn-sin-left-pandoc", "verified: deliberately no thin space (166.7) before \\left( … \\right)"),
+    (
+        "fn-sin-left-pandoc",
+        "verified: deliberately no thin space (166.7) before \\left( … \\right)",
+    ),
     // An upright `f` has an italic correction of 79. MathML Core adds it before an operator (here
     // the U+2061), as an operator is never slanted; TeX adds none after `\operatorname{f}`.
-    ("fn-operatorname", "verified: Core adds `f`'s italic correction (79) before the U+2061, TeX not"),
-    ("fn-operatorname-pandoc", "verified: Core adds `f`'s italic correction (79) before the U+2061, TeX not"),
-    ("italic-corr-italic-then-space", "verified: MathML Core adds `f`'s italic correction (90) before the explicit space, TeX adds none"),
+    (
+        "fn-operatorname",
+        "verified: Core adds `f`'s italic correction (79) before the U+2061, TeX not",
+    ),
+    (
+        "fn-operatorname-pandoc",
+        "verified: Core adds `f`'s italic correction (79) before the U+2061, TeX not",
+    ),
+    (
+        "italic-corr-italic-then-space",
+        "verified: MathML Core adds `f`'s italic correction (90) before the explicit space, TeX adds none",
+    ),
     // TeX sets the limit of \lim like that of a large operator (LowerLimitGapMin, 167). `lim` is an
     // `<mi>`, so MathML uses UnderbarVerticalGap (120): 167 - 120 = 47.
     // Delimiters take the variant TeX takes (the smallest of at least max(0.901 * T, T - 0.5em)
     // for the size T they should cover), so the cases with \left … \right match. `bar-evaluation`
     // is `\left. … \right|`: TeX adds the null delimiter space (120 units) for the empty `\left.`,
     // the MathML has no delimiter there (as `cases` below).
-    ("bar-evaluation", "verified: 120 units of null delimiter space for the empty `\\left.`"),
+    (
+        "bar-evaluation",
+        "verified: 120 units of null delimiter space for the empty `\\left.`",
+    ),
     // \binom: TeX uses the 2991 unit parenthesis in display style, MathML the 2093 one that covers
     // the content. Why TeX's is so large (a fixed size for the delimiters of a fraction, not one
     // taken from the content) was not checked.
-    ("binom", "suspected: TeX's 2991 unit parentheses vs the 2093 ones that cover the content"),
-    ("binom-text", "suspected: a fixed delimiter size in TeX vs delimiters that cover the content"),
+    (
+        "binom",
+        "suspected: TeX's 2991 unit parentheses vs the 2093 ones that cover the content",
+    ),
+    (
+        "binom-text",
+        "suspected: a fixed delimiter size in TeX vs delimiters that cover the content",
+    ),
     // Braces. The brace is the one TeX takes (the largest variant not wider than the base, as for
     // wide accents). Labels: TeX sets them like the limits of a large operator
     // (UpperLimitGapMin 200 above; below the larger of LowerLimitGapMin 167 and LowerLimitBaselineDropMin
     // 600 minus the label's height, 291 for a script-size `n`), MathML like any other script over
     // an overbar or underbar (OverbarVerticalGap and UnderbarVerticalGap, 120 each).
-    ("overbrace", "verified: with trailing italic correction Formel assembles the brace, 9 units taller than this LuaTeX 1.17 fixture"),
-    ("brace-over-label-text", "verified: with trailing italic correction Formel assembles the brace, 9 units taller than this LuaTeX 1.17 fixture"),
-    ("brace-over-bare", "verified: with trailing italic correction Formel assembles the brace, 9 units taller than this LuaTeX 1.17 fixture"),
-    ("brace-over-bare-text", "verified: with trailing italic correction Formel assembles the brace, 9 units taller than this LuaTeX 1.17 fixture"),
+    (
+        "overbrace",
+        "verified: with trailing italic correction Formel assembles the brace, 9 units taller than this LuaTeX 1.17 fixture",
+    ),
+    (
+        "brace-over-label-text",
+        "verified: with trailing italic correction Formel assembles the brace, 9 units taller than this LuaTeX 1.17 fixture",
+    ),
+    (
+        "brace-over-bare",
+        "verified: with trailing italic correction Formel assembles the brace, 9 units taller than this LuaTeX 1.17 fixture",
+    ),
+    (
+        "brace-over-bare-text",
+        "verified: with trailing italic correction Formel assembles the brace, 9 units taller than this LuaTeX 1.17 fixture",
+    ),
     // pandoc writes the letters of `abc` as adjacent `<mi>`s (math-core separates them by
     // `<mspace/>`). By MathML Core 3.3.1.2 the italic correction of `b` (14) is dropped before the
     // slanted `c`; TeX keeps it. pandoc also writes `\widetilde` as `\tilde` would be written, a
     // U+0303 with only `accent="true"`, and the operator dictionary does not make U+0303 stretchy:
     // the narrow tilde, 20 lower than TeX's wide one.
-    ("accent-widehat-pandoc", "verified: italic correction of `b` (14) dropped between adjacent letters"),
-    ("accent-widetilde-pandoc", "verified: italic correction of `b` (14) dropped between adjacent letters"),
+    (
+        "accent-widehat-pandoc",
+        "verified: italic correction of `b` (14) dropped between adjacent letters",
+    ),
+    (
+        "accent-widetilde-pandoc",
+        "verified: italic correction of `b` (14) dropped between adjacent letters",
+    ),
     // \big and its kin are `\left( \vcenter to s{} \right.` in amsmath: the box keeps the empty
     // \vcenter, s tall and centred on the axis, which is a little taller than the delimiter TeX
     // picks for it (1095 units for the 1200 of \big). MathML has only the delimiter.
-    ("size-big", "verified: TeX's box keeps the 1200 unit \\vcenter around the 1095 unit parenthesis"),
-    ("size-big-pandoc", "verified: TeX's box keeps the 1200 unit \\vcenter around the 1095 unit parenthesis"),
-    ("size-big-l", "verified: TeX's box keeps the 1200 unit \\vcenter around the 1095 unit parenthesis"),
-    ("size-big-l-pandoc", "verified: TeX's box keeps the 1200 unit \\vcenter around the 1095 unit parenthesis"),
-    ("size-big-bracket", "verified: TeX's box keeps the 1200 unit \\vcenter around the 1101 unit bracket"),
-    ("size-big-bracket-pandoc", "verified: TeX's box keeps the 1200 unit \\vcenter around the 1101 unit bracket"),
+    (
+        "size-big",
+        "verified: TeX's box keeps the 1200 unit \\vcenter around the 1095 unit parenthesis",
+    ),
+    (
+        "size-big-pandoc",
+        "verified: TeX's box keeps the 1200 unit \\vcenter around the 1095 unit parenthesis",
+    ),
+    (
+        "size-big-l",
+        "verified: TeX's box keeps the 1200 unit \\vcenter around the 1095 unit parenthesis",
+    ),
+    (
+        "size-big-l-pandoc",
+        "verified: TeX's box keeps the 1200 unit \\vcenter around the 1095 unit parenthesis",
+    ),
+    (
+        "size-big-bracket",
+        "verified: TeX's box keeps the 1200 unit \\vcenter around the 1101 unit bracket",
+    ),
+    (
+        "size-big-bracket-pandoc",
+        "verified: TeX's box keeps the 1200 unit \\vcenter around the 1101 unit bracket",
+    ),
     // math-core sizes \Big, \bigg and \Bigg as 1.623, 2.047 and 2.470em, in the ratios of plain
     // TeX's \vbox heights (8.5 : 11.5 : 14.5 : 17.5pt). TeX measures a delimiter by twice its
     // distance from the axis, 2 * (h - 2.5pt), which gives 1.2, 1.8, 2.4 and 3em (pandoc writes
     // 120%, 180%, 240% and 300%, and matches). With 2.047 and 2.470em math-core's \bigg and \Bigg
     // get the variant below TeX's.
-    ("size-bigg", "verified: math-core asks for 2.047em, TeX 2.4em: the 2093 parenthesis vs 2393"),
-    ("size-bigg-cap", "verified: math-core asks for 2.470em, TeX 3em: the 2393 parenthesis vs 2991"),
+    (
+        "size-bigg",
+        "verified: math-core asks for 2.047em, TeX 2.4em: the 2093 parenthesis vs 2393",
+    ),
+    (
+        "size-bigg-cap",
+        "verified: math-core asks for 2.470em, TeX 3em: the 2393 parenthesis vs 2991",
+    ),
     // `cases` is `\left\{ … \right.` in amsmath: TeX adds the null delimiter space (120 units) for the
     // empty `\right.` too, and the MathML has no delimiter there. (`bar-evaluation` has the same.)
-    ("cases", "verified: 120 units of null delimiter space for the empty `\right.`"),
+    (
+        "cases",
+        "verified: 120 units of null delimiter space for the empty `\right.`",
+    ),
     // TeX adds no italic correction before a fraction; MathML Core does, as a fraction is not slanted.
-    ("italic-corr-letter-fraction", "verified: `f`'s italic correction (90) added before a fraction, TeX adds none"),
+    (
+        "italic-corr-letter-fraction",
+        "verified: `f`'s italic correction (90) added before a fraction, TeX adds none",
+    ),
     // Deliberate: a soft-dotted letter under an accent loses its dot (the font's `dtls` feature), as
     // Unicode intends for i, j and their mathematical forms. TeX keeps the dot and expects
     // `\tilde{\jmath}`, which exists only for the italic letters. The dot is the top of the base:
     // without it, the base and the tilde over it are 211 units lower (and the box 28 narrower).
-    ("accent-top-tilde-j", "verified: the base is the dotless j (`dtls`), TeX keeps the dot (211 units lower)"),
+    (
+        "accent-top-tilde-j",
+        "verified: the base is the dotless j (`dtls`), TeX keeps the dot (211 units lower)",
+    ),
 ];
 
 /// The cases (by name prefix) whose glyph positions are compared with TeX's. Accents: their
@@ -138,33 +240,83 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
 /// integral. Roots: nor does the height of the index. Arrows: nor does how a
 /// stretched one is assembled from its parts. The other cases are not compared glyph by glyph yet.
 const GLYPH_CHECKED: &[&str] = &[
-    "accent-", "brace-over-bare", "frac-", "paren-nested-fraction", "sqrt-", "sum-", "int-", "arrow-", "size-",
+    "accent-",
+    "brace-over-bare",
+    "frac-",
+    "paren-nested-fraction",
+    "sqrt-",
+    "sum-",
+    "int-",
+    "arrow-",
+    "size-",
 ];
 
 /// Cases among those that are not where TeX puts their glyphs (see `glyph_positions_match_tex`),
 /// with why.
 const KNOWN_GLYPH_DIFFERENCES: &[(&str, &str)] = &[
-    ("brace-over-bare", "verified: the corrected stretch target selects an assembly, where the LuaTeX 1.17 fixture uses one glyph"),
-    ("brace-over-bare-text", "verified: the corrected stretch target selects an assembly, where the LuaTeX 1.17 fixture uses one glyph"),
-    ("arrow-overrightarrow", "verified: the trailing italic correction extends the assembly 25 units farther right than the LuaTeX 1.17 fixture"),
-    ("arrow-overleftarrow", "verified: the trailing italic correction extends the assembly 25 units farther right than the LuaTeX 1.17 fixture"),
-    ("accent-top-tilde-j", "verified: the dotless j (`dtls`) under the tilde, TeX keeps the dotted one (see `KNOWN_DIFFERENCES`)"),
+    (
+        "brace-over-bare",
+        "verified: the corrected stretch target selects an assembly, where the LuaTeX 1.17 fixture uses one glyph",
+    ),
+    (
+        "brace-over-bare-text",
+        "verified: the corrected stretch target selects an assembly, where the LuaTeX 1.17 fixture uses one glyph",
+    ),
+    (
+        "arrow-overrightarrow",
+        "verified: the trailing italic correction extends the assembly 25 units farther right than the LuaTeX 1.17 fixture",
+    ),
+    (
+        "arrow-overleftarrow",
+        "verified: the trailing italic correction extends the assembly 25 units farther right than the LuaTeX 1.17 fixture",
+    ),
+    (
+        "accent-top-tilde-j",
+        "verified: the dotless j (`dtls`) under the tilde, TeX keeps the dotted one (see `KNOWN_DIFFERENCES`)",
+    ),
     // The index of a root. The font puts the *bottom* of the degree at RadicalDegreeBottomRaisePercent
     // (60%) of the height of the radical sign, and so does MathML Core (it adds the descent of the
     // degree's box). TeX puts its *baseline* there: the same 360.5 units for every index. The
     // difference is the descent of the index at its size: 11 for `3`, 5.5 for `n`, 97 for `p`, 102.5
     // for `g`, and 0 for `2`.
-    ("sqrt-index", "verified: the index `3` hangs 11 units below its baseline, TeX puts the baseline there"),
-    ("sqrt-index-tall", "verified: the index `n` hangs 5.5 units below its baseline, TeX puts the baseline there"),
-    ("sqrt-index-n", "verified: the index `n` hangs 5.5 units below its baseline, TeX puts the baseline there"),
-    ("sqrt-index-p", "verified: the index `p` hangs 97 units below its baseline, TeX puts the baseline there"),
-    ("sqrt-index-g", "verified: the index `g` hangs 102.5 units below its baseline, TeX puts the baseline there"),
+    (
+        "sqrt-index",
+        "verified: the index `3` hangs 11 units below its baseline, TeX puts the baseline there",
+    ),
+    (
+        "sqrt-index-tall",
+        "verified: the index `n` hangs 5.5 units below its baseline, TeX puts the baseline there",
+    ),
+    (
+        "sqrt-index-n",
+        "verified: the index `n` hangs 5.5 units below its baseline, TeX puts the baseline there",
+    ),
+    (
+        "sqrt-index-p",
+        "verified: the index `p` hangs 97 units below its baseline, TeX puts the baseline there",
+    ),
+    (
+        "sqrt-index-g",
+        "verified: the index `g` hangs 102.5 units below its baseline, TeX puts the baseline there",
+    ),
     // math-core's sizes for \bigg and \Bigg (see `KNOWN_DIFFERENCES`).
-    ("size-bigg", "verified: the 2093 parenthesis (math-core's 2.047em) vs TeX's 2393"),
-    ("size-bigg-cap", "verified: the 2393 parenthesis (math-core's 2.470em) vs TeX's 2991"),
+    (
+        "size-bigg",
+        "verified: the 2093 parenthesis (math-core's 2.047em) vs TeX's 2393",
+    ),
+    (
+        "size-bigg-cap",
+        "verified: the 2393 parenthesis (math-core's 2.470em) vs TeX's 2991",
+    ),
     // pandoc's markup (see `KNOWN_DIFFERENCES`): `c` 14 units to the left.
-    ("accent-widehat-pandoc", "verified: `c` at 958 vs 972, without the italic correction of `b`"),
-    ("accent-widetilde-pandoc", "verified: `c` at 958 vs 972: the italic correction of `b` (14) dropped"),
+    (
+        "accent-widehat-pandoc",
+        "verified: `c` at 958 vs 972, without the italic correction of `b`",
+    ),
+    (
+        "accent-widetilde-pandoc",
+        "verified: `c` at 958 vs 972: the italic correction of `b` (14) dropped",
+    ),
 ];
 
 #[derive(Debug, Clone, Copy)]
@@ -203,7 +355,14 @@ fn box_reference(reference: &str) -> BTreeMap<&str, Boxed> {
     rows(reference)
         .map(|r| {
             let n = |i: usize| r[i].parse::<f32>().unwrap();
-            (r[0], Boxed { width: n(2), height: n(3), depth: n(4) })
+            (
+                r[0],
+                Boxed {
+                    width: n(2),
+                    height: n(3),
+                    depth: n(4),
+                },
+            )
         })
         .collect()
 }
@@ -219,14 +378,20 @@ fn layout_matches_tex() {
         let (name, latex) = (row[0], row[2]);
         let tex = golden[name];
         let ours = TEST_FONT.with(|font| layout_box(mathml[name], font));
-        let diff = [ours.width - tex.width, ours.height - tex.height, ours.depth - tex.depth];
+        let diff = [
+            ours.width - tex.width,
+            ours.height - tex.height,
+            ours.depth - tex.depth,
+        ];
         let matches = diff.iter().all(|d| d.abs() <= TOLERANCE);
         let known = KNOWN_DIFFERENCES.iter().find(|(n, _)| *n == name);
         table += &format!(
             "{:<24} {} {:>6.1} {:>6.1} {:>6.1}   {}\n    {latex}\n    {}\n",
             name,
             if matches { "ok  " } else { "DIFF" },
-            diff[0], diff[1], diff[2],
+            diff[0],
+            diff[1],
+            diff[2],
             known.map_or("", |(_, why)| *why),
             mathml[name],
         );
@@ -264,10 +429,17 @@ fn layout_glyphs(mathml: &str, font: &Shaper) -> Vec<Glyph> {
     // locations are relative to the parent, y points down
     let mut stack = vec![(root, 0.0, 0.0)];
     while let Some((node, parent_x, parent_y)) = stack.pop() {
-        let Some(layout) = result.layouts.get(&node) else { continue };
+        let Some(layout) = result.layouts.get(&node) else {
+            continue;
+        };
         let (x, y) = (parent_x + layout.location.x, parent_y + layout.location.y);
         for fragment in &layout.fragments {
-            if let Fragment::Glyphs { origin, glyphs: run, .. } = fragment {
+            if let Fragment::Glyphs {
+                origin,
+                glyphs: run,
+                ..
+            } = fragment
+            {
                 for g in run {
                     glyphs.push((
                         g.glyph as u32,
@@ -298,10 +470,16 @@ fn glyph_difference(tex: &[Glyph], ours: &[Glyph]) -> Option<String> {
     };
     let (tex, ours) = (by_index(tex), by_index(ours));
     let indices = |m: &BTreeMap<u32, Vec<(f32, f32)>>| {
-        m.iter().flat_map(|(i, p)| std::iter::repeat_n(*i, p.len())).collect::<Vec<_>>()
+        m.iter()
+            .flat_map(|(i, p)| std::iter::repeat_n(*i, p.len()))
+            .collect::<Vec<_>>()
     };
     if indices(&tex) != indices(&ours) {
-        return Some(format!("other glyphs: TeX {:?}, formel {:?}", indices(&tex), indices(&ours)));
+        return Some(format!(
+            "other glyphs: TeX {:?}, formel {:?}",
+            indices(&tex),
+            indices(&ours)
+        ));
     }
     let mut worst: Option<(f32, String)> = None;
     for (index, positions) in &tex {
@@ -310,7 +488,10 @@ fn glyph_difference(tex: &[Glyph], ours: &[Glyph]) -> Option<String> {
             if off > TOLERANCE && worst.as_ref().is_none_or(|(w, _)| off > *w) {
                 worst = Some((
                     off,
-                    format!("glyph {index}: TeX at ({:.1}, {:.1}), formel at ({:.1}, {:.1})", t.0, t.1, o.0, o.1),
+                    format!(
+                        "glyph {index}: TeX at ({:.1}, {:.1}), formel at ({:.1}, {:.1})",
+                        t.0, t.1, o.0, o.1
+                    ),
                 ));
             }
         }
@@ -322,7 +503,9 @@ fn glyph_reference(reference: &str) -> BTreeMap<&str, Vec<Glyph>> {
     let mut tex: BTreeMap<&str, Vec<Glyph>> = BTreeMap::new();
     for row in rows(reference) {
         let n = |i: usize| row[i].parse::<f32>().unwrap();
-        tex.entry(row[0]).or_default().push((row[1].parse().unwrap(), n(2), n(3)));
+        tex.entry(row[0])
+            .or_default()
+            .push((row[1].parse().unwrap(), n(2), n(3)));
     }
     tex
 }
@@ -353,31 +536,53 @@ fn glyph_positions_match_tex() {
 fn every_case_has_a_measurement_and_mathml() {
     let names = |text| rows(text).map(|r| r[0]).collect::<Vec<_>>();
     let cases = names(CASES);
-    assert_eq!(names(GOLDEN), cases, "golden.tsv is stale: run tex_oracle/generate.py");
-    assert_eq!(names(NEWCM_GOLDEN), cases, "newcm-golden.tsv is stale: import an updated Overleaf run");
+    assert_eq!(
+        names(GOLDEN),
+        cases,
+        "golden.tsv is stale: run tex_oracle/generate.py"
+    );
+    assert_eq!(
+        names(NEWCM_GOLDEN),
+        cases,
+        "newcm-golden.tsv is stale: import an updated Overleaf run"
+    );
     let newcm_glyphs = glyph_reference(NEWCM_GLYPHS);
     assert_eq!(newcm_glyphs.len(), cases.len());
     assert!(cases.iter().all(|name| newcm_glyphs.contains_key(name)));
-    assert_eq!(names(MATHML), cases, "mathml.tsv has to have a row for every case of cases.tsv, in the same order");
+    assert_eq!(
+        names(MATHML),
+        cases,
+        "mathml.tsv has to have a row for every case of cases.tsv, in the same order"
+    );
     for (name, _) in KNOWN_DIFFERENCES {
-        assert!(cases.contains(name), "KNOWN_DIFFERENCES has {name}, which is not a case");
+        assert!(
+            cases.contains(name),
+            "KNOWN_DIFFERENCES has {name}, which is not a case"
+        );
     }
 }
 
 #[test]
 fn newcm_overbrace_matches_the_luatex_assembly() {
-    let font = Shaper::from_static(include_bytes!("testfiles/newcomputermodern-math.otf"), 0).unwrap();
+    let font =
+        Shaper::from_static(include_bytes!("testfiles/newcomputermodern-math.otf"), 0).unwrap();
     let golden = box_reference(NEWCM_GOLDEN);
     let glyphs = glyph_reference(NEWCM_GLYPHS);
     let mathml: BTreeMap<&str, &str> = rows(MATHML).map(|r| (r[0], r[1])).collect();
     for name in ["brace-over-bare", "brace-over-bare-text"] {
         let tex = golden[name];
         let ours = layout_box(mathml[name], &font);
-        assert!((ours.height - tex.height).abs() <= TOLERANCE, "{name}: height");
+        assert!(
+            (ours.height - tex.height).abs() <= TOLERANCE,
+            "{name}: height"
+        );
         assert!((ours.depth - tex.depth).abs() <= TOLERANCE, "{name}: depth");
         // LuaTeX counts the final z's 30-unit italic correction in the formula's
         // advance. Formel uses it only to size the brace.
-        assert!((ours.width + 30.0 - tex.width).abs() <= TOLERANCE, "{name}: width");
+        assert!(
+            (ours.width + 30.0 - tex.width).abs() <= TOLERANCE,
+            "{name}: width"
+        );
         let diff = glyph_difference(&glyphs[name], &layout_glyphs(mathml[name], &font));
         assert!(diff.is_none(), "{name}: {diff:?}");
     }
