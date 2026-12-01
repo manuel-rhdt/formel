@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { encodeState, decodeState } from "../export.js";
-import { normalizeFontUrl, fetchExternalFont, decodeFont, readFontName } from "../fonts.js";
+import { normalizeFontUrl, fetchExternalFont, fetchFont, decodeFont, readFontName } from "../fonts.js";
 
 test("external font URLs round trip without fetching", () => {
   const url = "https://example.org/math.woff2?version=1&x=2";
@@ -75,4 +75,56 @@ test("read Unicode full font name from sfnt name table", () => {
   for (let i = 0; i < name.length; i++) v.setUint16(46 + i * 2, name.charCodeAt(i));
   assert.equal(readFontName(bytes), name);
   assert.equal(readFontName(bytes.subarray(0, 40)), "");
+});
+
+test("a decoder that never initializes times out and can be retried", async (t) => {
+  const { decodeFont } = await import("../fonts.js?decoder-test");
+  const woff2 = new Uint8Array(48);
+  const header = new DataView(woff2.buffer);
+  header.setUint32(0, 0x774f4632);
+  header.setUint32(16, 38);
+
+  const sfnt = new Uint8Array(38);
+  const view = new DataView(sfnt.buffer);
+  view.setUint32(0, 0x4f54544f);
+  view.setUint16(4, 1);
+  view.setUint32(12, 0x4d415448);
+  view.setUint32(20, 28);
+  view.setUint32(24, 10);
+
+  const scripts = [];
+  globalThis.window = {};
+  globalThis.document = {
+    createElement() { return { remove: t.mock.fn() }; },
+    head: { appendChild(script) { scripts.push(script); } },
+  };
+  t.after(() => {
+    delete globalThis.window;
+    delete globalThis.document;
+  });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+
+  const first = assert.rejects(decodeFont(woff2), /decoder initialization timed out/);
+  const second = assert.rejects(decodeFont(woff2), /decoder initialization timed out/);
+  assert.equal(scripts.length, 1);
+  t.mock.timers.tick(15000);
+  await Promise.all([first, second]);
+  assert.equal(scripts[0].remove.mock.callCount(), 1);
+
+  const retry = decodeFont(woff2);
+  assert.equal(scripts.length, 2);
+  window.Module.decompress = () => sfnt;
+  window.Module.onRuntimeInitialized();
+  assert.deepEqual(await retry, sfnt);
+  t.mock.timers.tick(15000);
+  assert.equal(scripts[1].remove.mock.callCount(), 0);
+});
+
+test("curated fonts use a timed download and report the failing font", async (t) => {
+  t.mock.method(globalThis, "fetch", async (url, { signal }) => {
+    assert.match(url, /TeXGyreSchola\/texgyreschola-math\.woff2$/);
+    assert.ok(signal instanceof AbortSignal);
+    return new Response(null, { status: 503 });
+  });
+  await assert.rejects(fetchFont("texgyreschola-math.otf"), /texgyreschola-math\.otf: Font download failed \(HTTP 503\)/);
 });

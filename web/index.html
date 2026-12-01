@@ -475,7 +475,6 @@
 
 <script type="module">
 import { fetchFont, fetchExternalFont, normalizeFontUrl, normalizeFontName, readFontName, fallbackFontName } from "./fonts.js";
-import init, { MathRenderer, latex_to_mathml, latex_error_range } from "./pkg/formel_wasm.js";
 import {
   styleSvg, sizeSvg, snippets, encodeState, decodeState, oneLine, svgDataUri, htmlImage, escapeXml,
   svgInPoints, pixelsPerEm, setPngResolution, TEXT_SIZE_RANGE,
@@ -657,6 +656,7 @@ let rendering = null;          // last successful: { svg, width, height, baselin
 let valid = false;             // whether `rendering` matches the current input
 let loadToken = 0;
 let wasmReady = false;
+let MathRenderer, latex_to_mathml, latex_error_range;
 
 // ---------- messages ----------
 
@@ -1028,6 +1028,9 @@ async function selectFont(file) {
       if (fontFile === EXTERNAL && !renderer) {
         showExternalNotice();
         $("externalerror").textContent = String(e?.message ?? e);
+      } else if (!renderer) {
+        $("meta").textContent = "";
+        showPlaceholder(String(e?.message ?? e));
       } else toast(String(e?.message ?? e), true);
     }
   }
@@ -1669,20 +1672,30 @@ $("dpi").value = store.get("mathrender.dpi", "300");
 if (!$("dpi").value) $("dpi").value = "300";
 updateFormatUi();
 
-await init();
-wasmReady = true;
-const { state, hasSource } = decodeState(location.hash, FONTS.map((f) => f.file));
-applyState(state, hasSource);
-updateBgUi();
-// a link that carries non-default options opens with them in view
-if (!state.display || state.fg !== "#000000" || state.bg || state.textSize !== 12) setOptionsOpen(true);
-currentMode = radio("mode");
-lastFont = state.font;
-updateMode(null);
-render(); // generate MathML immediately, even while the font is loading
-if (state.fontUrl) stageExternalFont(state.fontUrl, state.fontName);
-else await selectFont(state.font);
-render();   // once more, warm: the first call's time is mostly the engine starting up
+async function start() {
+  try {
+    const wasm = await import("./pkg/formel_wasm.js");
+    await wasm.default();
+    ({ MathRenderer, latex_to_mathml, latex_error_range } = wasm);
+    wasmReady = true;
+  } catch (error) {
+    showPlaceholder(`Could not initialize the math renderer: ${error?.message ?? error}`);
+    return;
+  }
+  const { state, hasSource } = decodeState(location.hash, FONTS.map((f) => f.file));
+  applyState(state, hasSource);
+  updateBgUi();
+  // a link that carries non-default options opens with them in view
+  if (!state.display || state.fg !== "#000000" || state.bg || state.textSize !== 12) setOptionsOpen(true);
+  currentMode = radio("mode");
+  lastFont = state.font;
+  updateMode(null);
+  render(); // generate MathML immediately, even while the font is loading
+  if (state.fontUrl) stageExternalFont(state.fontUrl, state.fontName);
+  else await selectFont(state.font);
+  render();   // once more, warm: the first call's time is mostly the engine starting up
+}
+await start();
 </script>
 </body>
 </html>

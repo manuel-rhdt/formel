@@ -23,20 +23,34 @@ export function fontUrl(file) {
   return CDN + path;
 }
 
+const LOAD_TIMEOUT = 15000;
+
 let decoder;
 function loadDecoder() {
   if (!decoder) {
     decoder = new Promise((resolve, reject) => {
       const script = document.createElement("script");
       script.src = "https://cdn.jsdelivr.net/npm/wawoff2@2.0.1/build/decompress_binding.js";
-      window.Module = {
-        onRuntimeInitialized() { resolve(window.Module); },
-        onAbort(reason) { reject(new Error(String(reason))); },
-      };
-      script.onerror = () => {
+      const fail = (message) => {
+        clearTimeout(timeout);
         script.remove();
-        reject(new Error("Could not load WOFF2 decoder"));
+        reject(new Error(message));
       };
+      // The script's load event doesn't guarantee that its embedded WASM initialized.
+      const timeout = setTimeout(() => fail("WOFF2 decoder initialization timed out"), LOAD_TIMEOUT);
+      const module = {
+        onRuntimeInitialized() {
+          if (typeof module.decompress !== "function") {
+            fail("WOFF2 decoder initialized without a decompress function");
+            return;
+          }
+          clearTimeout(timeout);
+          resolve(module);
+        },
+        onAbort(reason) { fail(`WOFF2 decoder initialization failed: ${reason}`); },
+      };
+      window.Module = module;
+      script.onerror = () => fail("Could not load WOFF2 decoder");
       document.head.appendChild(script);
     });
     decoder.catch(() => { decoder = undefined; });
@@ -154,19 +168,37 @@ export async function decodeFont(bytes) {
   return bytes;
 }
 
+async function downloadFont(url, options = {}) {
+  const signal = AbortSignal.timeout(LOAD_TIMEOUT);
+  let response;
+  try {
+    response = await fetch(url, { ...options, signal });
+  } catch (error) {
+    if (signal.aborted) throw new Error("Font download timed out", { cause: error });
+    throw new Error(`Font download failed: ${error.message}`, { cause: error });
+  }
+  if (!response.ok) throw new Error(`Font download failed (HTTP ${response.status})`);
+  try {
+    return await readLimited(response);
+  } catch (error) {
+    if (signal.aborted) throw new Error("Font download timed out", { cause: error });
+    throw error;
+  }
+}
+
 export async function fetchExternalFont(value) {
   const url = normalizeFontUrl(value);
   if (!url) throw new Error("Enter a valid HTTPS font URL without credentials");
-  const response = await fetch(url, {
-    mode: "cors", credentials: "omit", referrerPolicy: "no-referrer",
-    redirect: "error", signal: AbortSignal.timeout(15000),
+  const bytes = await downloadFont(url, {
+    mode: "cors", credentials: "omit", referrerPolicy: "no-referrer", redirect: "error",
   });
-  if (!response.ok) throw new Error(`Font download failed (HTTP ${response.status})`);
-  return decodeFont(await readLimited(response));
+  return decodeFont(bytes);
 }
 
 export async function fetchFont(file) {
-  const response = await fetch(fontUrl(file));
-  if (!response.ok) throw new Error(`could not load ${file} (HTTP ${response.status})`);
-  return decodeFont(await readLimited(response));
+  try {
+    return await decodeFont(await downloadFont(fontUrl(file)));
+  } catch (error) {
+    throw new Error(`${file}: ${error.message}`, { cause: error });
+  }
 }
