@@ -16,7 +16,8 @@ sizes directly from Rust, or render formulas straight to SVG.
 bundled fonts (or drop in your own), and copy or download the result as SVG or PNG. The demo is this crate
 compiled to WebAssembly, resulting in a **small WebAssembly bundle of ~1 MB**.
 
-The playground uses [math-core](https://github.com/tmke8/math-core) for LaTeX-to-MathML conversion and _formel_ for typesetting.
+The playground and the wasm package use [_math-core_](https://github.com/tmke8/math-core) for LaTeX-to-MathML 
+conversion and _formel_ for typesetting.
 
 ## JavaScript
 
