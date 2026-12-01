@@ -90,6 +90,7 @@
 
   /* ---------- editor ---------- */
   .editor .bar { border-bottom: 1px solid var(--line); }
+  .editor .attribution { margin: .5rem .9rem .75rem; }
   .srcwrap { display: grid; position: relative; }
   .srcwrap > * { grid-area: 1 / 1; align-self: start; }
   #src, #backdrop {
@@ -266,7 +267,7 @@
       aria-describedby="error" placeholder="Type LaTeX, e.g. \frac{a}{b}"></textarea>
   </div>
   <div id="error" role="alert" hidden><span id="errormsg"></span><button id="errorjump" type="button">show</button></div>
-  <p class="hint" style="margin: .5rem .9rem .75rem">The playground uses <a href="https://github.com/tmke8/math-core">math-core</a> for LaTeX-to-MathML conversion and Formel for mathematical layout and rendering.</p>
+  <p class="hint attribution">The playground uses <a href="https://github.com/tmke8/math-core">math-core</a> for LaTeX-to-MathML conversion and Formel for mathematical layout and rendering.</p>
 </section>
 
 <details class="card panel" id="mathmldetails">
@@ -398,7 +399,8 @@
 <section class="about" id="accessibility" aria-labelledby="accessibilityheading">
   <h2 id="accessibilityheading">Accessibility</h2>
   <p>Formel provides an accessible description of the formula, used as the alternative text for the
-    rendered image. Screen readers may also interpret its MathML directly, depending on their support.</p>
+    rendered image. An explicit alternative text in the MathML takes precedence over the generated speech.
+    Screen readers may also interpret the MathML directly, depending on their support.</p>
   <div class="fact">
     <p>Generated alternative text</p>
     <p id="spokenformula">Enter a valid formula to see its alternative text.</p>
@@ -592,6 +594,7 @@ let fontName = "";
 let rendering = null;          // last successful: { svg, width, height, baseline, mathml, alt, display, unitsPerEm }
 let valid = false;             // whether `rendering` matches the current input
 let loadToken = 0;
+let wasmReady = false;
 
 // ---------- messages ----------
 
@@ -737,6 +740,7 @@ function clearAccessibleFormula() {
 }
 
 function render() {
+  if (!wasmReady) return;
   const source = $("src").value;
   scheduleHashUpdate();
   clearAccessibleFormula();
@@ -1513,6 +1517,7 @@ if (!$("dpi").value) $("dpi").value = "300";
 updateFormatUi();
 
 await init();
+wasmReady = true;
 const { state, hasSource } = decodeState(location.hash, FONTS.map((f) => f.file));
 applyState(state, hasSource);
 updateBgUi();
