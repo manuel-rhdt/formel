@@ -25,4 +25,7 @@ sed -i -E "s|(<p class=\"moduleinfo\" id=\"moduleinfo\">)[^<]*</p>|\1$size</p>|"
 # The footer links to an HTML rendering of the font license list, not to the raw Markdown.
 python3 web/render_licenses.py
 
+# Ship third-party software notices alongside the compiled WebAssembly.
+cp formel-wasm/npm/THIRD_PARTY.md web/THIRD_PARTY.md
+
 echo "built web/pkg ($size); serve with: python3 -m http.server -d web 8000"
