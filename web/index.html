@@ -90,7 +90,35 @@
 
   /* ---------- editor ---------- */
   .editor .bar { border-bottom: 1px solid var(--line); }
-  .editor .attribution { margin: .5rem .9rem .75rem; }
+  .input-choice { display: flex; align-items: center; gap: .5rem; }
+  .pipeline-arrow {
+    display: flex; justify-content: center; align-items: center; gap: .4rem;
+    color: var(--muted); font-size: .82rem; padding: .3rem 0;
+  }
+  .pipeline-arrow svg { width: .9rem; height: 1.05rem; flex: none; }
+  .pipeline-arrow a { color: inherit; text-underline-offset: 2px; }
+  .conversion-step { display: grid; grid-template-rows: 1fr; opacity: 1; }
+  .conversion-step > div { min-height: 0; overflow: hidden; }
+  .conversion-step.bypassed { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
+  .conversion-step.animate {
+    transition: grid-template-rows .18s ease, opacity .15s ease, visibility .18s;
+  }
+  #mathmldetails {
+    margin: 0; background: color-mix(in srgb, var(--surface) 45%, var(--bg));
+    border: 1px solid var(--line); border-radius: 6px;
+  }
+  #mathmldetails > summary { padding: .4rem .7rem; font-size: .85rem; font-weight: 400; color: var(--muted); }
+  #mathmldetails .panelbody { padding: .25rem .7rem .7rem; }
+  #mathmldetails pre { background: var(--surface); }
+  /* Native disclosure remains usable in browsers without animated details support. */
+  @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+    #mathmldetails { interpolate-size: allow-keywords; }
+    #mathmldetails::details-content {
+      height: 0; overflow: clip; opacity: 0;
+      transition: height .18s ease, opacity .15s ease, content-visibility .18s allow-discrete;
+    }
+    #mathmldetails[open]::details-content { height: auto; opacity: 1; }
+  }
   .srcwrap { display: grid; position: relative; }
   .srcwrap > * { grid-area: 1 / 1; align-self: start; }
   #src, #backdrop {
@@ -185,6 +213,10 @@
   details.panel > summary::-webkit-details-marker { display: none; }
   details.panel > summary::before { content: "▸"; color: var(--muted); transition: transform .15s; display: inline-block; }
   details.panel[open] > summary::before { transform: rotate(90deg); }
+  @media (prefers-reduced-motion: reduce) {
+    .conversion-step.animate, #mathmldetails > summary::before { transition: none; }
+    #mathmldetails::details-content { transition: none; }
+  }
   details.panel > summary .sub { font-weight: 400; color: var(--muted); font-size: .88rem; }
   .panelbody { padding: 0 .9rem .9rem; }
   .panelbody .bar { padding: 0 0 .6rem; }
@@ -252,10 +284,13 @@
 <!-- ============ input ============ -->
 <section class="card editor" id="editor" aria-label="Formula input">
   <div class="bar">
-    <fieldset class="seg" aria-label="Input language">
-      <label><input type="radio" name="mode" value="latex" checked>LaTeX</label>
-      <label><input type="radio" name="mode" value="mathml">MathML</label>
-    </fieldset>
+    <div class="input-choice">
+      <span class="hint" id="startfrom">Start from</span>
+      <fieldset class="seg" aria-labelledby="startfrom">
+        <label><input type="radio" name="mode" value="latex" checked>LaTeX</label>
+        <label><input type="radio" name="mode" value="mathml">MathML</label>
+      </fieldset>
+    </div>
     <span class="spacer"></span>
     <select id="examples" aria-label="Insert an example">
       <option value="">Examples…</option>
@@ -267,20 +302,25 @@
       aria-describedby="error" placeholder="Type LaTeX, e.g. \frac{a}{b}"></textarea>
   </div>
   <div id="error" role="alert" hidden><span id="errormsg"></span><button id="errorjump" type="button">show</button></div>
-  <p class="hint attribution">The playground uses <a href="https://github.com/tmke8/math-core">math-core</a> for LaTeX-to-MathML conversion and Formel for mathematical layout and rendering.</p>
 </section>
 
-<details class="card panel" id="mathmldetails">
-  <summary>Generated MathML <span class="sub">Read-only · converted by math-core</span></summary>
-  <div class="panelbody">
-    <div class="bar">
-      <button id="editmathml" class="btn" type="button" disabled>Edit as MathML</button>
-      <button id="copymathml" class="btn quiet" type="button" disabled>Copy</button>
-    </div>
-    <p id="mathmlstatus">Enter LaTeX to generate MathML.</p>
-    <pre id="mathml" aria-label="Generated MathML" tabindex="0" hidden></pre>
+<div class="conversion-step" id="conversionstep">
+  <div>
+    <div class="pipeline-arrow"><svg viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v14m-4-4 4 4 4-4"/></svg> <a href="https://github.com/tmke8/math-core">math-core</a></div>
+    <details class="panel" id="mathmldetails">
+      <summary>Generated MathML</summary>
+      <div class="panelbody">
+        <div class="bar">
+          <button id="editmathml" class="btn" type="button" disabled>Edit as MathML</button>
+          <button id="copymathml" class="btn quiet" type="button" disabled>Copy</button>
+        </div>
+        <p id="mathmlstatus">Enter LaTeX to generate MathML.</p>
+        <pre id="mathml" aria-label="Generated MathML" tabindex="0" hidden></pre>
+      </div>
+    </details>
   </div>
-</details>
+</div>
+<div class="pipeline-arrow"><svg viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v14m-4-4 4 4 4-4"/></svg> <span>formel</span></div>
 
 <!-- ============ output ============ -->
 <section class="card stage" aria-label="Rendered formula">
@@ -383,6 +423,7 @@
     that typesets math. Good math typesetting usually requires installing a TeX distribution; formel is
     a small standalone utility and runs without TeX. The layout follows the rules XeTeX and LuaTeX use. Any
     font that works with those engines works with formel, too.</p>
+  <p>The playground uses <a href="https://github.com/tmke8/math-core">math-core</a> for LaTeX-to-MathML conversion and Formel for mathematical layout and rendering.</p>
   <div class="facts">
     <div class="fact"><p class="big" id="rendertime">–</p><p>to typeset the formula above</p></div>
     <div class="fact"><p class="moduleinfo" id="moduleinfo">1.0 MB of WebAssembly (424 KB gzipped)</p><p>the whole engine, no server</p></div>
@@ -1344,7 +1385,11 @@ function updateMode(previous) {
   if (previous && previous !== mode) saved[previous] = $("src").value;
   $("src").value = saved[mode];
   $("displayopt").hidden = mode !== "latex";
-  $("mathmldetails").hidden = mode !== "latex";
+  const conversion = $("conversionstep");
+  // Only mode changes animate; initial URL state and ordinary formula edits do not.
+  conversion.classList.toggle("animate", Boolean(previous));
+  conversion.classList.toggle("bypassed", mode !== "latex");
+  conversion.inert = mode !== "latex";
   $("src").setAttribute("aria-label", mode === "latex" ? "LaTeX source" : "MathML source");
   $("src").placeholder = mode === "latex" ? String.raw`Type LaTeX, e.g. \frac{a}{b}` : "Type MathML, e.g. <math><mi>x</mi></math>";
   autosize();
@@ -1491,7 +1536,7 @@ $("editmathml").addEventListener("click", () => {
   saved.latex = $("src").value;
   saved.mathml = $("mathml").textContent;
   setRadio("mode", "mathml");
-  updateMode(null);
+  updateMode("latex");
   currentMode = "mathml";
   render();
   $("src").focus();
