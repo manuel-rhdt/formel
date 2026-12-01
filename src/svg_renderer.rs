@@ -179,7 +179,7 @@ pub fn render_with<T: AsRef<FsPath>, F: GlyphOutlines + ?Sized>(
     a11y: A11y<'_>,
     out_path: T,
 ) {
-    let svg_document = build_document(document, layouts, font, units_per_em, flags, a11y);
+    let svg_document = build_document(document, layouts, font, units_per_em, flags, a11y, "black");
     ::svg::save(out_path, &svg_document).unwrap();
 }
 
@@ -212,7 +212,85 @@ pub fn render_to_string_with<F: GlyphOutlines + ?Sized>(
     flags: Flags,
     a11y: A11y<'_>,
 ) -> String {
-    build_document(document, layouts, font, units_per_em, flags, a11y).to_string()
+    build_document(document, layouts, font, units_per_em, flags, a11y, "black").to_string()
+}
+
+/// How an SVG for inlining into HTML is placed and painted. See [`render_inline_to_string`].
+#[derive(Debug, Clone, Copy)]
+pub struct Inline<'a> {
+    /// The root's `font-size`, in the layout's unit. Lengths in CSS are em of it.
+    pub font_size: f32,
+    /// What everything is painted with, as a CSS colour. `currentColor` (the default) follows the
+    /// colour of the surrounding text.
+    pub color: &'a str,
+    /// A centred block rather than a formula on the text baseline.
+    pub display: bool,
+}
+
+impl Inline<'static> {
+    /// An inline formula in `currentColor`, for a layout done at `font_size`.
+    pub fn new(font_size: f32) -> Self {
+        Inline {
+            font_size,
+            color: "currentColor",
+            display: false,
+        }
+    }
+}
+
+/// Renders a laid-out document to an `<svg>` element that can be put into an HTML document as it
+/// is.
+///
+/// The element takes exactly the room the layout gave the formula: its `viewBox` is the root's
+/// border box, without margin, and ink reaching past the box (the hook of an integral, the overhang
+/// of an italic `f`) is drawn through `overflow="visible"`. Its `width` and `height` are in `em`,
+/// so the formula takes its size from the text around it (set `font-size` on the element to scale
+/// it), and an inline formula is lowered with `vertical-align` so that its baseline is the line's.
+///
+/// For a file or an `<img>`, which cannot paint outside their own box, use
+/// [`render_to_string`] with [`Fit::Ink`] and a margin instead.
+pub fn render_inline_to_string<F: GlyphOutlines + ?Sized>(
+    document: &MathDocument,
+    layouts: &HashMap<NodeId, NodeLayout>,
+    font: &F,
+    units_per_em: f32,
+    inline: Inline<'_>,
+    a11y: A11y<'_>,
+) -> String {
+    let flags = Flags {
+        font_size: Some(inline.font_size),
+        fit: Fit::Box,
+        ..Default::default()
+    };
+    let mut svg = build_document(
+        document,
+        layouts,
+        font,
+        units_per_em,
+        flags,
+        a11y,
+        inline.color,
+    );
+    let root = document.root().expect("document has a root");
+    let style = if inline.display {
+        "display:block;margin:1em auto".to_owned()
+    } else {
+        let root_layout = &layouts[&root];
+        let depth = root_layout.size.height - root_layout.baseline;
+        format!("vertical-align:{}", css_em(-depth / inline.font_size))
+    };
+    svg.assign("style", style);
+    svg.to_string()
+}
+
+/// A length in em with up to three decimals, without trailing zeros and without `-0`.
+fn css_em(value: f32) -> String {
+    let rounded = (value * 1000.0).round() / 1000.0;
+    if rounded == 0.0 {
+        "0".to_owned()
+    } else {
+        format!("{rounded}em")
+    }
 }
 
 fn build_document<F: GlyphOutlines + ?Sized>(
@@ -222,6 +300,7 @@ fn build_document<F: GlyphOutlines + ?Sized>(
     units_per_em: f32,
     flags: Flags,
     a11y: A11y<'_>,
+    paint: &str,
 ) -> Document {
     let root = document.root().expect("document has a root");
     let root_layout = &layouts[&root];
@@ -267,7 +346,7 @@ fn build_document<F: GlyphOutlines + ?Sized>(
         .set("stroke", "#FF0000")
         .set("stroke-width", 2)
         .set("fill", "none");
-    let mut black_group = Group::new().set("fill", "black").set("stroke", "none");
+    let mut black_group = Group::new().set("fill", paint).set("stroke", "none");
 
     let mut stack = vec![(root, Point::ZERO)];
     while let Some((node, parent_origin)) = stack.pop() {
@@ -318,7 +397,7 @@ fn build_document<F: GlyphOutlines + ?Sized>(
                         .set("y1", origin.y + start.y)
                         .set("x2", origin.x + end.x)
                         .set("y2", origin.y + end.y)
-                        .set("stroke", "black")
+                        .set("stroke", paint)
                         .set("stroke-width", *thickness),
                 ),
                 Fragment::DashedRule(r) => {
@@ -337,7 +416,7 @@ fn build_document<F: GlyphOutlines + ?Sized>(
                             .set("y1", y1)
                             .set("x2", x2)
                             .set("y2", y2)
-                            .set("stroke", "black")
+                            .set("stroke", paint)
                             .set("stroke-width", thickness)
                             .set(
                                 "stroke-dasharray",

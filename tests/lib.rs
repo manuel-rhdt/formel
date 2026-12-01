@@ -613,3 +613,64 @@ fn font_feature_settings_select_stylistic_sets() {
     root.set(*b"ss03", 1);
     assert_eq!(newcm_glyph(plain, root), ss03_glyph);
 }
+
+/// The inline SVG is ready for an HTML document: fitted to the formula's box, painted in the text
+/// colour, and lowered onto the baseline by the part of the box below it.
+#[cfg(feature = "svg")]
+#[test]
+fn inline_svg_sits_on_the_baseline_in_the_text_colour() {
+    use formel::svg_renderer::{self, A11y, Inline};
+
+    TEST_FONT.with(|font| {
+        let upem = font.units_per_em() as f32;
+        let doc =
+            mathmlparser::parse("<math><mfrac><mi>a</mi><mi>b</mi></mfrac></math>".as_bytes())
+                .unwrap();
+        let typeset = formel::layout(
+            &doc,
+            font,
+            StyleOptions {
+                font_size: upem,
+                ..Default::default()
+            },
+        );
+        let root = &typeset.layouts[&doc.root().unwrap()];
+        let render = |inline| {
+            svg_renderer::render_inline_to_string(
+                &doc,
+                &typeset.layouts,
+                font,
+                upem,
+                inline,
+                A11y::titled("a over b"),
+            )
+        };
+
+        let svg = render(Inline::new(upem));
+        let open = &svg[..svg.find('>').unwrap()];
+        let view_box = format!("viewBox=\"0 0 {} {}\"", root.size.width, root.size.height);
+        assert!(open.contains(&view_box), "{open}");
+        assert!(open.contains("overflow=\"visible\""), "{open}");
+        let depth = (root.size.height - root.baseline) / upem;
+        assert!(depth > 0.0);
+        let lowered = format!(
+            "style=\"vertical-align:-{}em\"",
+            (depth * 1000.0).round() / 1000.0
+        );
+        assert!(open.contains(&lowered), "{open}");
+        assert!(svg.contains("fill=\"currentColor\""), "{svg}");
+        assert!(!svg.contains("\"black\""), "{svg}");
+        assert!(svg.contains("<title>a over b</title>"), "{svg}");
+
+        let block = render(Inline {
+            display: true,
+            color: "#336699",
+            ..Inline::new(upem)
+        });
+        assert!(
+            block.contains("style=\"display:block;margin:1em auto\""),
+            "{block}"
+        );
+        assert!(block.contains("fill=\"#336699\""), "{block}");
+    })
+}

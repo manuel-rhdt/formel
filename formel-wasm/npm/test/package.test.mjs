@@ -67,7 +67,7 @@ test("the ./dom helpers work on a real rendering", async () => {
   const fromLatex = renderer.render_latex("\\frac{a}{b}", false);
   const inline = dom.inlineHtml(fromLatex, { size: "1.2em" });
   assert.match(inline, /^<svg /, inline);
-  assert.match(inline, /style="vertical-align:-\d/, inline);
+  assert.match(inline, /style="font-size:1\.2em;vertical-align:-\d/, inline);
   // the element takes the formula's box: no margin in the viewBox, overhanging ink drawn outside
   assert.match(inline, /^<svg [^>]*viewBox="0 0 [\d.]+ [\d.]+"/, inline);
   assert.match(inline, /^<svg [^>]*overflow="visible"/, inline);
@@ -77,8 +77,14 @@ test("the ./dom helpers work on a real rendering", async () => {
   assert.equal((styled.match(/<title/g) || []).length, 1, styled);
   assert.match(styled, /fill="#336699"/);
 
+  // the renderer's element for HTML, as it is
+  const element = renderer.render_latex_inline("\\frac{a}{b}", false);
+  assert.match(element, /^<svg [^>]*style="vertical-align:-\d/, element);
+  assert.match(element, /fill="currentColor"/, element);
+
   const snippets = dom.snippets({
-    svg: styled,
+    inlineSvg: rendering.inline_svg,
+    imgSvg: styled,
     alt: "a over b",
     display: false,
     width: rendering.width,
@@ -90,8 +96,8 @@ test("the ./dom helpers work on a real rendering", async () => {
     boxHeight: rendering.box_height,
     unitsPerEm: renderer.units_per_em(),
   });
-  // the renderer's own em size must be replaced, not repeated (a fraction's rule has its own
-  // `width`, so look at the root element only)
+  // one size and one style on the root element (a fraction's rule has its own `width`, so look at
+  // the root element only)
   const open = snippets.svg.match(/^<svg[^>]*>/)[0];
   assert.equal((open.match(/width=/g) || []).length, 1, open);
   assert.equal((open.match(/height=/g) || []).length, 1, open);

@@ -49,17 +49,18 @@ redistribution.
 - **`new MathRenderer(fontBytes)`**: loads an OpenType MATH font from a `Uint8Array`.
   - **`renderer.render_latex(latex, display)`**: converts LaTeX (without `$` delimiters) and renders it, returning a `Rendering`.
   - **`renderer.render(mathml, debug)`**: renders a MathML string, returning a `Rendering`.
-  - **`renderer.render_svg(mathml)`**: renders MathML directly to an `<svg>` string.
+  - **`renderer.render_latex_inline(latex, display)`** / **`renderer.render_inline(mathml)`**: renders straight to an `<svg>` element for an HTML document: sized in em of the surrounding text, on its baseline, in `currentColor`, taking exactly the formula's room. `display` (or `display="block"` on `<math>`) makes it a centred block. Set `font-size` on the element to scale it.
+  - **`renderer.render_svg(mathml)`**: renders MathML to an SVG image fitted to the ink with a small margin, for a file or an `<img>`.
   - **`renderer.set_font_features("'ss03'")`**: sets CSS `font-feature-settings` (such as stylistic sets) for subsequent renders.
   - **`renderer.add_font_face(fontBytes, unicodeRanges?, sizeAdjust?, fontFeatures?)`**: uses another font for some characters, like a CSS `@font-face` with a `unicode-range`. `unicodeRanges` is a `Uint32Array` of pairs (the first and last codepoint of each range, e.g. `[0x1D49C, 0x1D503]` for the script letters), `sizeAdjust` a factor (`0.9` is 90%) and `fontFeatures` a `font-feature-settings` value. The font is used for a character in its ranges that it has a glyph for; otherwise the faces added before are tried, and last the font of the constructor, which gives the layout constants. Later calls take precedence over earlier ones. The font needs a `MATH` table. See [Mixed fonts](https://github.com/manuel-rhdt/formel#mixed-fonts).
   - **`renderer.units_per_em()`**: returns the font's design units per em.
-- **`Rendering`**: `{ svg, alt, width, height, baseline, box_x, box_y, box_width, box_height, units_per_em }`, with lengths in font design units. `svg` is fitted to the formula's ink with a small margin, for files and `<img>`; `width`, `height` and `baseline` describe that image. The `box_*` fields give the formula's own box within it, which is the room it should take in a line; `inlineHtml` uses them.
+- **`Rendering`**: `{ svg, inline_svg, alt, width, height, baseline, box_x, box_y, box_width, box_height, units_per_em }`, with lengths in font design units. `inline_svg` is the element `render_inline` makes, placed inline. `svg` is the image, fitted to the formula's ink with a small margin, for files and `<img>`; `width`, `height` and `baseline` describe it, and the `box_*` fields give the formula's own box within it.
 - **`latex_to_mathml(latex, display)`**: converts LaTeX to MathML via [math-core](https://github.com/tmke8/math-core) without rendering.
 - **`latex_error_range(latex, display)`**: returns `[start, end]` in UTF-16 code units when `latex` has a syntax error, or `undefined` if valid.
 
 ### `@manuel-rhdt/formel-wasm/dom`
 
-- **`inlineHtml(rendering, { size, display, color, alt })`**: formats a `Rendering` as an `<svg>` element ready for HTML. `size` sets 1em of the formula (`"1em"`, `"1.2em"`, `"18px"`, or a number in px); `display: true` centers it as a block instead of aligning to the text baseline; `color` defaults to `"currentColor"`. The element is fitted to the formula's box (no margin), and ink overhanging the box is drawn outside it.
+- **`inlineHtml(rendering, { size, display, color, alt })`**: the rendering's `inline_svg`, at a size and colour. `size` sets 1em of the formula (`"1em"`, `"1.2em"`, `"18px"`, or a number in px) and becomes the element's `font-size`; `display: true` centers it as a block instead of aligning to the text baseline; `color` defaults to `"currentColor"`.
 - **`styleSvg(svg, { fg, bg, alt, mathml })`**: sets foreground/background colors, accessible title, and optional embedded MathML `<metadata>`.
 - **`sizeSvg(svg, pxPerEm, unitsPerEm)`** / **`svgInPoints(svg, textSizePt, unitsPerEm)`**: produces standalone SVGs with explicit `px` or `pt` dimensions.
 - **`svgDataUri(svg)`** / **`svgDataUriEncoded(svg)`**: encodes an SVG as a base64 or percent-encoded `data:image/svg+xml` URI.
