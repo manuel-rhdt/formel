@@ -1000,18 +1000,11 @@ function loadRenderer(file) {
 }
 
 async function selectFont(file) {
-  if (file === EXTERNAL) { $("fonturlform").hidden = false; $("fonturl").focus(); return; }
+  if (file === EXTERNAL) { $("fonturlform").hidden = false; $("font").value = lastFont; $("fonturl").focus(); return; }
   const token = ++loadToken;
   $("fonturlform").hidden = true;
   $("externaldownload").disabled = false;
-  if (fontFile === EXTERNAL && !renderer) {
-    externalUrl = null;
-    fontFile = file;
-    lastFont = file;
-    $("externalfontnotice").hidden = true;
-    showPlaceholder("Loading font…");
-    scheduleHashUpdate();
-  }
+  // Keep the staged URL until the replacement font actually loads.
   try {
     if (!renderer) $("meta").textContent = "loading font…";
     const r = file === CUSTOM ? customRenderer.renderer : await loadRenderer(file);
@@ -1028,7 +1021,10 @@ async function selectFont(file) {
   } catch (e) {
     if (token === loadToken) {
       $("font").value = lastFont;
-      toast(String(e?.message ?? e), true);
+      if (fontFile === EXTERNAL && !renderer) {
+        showExternalNotice();
+        $("externalerror").textContent = String(e?.message ?? e);
+      } else toast(String(e?.message ?? e), true);
     }
   }
 }
@@ -1055,6 +1051,7 @@ function stageExternalFont(url) {
   renderer = null;
   $("font").value = EXTERNAL;
   $("fonturl").value = url;
+  $("fonturlform").hidden = false;
   $("externalerror").textContent = "";
   $("externaldownload").disabled = false;
   showExternalNotice();
