@@ -81,8 +81,8 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                     font.constant(MathConstant::StackGapMin),
                 )
             };
-            let gap = (shift_up - numerator.metrics.descent)
-                - (denominator.metrics.ascent - shift_down);
+            let gap =
+                (shift_up - numerator.metrics.descent) - (denominator.metrics.ascent - shift_down);
             if gap < gap_min {
                 let delta = (gap_min - gap) / 2.0;
                 shift_up += delta;
@@ -98,8 +98,8 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         let width = numerator.metrics.advance.max(denominator.metrics.advance);
         // TeX sets a fraction between two empty delimiters, each `\nulldelimiterspace` wide.
         // It is a fixed length: it does not shrink in a script (unlike the font size).
-        let text_size = style.font_size
-            / script_scale_factor(&self.tree.font(node), 0, style.math_depth);
+        let text_size =
+            style.font_size / script_scale_factor(&self.tree.font(node), 0, style.math_depth);
         let margin = NULL_DELIMITER_SPACE * text_size;
         numerator.origin.x = margin + (width - numerator.metrics.advance) / 2.0;
         denominator.origin.x = margin + (width - denominator.metrics.advance) / 2.0;
@@ -207,11 +207,13 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         let mut children = Vec::with_capacity(4);
         if let Some(index) = index {
             let raise_percent =
-                font.font.constant(MathConstant::RadicalDegreeBottomRaisePercent) as f32 / 100.0;
+                font.font
+                    .constant(MathConstant::RadicalDegreeBottomRaisePercent) as f32
+                    / 100.0;
             let kern_before = font.constant(MathConstant::RadicalKernBeforeDegree);
             let kern_after = font.constant(MathConstant::RadicalKernAfterDegree);
-            let degree_bottom = surd.origin.y + surd.metrics.descent
-                - surd.metrics.height() * raise_percent;
+            let degree_bottom =
+                surd.origin.y + surd.metrics.descent - surd.metrics.height() * raise_percent;
 
             let mut degree = self.layout_node(index, Ctx::plain(Form::Infix));
             // `degree_bottom` is where the bottom of the degree goes, not its baseline: the font's

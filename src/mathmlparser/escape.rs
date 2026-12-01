@@ -1,8 +1,8 @@
 // includes a generated list of xml entity names and their replacement characters named ENTITIES.
 include!(concat!(env!("OUT_DIR"), "/entities.rs"));
 
-use std::borrow::Cow;
 use super::error::ParsingError;
+use std::borrow::Cow;
 
 enum StrOrChr {
     Str(&'static str),
@@ -48,9 +48,11 @@ impl StringExtUnescape for str {
         if escapes.is_empty() {
             Ok(Cow::Borrowed(self))
         } else {
-            let len = escapes.iter().fold(self.len(), |acc, &(_, ref replacement)| {
-                acc + replacement.len()
-            });
+            let len = escapes
+                .iter()
+                .fold(self.len(), |acc, &(_, ref replacement)| {
+                    acc + replacement.len()
+                });
             let mut res = String::with_capacity(len);
             let mut start = 0;
             for (range, replacement) in escapes {

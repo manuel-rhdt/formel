@@ -22,7 +22,9 @@ fn equivalent_accents(c: char) -> &'static [char] {
         '\u{B4}' | '\u{2CA}' | '\u{301}' => &['\u{B4}', '\u{2CA}', '\u{301}'], // acute
         '`' | '\u{2CB}' | '\u{300}' => &['\u{2CB}', '`', '\u{300}'], // grave
         // macron: the short bar
-        '\u{AF}' | '\u{2C9}' | '\u{304}' => &['\u{AF}', '\u{2C9}', '\u{304}', '\u{305}', '\u{203E}'],
+        '\u{AF}' | '\u{2C9}' | '\u{304}' => {
+            &['\u{AF}', '\u{2C9}', '\u{304}', '\u{305}', '\u{203E}']
+        }
         // overline: the long bar
         '\u{203E}' | '\u{305}' => &['\u{203E}', '\u{305}', '\u{AF}', '\u{304}', '\u{2C9}'],
         '_' | '\u{332}' => &['_', '\u{332}'], // low line
@@ -57,7 +59,10 @@ fn family_fallbacks(family: Family) -> &'static [Family] {
 
 /// The characters to try, in order, in place of `c`.
 fn fallbacks(c: char) -> impl Iterator<Item = char> {
-    let accents = equivalent_accents(c).iter().copied().filter(move |&e| e != c);
+    let accents = equivalent_accents(c)
+        .iter()
+        .copied()
+        .filter(move |&e| e != c);
     let (base, family) = split_family(c);
     let letters = family_fallbacks(family)
         .iter()
@@ -102,7 +107,13 @@ pub(crate) fn is_bar(text: &str) -> bool {
     matches!(
         single_char(text),
         Some(
-            '\u{AF}' | '\u{2C9}' | '\u{304}' | '\u{305}' | '\u{203E}' | '_' | '\u{332}'
+            '\u{AF}'
+                | '\u{2C9}'
+                | '\u{304}'
+                | '\u{305}'
+                | '\u{203E}'
+                | '_'
+                | '\u{332}'
                 | '\u{2015}'
         )
     )

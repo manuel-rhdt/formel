@@ -71,19 +71,38 @@ fn an_accent_removes_the_dot() {
     let font = font();
     for &(letter, shaped) in LETTERS {
         // (a macron that does not stretch is the short accent of `\bar`, not a rule)
-        for accent in ["<mo>^</mo>", "<mo>\u{2192}</mo>", "<mo>\u{2DC}</mo>", "<mo>\u{B4}</mo>", "<mo>\u{2D9}</mo>", "<mo>\u{307}</mo>", "<mo>\u{A8}</mo>", r#"<mo stretchy="false">\u{AF}</mo>"#] {
+        for accent in [
+            "<mo>^</mo>",
+            "<mo>\u{2192}</mo>",
+            "<mo>\u{2DC}</mo>",
+            "<mo>\u{B4}</mo>",
+            "<mo>\u{2D9}</mo>",
+            "<mo>\u{307}</mo>",
+            "<mo>\u{A8}</mo>",
+            r#"<mo stretchy="false">\u{AF}</mo>"#,
+        ] {
             let glyph = base_glyph(
                 &font,
                 &format!(r#"<mover accent="true"><mi>{letter}</mi>{accent}</mover>"#),
             );
-            assert_eq!(glyph, glyph_with(&font, shaped, true), "{letter:?} under {accent:?}");
+            assert_eq!(
+                glyph,
+                glyph_with(&font, shaped, true),
+                "{letter:?} under {accent:?}"
+            );
         }
         // also in an munderover, and with `accent` on the operator (MathML 3)
         let glyph = base_glyph(
             &font,
-            &format!(r#"<munderover><mi>{letter}</mi><mi>a</mi><mo accent="true">^</mo></munderover>"#),
+            &format!(
+                r#"<munderover><mi>{letter}</mi><mi>a</mi><mo accent="true">^</mo></munderover>"#
+            ),
         );
-        assert_eq!(glyph, glyph_with(&font, shaped, true), "{letter:?} in munderover");
+        assert_eq!(
+            glyph,
+            glyph_with(&font, shaped, true),
+            "{letter:?} in munderover"
+        );
     }
     // an upright i (mathvariant="normal")
     let glyph = base_glyph(
@@ -104,7 +123,9 @@ fn the_dot_stays_without_an_accent_over_the_base() {
         // an accent under the base
         format!(r#"<munder accentunder="true"><mi>{bold_i}</mi><mo>^</mo></munder>"#),
         // a rule over the base (`\overline`), as in TeX
-        format!(r#"<mover accent="true"><mi>{bold_i}</mi><mo stretchy="true">&#x203E;</mo></mover>"#),
+        format!(
+            r#"<mover accent="true"><mi>{bold_i}</mi><mo stretchy="true">&#x203E;</mo></mover>"#
+        ),
         format!(r#"<mover accent="true"><mi>{bold_i}</mi><mo>&#x2015;</mo></mover>"#),
         // (a macron that the markup stretches is a line, and a line is a rule)
         format!(r#"<mover accent="true"><mi>{bold_i}</mi><mo stretchy="true">&#xAF;</mo></mover>"#),
@@ -131,7 +152,10 @@ fn the_dot_stays_in_a_longer_base() {
     assert_eq!(base_glyph(&font, body), dotted_bold_i, "{body}");
     // a letter that is not soft-dotted is unchanged anyway
     let body = r#"<mover accent="true"><mi>x</mi><mo>^</mo></mover>"#;
-    assert_eq!(base_glyph(&font, body), glyph_with(&font, "\u{1D465}", false));
+    assert_eq!(
+        base_glyph(&font, body),
+        glyph_with(&font, "\u{1D465}", false)
+    );
 }
 
 #[test]
@@ -193,15 +217,29 @@ fn dotless_letters_in_other_families_use_dtls() {
         ("sans-serif", "\u{131}", "\u{1D5C2}"),
     ] {
         let body = format!(r#"<mrow><mi mathvariant="{variant}">{text}</mi></mrow>"#);
-        assert_eq!(base_glyph(&font, &body), glyph_with(&font, shaped, true), "{body}");
+        assert_eq!(
+            base_glyph(&font, &body),
+            glyph_with(&font, shaped, true),
+            "{body}"
+        );
     }
     // italic has its own dotless letter, which needs no feature
     let body = "<mrow><mi>\u{131}</mi></mrow>";
-    assert_eq!(base_glyph(&font, body), glyph_with(&font, "\u{1D6A4}", false));
+    assert_eq!(
+        base_glyph(&font, body),
+        glyph_with(&font, "\u{1D6A4}", false)
+    );
     // an explicit setting of `dtls` wins
-    let body = r#"<mrow><mi mathvariant="bold" style="font-feature-settings: 'dtls' 0">ı</mi></mrow>"#;
-    assert_eq!(base_glyph(&font, body), glyph_with(&font, "\u{1D422}", false));
+    let body =
+        r#"<mrow><mi mathvariant="bold" style="font-feature-settings: 'dtls' 0">ı</mi></mrow>"#;
+    assert_eq!(
+        base_glyph(&font, body),
+        glyph_with(&font, "\u{1D422}", false)
+    );
     // with a dotted i in the same token, `dtls` would take its dot too: the ı is left as it is
     let body = r#"<mrow><mi mathvariant="bold">iı</mi></mrow>"#;
-    assert_eq!(base_glyph(&font, body), glyph_with(&font, "\u{1D422}", false));
+    assert_eq!(
+        base_glyph(&font, body),
+        glyph_with(&font, "\u{1D422}", false)
+    );
 }

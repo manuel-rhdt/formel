@@ -459,7 +459,10 @@ mod tests {
         let block = r
             .render_latex_inline("\\frac{a}{b}", true)
             .unwrap_or_else(|_| panic!("render failed"));
-        assert!(block.contains("style=\"display:block;margin:1em auto\""), "{block}");
+        assert!(
+            block.contains("style=\"display:block;margin:1em auto\""),
+            "{block}"
+        );
 
         // the rendering carries the same element, placed inline
         let rendering = r
@@ -469,7 +472,11 @@ mod tests {
             "height=\"{:.3}em\"",
             rendering.box_height() / r.units_per_em() as f32
         );
-        assert!(rendering.inline_svg().contains(&size), "{}", rendering.inline_svg());
+        assert!(
+            rendering.inline_svg().contains(&size),
+            "{}",
+            rendering.inline_svg()
+        );
     }
 
     #[test]

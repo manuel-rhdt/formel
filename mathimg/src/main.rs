@@ -1,19 +1,14 @@
-
-
-
 use std::borrow::Cow;
 use std::fs::File;
 use std::io;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
 
-
-
-use formel::mathmlparser;
-use formel::svg_renderer;
 use formel::host::MathFont;
+use formel::mathmlparser;
 use formel::shaper::Shaper;
 use formel::standalone::StyleOptions;
+use formel::svg_renderer;
 
 use docopt::Docopt;
 
