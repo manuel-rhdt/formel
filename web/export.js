@@ -1,10 +1,13 @@
 // The demo page's state: what the URL fragment carries and what the controls default to.
 // The embedding helpers live in `dom.js`, which is also the package's `./dom` entry point.
 
+import { normalizeFontUrl } from "./fonts.js";
+
 export const DEFAULTS = Object.freeze({
   mode: "latex",
   source: "",
   font: "newcomputermodern-math.otf",
+  fontUrl: null,
   display: true,
   fg: "#000000",
   bg: null, // null = transparent
@@ -25,7 +28,9 @@ export function encodeState(state) {
   const p = new URLSearchParams();
   p.set("m", s.mode);
   p.set("s", s.source);
-  if (s.font !== DEFAULTS.font) p.set("f", s.font);
+  const url = normalizeFontUrl(s.fontUrl);
+  if (url) p.set("u", url);
+  else if (s.font !== DEFAULTS.font && s.font !== "external") p.set("f", s.font);
   if (s.display !== DEFAULTS.display) p.set("d", s.display ? "1" : "0");
   if (s.fg.toLowerCase() !== DEFAULTS.fg) p.set("c", s.fg.slice(1).toLowerCase());
   if (s.bg) p.set("b", s.bg.slice(1).toLowerCase());
@@ -52,6 +57,8 @@ export function decodeState(hash, knownFonts = []) {
 
   const font = p.get("f");
   if (font && knownFonts.includes(font)) state.font = font;
+  state.fontUrl = normalizeFontUrl(p.get("u"));
+  if (state.fontUrl) state.font = "external";
 
   const display = p.get("d");
   if (display === "0" || display === "1") state.display = display === "1";
