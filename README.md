@@ -5,19 +5,18 @@
 [![npm](https://img.shields.io/npm/v/@manuel-rhdt/formel-wasm.svg)](https://www.npmjs.com/package/@manuel-rhdt/formel-wasm)
 
 A Rust library that lays out mathematical formulas using
-**OpenType MATH fonts** and [harfrust](https://github.com/harfbuzz/harfrust) and
-[read-fonts](https://github.com/googlefonts/fontations) (the pure-Rust fontations stack) for shaping and font access.
-It implements the typesetting rules from the OpenType MATH specification and
-[MathML Core](https://www.w3.org/TR/mathml-core/): script and fraction placement, stretchy operators,
+**OpenType MATH** font technology and [harfrust](https://github.com/harfbuzz/harfrust) and
+[read-fonts](https://github.com/googlefonts/fontations) (the pure-Rust fontations stack).
+It implements a wide variety of mathematical typesetting features: script and fraction placement, stretchy operators,
 radicals, tables, accents, italic corrections, math kerning and more, comparable in quality to
-modern Unicode TeX engines like LuaTeX and XeTeX. You can use the laid-out glyph positions and
+modern TeX engines like LuaTeX and XeTeX. You can use the laid-out glyph positions and
 sizes directly from Rust, or render formulas straight to SVG.
 
 **[Try it in the browser →](https://manuel-rhdt.github.io/formel/)** Type LaTeX or MathML, compare the
 bundled fonts (or drop in your own), and copy or download the result as SVG or PNG. The demo is this crate
 compiled to WebAssembly, resulting in a **small WebAssembly bundle of ~1 MB**.
 
-The playground uses [math-core](https://github.com/tmke8/math-core) for LaTeX-to-MathML conversion and Formel for mathematical layout and rendering.
+The playground uses [math-core](https://github.com/tmke8/math-core) for LaTeX-to-MathML conversion and _formel_ for typesetting.
 
 ## JavaScript
 
