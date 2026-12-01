@@ -98,7 +98,7 @@
   .pipeline-arrow svg { width: .9rem; height: 1.05rem; flex: none; }
   .pipeline-arrow a { color: inherit; text-underline-offset: 2px; }
   .conversion-step { display: grid; grid-template-rows: 1fr; opacity: 1; }
-  .conversion-step > div { min-height: 0; overflow: hidden; }
+  .conversion-step > div { min-height: 0; overflow: clip; padding-inline: 3px; margin-inline: -3px; }
   .conversion-step.bypassed { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
   .conversion-step.animate {
     transition: grid-template-rows .18s ease, opacity .15s ease, visibility .18s;
@@ -110,6 +110,7 @@
   #mathmldetails > summary { padding: .4rem .7rem; font-size: .85rem; font-weight: 400; color: var(--muted); }
   #mathmldetails .panelbody { padding: .25rem .7rem .7rem; }
   #mathmldetails pre { background: var(--surface); }
+  #mathmldetails .btn { font-size: .82rem; height: 1.8rem; }
   /* Native disclosure remains usable in browsers without animated details support. */
   @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
     #mathmldetails { interpolate-size: allow-keywords; }
