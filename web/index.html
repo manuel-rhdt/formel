@@ -331,7 +331,7 @@
       <div id="a11ymath" class="sr-only"></div>
       <span class="placeholder" id="placeholder">Loading…</span>
       <div id="externalfontnotice" hidden style="text-align:center;max-width:100%;padding:1em;overflow-wrap:anywhere">
-        <p>This formula uses an external font.</p>
+        <p id="externalfontdescription">This formula uses an external font.</p>
         <button id="externaldownload" class="btn" type="button"></button>
         <p class="hint">Or choose another font below.</p>
         <p id="externalerror" role="status"></p>
@@ -474,7 +474,7 @@
 <input id="fontfile" type="file" accept=".otf,.ttf,font/otf,font/ttf" hidden>
 
 <script type="module">
-import { fetchFont, fetchExternalFont, normalizeFontUrl } from "./fonts.js";
+import { fetchFont, fetchExternalFont, normalizeFontUrl, normalizeFontName, readFontName, fallbackFontName } from "./fonts.js";
 import init, { MathRenderer, latex_to_mathml, latex_error_range } from "./pkg/formel_wasm.js";
 import {
   styleSvg, sizeSvg, snippets, encodeState, decodeState, oneLine, svgDataUri, htmlImage, escapeXml,
@@ -501,6 +501,7 @@ const FONTS = [
 const CUSTOM = "custom";
 const EXTERNAL = "external";
 let externalUrl = null;
+let externalName = "";
 const externalRenderers = new Map();
 
 const EXAMPLES = {
@@ -718,6 +719,7 @@ function currentState() {
     source: $("src").value,
     font: fontFile,
     fontUrl: fontFile === EXTERNAL ? externalUrl : null,
+    fontName: fontFile === EXTERNAL ? externalName : null,
     display: radio("display") === "block",
     fg: $("fg").value,
     bg: radio("bgmode") === "none" ? null : $("bg").value,
@@ -751,6 +753,7 @@ function applyState(state, hasSource) {
   lastTextSize = state.textSize;
   fontFile = state.font;
   externalUrl = state.fontUrl;
+  externalName = state.fontName || "";
   $("font").value = state.font;
 }
 
@@ -1011,6 +1014,7 @@ async function selectFont(file) {
     if (token !== loadToken) return;           // a newer selection won
     renderer = r;
     externalUrl = null;
+    externalName = "";
     $("externalfontnotice").hidden = true;
     fontFile = file;
     fontName = file === CUSTOM ? customRenderer.name : FONTS.find((f) => f.file === file)?.name ?? file;
@@ -1035,6 +1039,9 @@ function showExternalNotice() {
   $("imgout").hidden = true;
   $("placeholder").hidden = true;
   $("externalfontnotice").hidden = false;
+  $("externalfontdescription").textContent = externalName
+    ? "This formula uses an external font: " + externalName + "."
+    : "This formula uses an external font.";
   $("externaldownload").textContent = "Download font from: " + new URL(externalUrl).host;
   $("externaldownload").title = externalUrl;
   $("meta").textContent = "";
@@ -1044,9 +1051,10 @@ function showExternalNotice() {
 }
 
 // Restoring a link only stages the URL. This function never initiates a request.
-function stageExternalFont(url) {
+function stageExternalFont(url, name = "") {
   ++loadToken;
   externalUrl = url;
+  externalName = normalizeFontName(name) || fallbackFontName(url);
   fontFile = lastFont = EXTERNAL;
   renderer = null;
   $("font").value = EXTERNAL;
@@ -1068,14 +1076,15 @@ async function downloadExternalFont() {
   try {
     let pending = externalRenderers.get(url);
     if (!pending) {
-      pending = fetchExternalFont(url).then(bytes => new MathRenderer(bytes));
+      pending = fetchExternalFont(url).then(bytes => ({ renderer: new MathRenderer(bytes), name: readFontName(bytes) || fallbackFontName(url) }));
       externalRenderers.set(url, pending);
       pending.catch(() => externalRenderers.delete(url));
     }
-    const r = await pending;
+    const result = await pending;
     if (token !== loadToken) return;
-    renderer = r;
-    fontName = new URL(url).host;
+    renderer = result.renderer;
+    externalName = result.name;
+    fontName = externalName || new URL(url).host;
     $("externalfontnotice").hidden = true;
     $("externalerror").textContent = "";
     render();
@@ -1671,7 +1680,7 @@ currentMode = radio("mode");
 lastFont = state.font;
 updateMode(null);
 render(); // generate MathML immediately, even while the font is loading
-if (state.fontUrl) stageExternalFont(state.fontUrl);
+if (state.fontUrl) stageExternalFont(state.fontUrl, state.fontName);
 else await selectFont(state.font);
 render();   // once more, warm: the first call's time is mostly the engine starting up
 </script>
