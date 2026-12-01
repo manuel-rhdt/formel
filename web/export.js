@@ -1,13 +1,14 @@
 // The demo page's state: what the URL fragment carries and what the controls default to.
 // The embedding helpers live in `dom.js`, which is also the package's `./dom` entry point.
 
-import { normalizeFontUrl } from "./fonts.js";
+import { normalizeFontUrl, normalizeFontName } from "./fonts.js";
 
 export const DEFAULTS = Object.freeze({
   mode: "latex",
   source: "",
   font: "newcomputermodern-math.otf",
   fontUrl: null,
+  fontName: null,
   display: true,
   fg: "#000000",
   bg: null, // null = transparent
@@ -29,7 +30,11 @@ export function encodeState(state) {
   p.set("m", s.mode);
   p.set("s", s.source);
   const url = normalizeFontUrl(s.fontUrl);
-  if (url) p.set("u", url);
+  if (url) {
+    p.set("u", url);
+    const name = normalizeFontName(s.fontName);
+    if (name) p.set("n", name);
+  }
   else if (s.font !== DEFAULTS.font && s.font !== "external") p.set("f", s.font);
   if (s.display !== DEFAULTS.display) p.set("d", s.display ? "1" : "0");
   if (s.fg.toLowerCase() !== DEFAULTS.fg) p.set("c", s.fg.slice(1).toLowerCase());
@@ -58,7 +63,10 @@ export function decodeState(hash, knownFonts = []) {
   const font = p.get("f");
   if (font && knownFonts.includes(font)) state.font = font;
   state.fontUrl = normalizeFontUrl(p.get("u"));
-  if (state.fontUrl) state.font = "external";
+  if (state.fontUrl) {
+    state.font = "external";
+    state.fontName = normalizeFontName(p.get("n")) || null;
+  }
 
   const display = p.get("d");
   if (display === "0" || display === "1") state.display = display === "1";
