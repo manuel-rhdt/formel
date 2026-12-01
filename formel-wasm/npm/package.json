@@ -7,14 +7,16 @@
   "type": "module",
   "main": "formel_wasm.js",
   "module": "formel_wasm.js",
+  "browser": "formel.min.js",
   "types": "formel_wasm.d.ts",
-  "jsdelivr": "formel_wasm.js",
-  "unpkg": "formel_wasm.js",
+  "jsdelivr": "formel.min.js",
+  "unpkg": "formel.min.js",
   "exports": {
     ".": {
       "types": "./formel_wasm.d.ts",
       "default": "./formel_wasm.js"
     },
+    "./global": "./formel.min.js",
     "./dom": {
       "types": "./dom.d.ts",
       "default": "./dom.js"
@@ -27,6 +29,7 @@
     "formel_wasm.d.ts",
     "formel_wasm_bg.wasm",
     "formel_wasm_bg.wasm.d.ts",
+    "formel.min.js",
     "README.md",
     "dom.js",
     "dom.d.ts",

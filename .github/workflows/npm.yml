@@ -84,6 +84,20 @@ jobs:
           cp LICENSE formel-wasm/npm/package.json formel-wasm/npm/README.md \
              formel-wasm/npm/THIRD_PARTY.md web/dom.js web/dom.d.ts formel-wasm/npm/dist/
 
+      # A classic `<script>` build for pages without a bundler: the ESM glue and the dom helpers
+      # bundled into one IIFE that puts everything on `window.formel`. The module stays a separate
+      # file — the entry fetches it from the bundle's own directory — so it is cached on its own and
+      # the browser can stream-compile it.
+      - name: Bundle for browser script tags
+        working-directory: formel-wasm/npm/dist
+        run: |
+          cp ../browser.js .
+          npx --yes esbuild@0.28.2 browser.js --bundle --minify --format=iife --target=es2020 \
+            --outfile=formel.min.js
+          rm browser.js
+          # Parses only: the browser is where an IIFE that kept module syntax would fail.
+          node --check formel.min.js
+
       # Instantiates the real wasm-opt'ed artifact in Node and checks the file list `npm pack` makes.
       - name: Test the package
         run: node --test formel-wasm/npm/test/package.test.mjs

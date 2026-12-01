@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
 const dist = new URL("../dist/", import.meta.url);
 const at = (name) => new URL(name, dist);
@@ -107,6 +108,53 @@ test("the ./dom helpers work on a real rendering", async () => {
   assert.ok(snippets.img.startsWith('<img src="data:image/svg+xml,'));
 });
 
+// The `<script>` build: one classic script that puts the same API on a global and fetches the
+// module from its own directory. Evaluated the way a browser would run it, with a stubbed DOM, so
+// the test also covers the URL resolution that a typo in the entry would break.
+test("the <script> bundle instantiates from the script's own directory", async () => {
+  const code = await readFile(at("formel.min.js"), "utf8");
+  // A classic script: module syntax here and the browser refuses to run the file at all. (The glue's
+  // own default-URL path still mentions import.meta, but `init()` always passes a URL, so it cannot
+  // be reached; the fetch below is what proves the resolution works.)
+  assert.doesNotMatch(code, /^\s*(import|export)\s/m, "an IIFE must contain no module syntax");
+
+  const requested = [];
+  const sandbox = {
+    URL,
+    Response,
+    TextDecoder,
+    TextEncoder,
+    console,
+    fetch: async (input) => {
+      const url = typeof input === "string" ? input : (input && input.url) || String(input);
+      requested.push(url);
+      return new Response(wasm, { headers: { "content-type": "application/wasm" } });
+    },
+    document: {
+      // a page loading the bundle from a CDN keeps the module beside it
+      currentScript: { src: "https://cdn.example/lib/formel.min.js" },
+      querySelector: () => null,
+      baseURI: "https://cdn.example/",
+    },
+  };
+
+  vm.runInNewContext(code, sandbox);
+  const formel = sandbox.formel;
+  assert.ok(formel, "the bundle must define a global `formel`");
+  assert.equal(formel.ready, false);
+  assert.equal(typeof formel.MathRenderer, "function");
+  assert.equal(typeof formel.inlineHtml, "function", "the dom helpers travel with it");
+
+  await formel.init();
+  assert.deepEqual(requested, ["https://cdn.example/lib/formel_wasm_bg.wasm"]);
+  assert.equal(formel.ready, true);
+
+  const renderer = new formel.MathRenderer(font);
+  const rendering = renderer.render_latex("\\frac{a}{b}", false);
+  assert.ok(rendering.svg.startsWith("<svg"), rendering.svg.slice(0, 40));
+  assert.match(formel.inlineHtml(rendering, { size: "1em" }), /^<svg /);
+});
+
 test("the tarball contains what the export map points at", async () => {
   const output = execFileSync("npm", ["pack", "--dry-run", "--json"], {
     cwd: fileURLToPath(dist),
@@ -129,6 +177,7 @@ test("the tarball contains what the export map points at", async () => {
     "formel_wasm_bg.wasm.d.ts",
     "dom.js",
     "dom.d.ts",
+    "formel.min.js",
   ]) {
     assert.ok(packed.has(required), `${required} is missing from the published files`);
   }

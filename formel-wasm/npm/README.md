@@ -78,6 +78,24 @@ Without a bundler, load the ESM bundle from jsDelivr or unpkg:
 import init, { MathRenderer } from "https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@0.1/+esm";
 ```
 
+For a page without a bundler and without module support, `formel.min.js` is a classic script that
+puts the same API on `window.formel`. It fetches the module from the directory it was loaded from,
+so keep it next to `formel_wasm_bg.wasm`:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@0.3.0/formel.min.js"></script>
+<script>
+  formel.init().then(async (formel) => {
+    const font = await fetch("/fonts/latinmodern-math.otf").then((r) => r.arrayBuffer());
+    const renderer = new formel.MathRenderer(new Uint8Array(font));
+    document.querySelector("#eq").innerHTML =
+      formel.inlineHtml(renderer.render_latex("x^2", false), { size: "1em" });
+  });
+</script>
+```
+
+`formel.init(url)` takes an explicit module URL when the two files cannot sit side by side.
+
 ## License
 
 MIT for the engine ([LICENSE](https://github.com/manuel-rhdt/formel/blob/master/LICENSE)). Third-party
