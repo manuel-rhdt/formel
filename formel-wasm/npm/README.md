@@ -91,7 +91,13 @@ the page as its own source. `$…$` is off by default because prose has prices; 
 takes it. `data-root` narrows the search, and without `data-font` it loads Stix Two Math from this
 repository. In hand-written HTML, escape a formula's `&`, `<` and `>` (`&amp;`, `&lt;`,
 `&gt;`): the renderer reads the element's text, so the entities never reach it, but a raw `<` is what
-a parser is entitled to read as the start of a tag. Everything below — `MathRenderer`, `inlineHtml`, … — is on the same `formel` object, and
+a parser is entitled to read as the start of a tag.
+
+While the module and the font download, each formula shows its own source, dimmed, and the page
+carries `data-formel="pending"` until everything is typeset — no unstyled flash and nothing jumps
+afterwards. `data-placeholder="skeleton"` shows a grey bar instead of the source, for pages where raw
+LaTeX would confuse readers; `data-css="false"` leaves the styling to you, with `.formel-pending` as
+the hook. Everything below — `MathRenderer`, `inlineHtml`, … — is on the same `formel` object, and
 `formel.renderAll()` renders content added later.
 
 For a page without a bundler and without module support, `formel.min.js` is a classic script that

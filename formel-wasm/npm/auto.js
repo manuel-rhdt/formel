@@ -7,6 +7,8 @@
 //   data-font     URL of an OpenType MATH font (default: Stix Two Math from the repository)
 //   data-root     CSS selector to search (default: "body")
 //   data-dollar   "true" to take $…$ and $$…$$ as well — off by default, because prose has prices
+//   data-placeholder  "skeleton" shows a grey bar instead of the formula's source while loading
+//   data-css      "false" to leave the pending styling to the page's own stylesheet
 //
 // Everything the manual build exposes is still there (`MathRenderer`, `inlineHtml`, …) plus
 // `formel.renderAll(root?)` for content the page adds later.
@@ -67,17 +69,20 @@ function element(tex, display) {
   return span;
 }
 
-/// Replaces every formula in the text below `root`, leaving code and existing maths alone.
-function renderAll(root) {
+/// Puts a placeholder around every formula the page contains, so the reader sees the source rather
+/// than a flash of unstyled text — and so a stylesheet can mark it while the engine loads.
+function wrapPending(root) {
   const start = typeof root === "string" ? document.querySelector(root) : root || document.querySelector(formel.root);
-  if (!start || !formel.renderer) return 0;
+  if (!start) return 0;
 
   const walker = document.createTreeWalker(start, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
       const value = node.nodeValue;
       if (value.indexOf("\\") < 0 && !(formel.dollar && value.indexOf("$") >= 0)) return NodeFilter.FILTER_REJECT;
       for (let p = node.parentElement; p; p = p.parentElement) {
-        if (SKIP.has(p.tagName) || p.classList.contains("formel")) return NodeFilter.FILTER_REJECT;
+        if (SKIP.has(p.tagName) || p.classList.contains("formel") || p.classList.contains("formel-pending")) {
+          return NodeFilter.FILTER_REJECT;
+        }
       }
       return NodeFilter.FILTER_ACCEPT;
     },
@@ -96,18 +101,42 @@ function renderAll(root) {
         fragment.append(piece.text);
         continue;
       }
-      try {
-        fragment.append(element(piece.tex, piece.display));
-        count++;
-      } catch (e) {
-        // a broken formula stays on the page as its own source
-        console.warn("formel:", e.message, piece.tex);
-        fragment.append(piece.whole);
-      }
+      const span = document.createElement("span");
+      span.className = "formel-pending";
+      span.dataset.tex = piece.tex;
+      span.dataset.display = piece.display ? "1" : "0";
+      span.textContent = piece.whole;
+      fragment.append(span);
+      count++;
     }
     node.replaceWith(fragment);
   }
   return count;
+}
+
+/// Replaces every placeholder below `root` with the typeset formula.
+function renderPending(root) {
+  const start = typeof root === "string" ? document.querySelector(root) : root || document.querySelector(formel.root);
+  if (!start || !formel.renderer) return 0;
+
+  let count = 0;
+  for (const el of [...start.querySelectorAll(".formel-pending")]) {
+    try {
+      el.replaceWith(element(el.dataset.tex, el.dataset.display === "1"));
+      count++;
+    } catch (e) {
+      // a broken formula stays on the page as its own source, without the pending marking
+      console.warn("formel:", e.message, el.dataset.tex);
+      el.classList.remove("formel-pending");
+    }
+  }
+  return count;
+}
+
+/// Both passes: wrap anything new, then typeset what is waiting. Safe to call on new content.
+function renderAll(root) {
+  wrapPending(root);
+  return renderPending(root);
 }
 
 const script = document.currentScript || document.querySelector('script[src*="formel-auto.min.js"]');
@@ -125,12 +154,27 @@ const formel = {
   latex_to_mathml,
   latex_error_range,
   splitText,
+  wrapPending,
+  renderPending,
   renderAll,
   ready: false,
   renderer: null,
+  pending: null,
   root: attr("root", "body"),
   dollar: attr("dollar", "false") === "true",
 };
+
+/// The module and the font, fetched as early as possible: the download starts while the parser is
+/// still working through the page, not after `DOMContentLoaded`.
+function load(wasmUrl, font) {
+  const module = init({ module_or_path: new URL(wasmUrl || "formel_wasm_bg.wasm", base) });
+  const bytes = fetch(font || attr("font", DEFAULT_FONT)).then((r) => r.arrayBuffer());
+  return Promise.all([module, bytes]).then(([, buffer]) => {
+    formel.renderer = new MathRenderer(new Uint8Array(buffer));
+    formel.ready = true;
+    return formel;
+  });
+}
 
 /**
  * Instantiates the module, loads the font, renders the page and resolves with this object.
@@ -139,22 +183,42 @@ const formel = {
  * @param {string} [options.wasmUrl] the module's URL; defaults to the file next to this script
  * @param {string} [options.font] the font's URL; defaults to `data-font` or Stix Two Math
  */
-formel.init = function ({ wasmUrl, font } = {}) {
+formel.init = function (options) {
   if (formel.ready) return Promise.resolve(formel);
-  const fontUrl = font || attr("font", DEFAULT_FONT);
-  const wasm = new URL(wasmUrl || "formel_wasm_bg.wasm", base);
-  return Promise.all([init({ module_or_path: wasm }), fetch(fontUrl).then((r) => r.arrayBuffer())])
-    .then(([, bytes]) => {
-      formel.renderer = new MathRenderer(new Uint8Array(bytes));
-      formel.ready = true;
-      renderAll();
-      return formel;
-    });
+  formel.pending = formel.pending || load(options && options.wasmUrl, options && options.font);
+  return formel.pending.then((self) => {
+    renderPending();
+    document.documentElement.dataset.formel = "ready";
+    return self;
+  });
 };
 
 globalThis.formel = formel;
+
+// The page shows the source of each formula, marked as pending, until the engine is up.
+document.documentElement.dataset.formel = "pending";
+if (attr("placeholder", "") === "skeleton") document.documentElement.dataset.placeholder = "skeleton";
+if (attr("css", "true") !== "false" && !document.querySelector("style[data-formel]")) {
+  const style = document.createElement("style");
+  style.setAttribute("data-formel", "");
+  style.textContent =
+    "[data-formel='pending'] .formel-pending{opacity:.45;transition:opacity .15s ease-out}" +
+    "[data-placeholder='skeleton'] .formel-pending{color:transparent;background:currentColor;opacity:.12;border-radius:3px;padding:0 .1em}";
+  (document.head || document.documentElement).append(style);
+}
+
+// fetch now, typeset when there is a document to typeset
+formel.pending = load();
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", () => formel.init(), { once: true });
+  document.addEventListener(
+    "DOMContentLoaded",
+    () => {
+      wrapPending();
+      formel.init();
+    },
+    { once: true },
+  );
 } else {
+  wrapPending();
   formel.init();
 }

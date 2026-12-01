@@ -167,11 +167,17 @@ test("the automatic build splits text into maths the way the page expects", asyn
   const code = await readFile(at("formel-auto.min.js"), "utf8");
   assert.doesNotMatch(code, /^\s*(import|export)\s/m, "an IIFE must contain no module syntax");
 
+  const documentElement = { dataset: {} };
   const sandbox = {
     URL,
     console,
+    // nothing ever settles: this test exercises splitText, not the loading
+    fetch: () => new Promise(() => {}),
     document: {
-      readyState: "loading", // stay out of init(): this test only exercises splitText
+      readyState: "loading", // so init() waits for a DOMContentLoaded that never comes
+      documentElement,
+      head: { append: () => {} },
+      createElement: () => ({ setAttribute: () => {}, textContent: "" }),
       addEventListener: () => {},
       currentScript: { src: "https://cdn.example/lib/formel-auto.min.js", getAttribute: () => null },
       querySelector: () => null,
@@ -182,6 +188,8 @@ test("the automatic build splits text into maths the way the page expects", asyn
   const formel = sandbox.formel;
   assert.equal(typeof formel.renderAll, "function");
   assert.equal(typeof formel.splitText, "function");
+  // the page is marked as pending from the first moment, which is what the placeholder CSS keys on
+  assert.equal(documentElement.dataset.formel, "pending");
 
   // objects made inside the vm have that realm's prototypes, so compare plain data
   const split = (text, options) => JSON.parse(JSON.stringify(formel.splitText(text, options)));
