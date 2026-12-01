@@ -277,6 +277,55 @@ fn view_box_covers_ink_overflow_and_margin() {
     let view = formel::svg_renderer::view_box(&inside, 5.0);
     assert_eq!(view.origin, Point::new(-5.0, -5.0));
     assert_eq!(view.size, Size::new(110.0, 50.0));
+
+    // fitted to the box, the overhanging ink is left out of the viewBox (it is drawn through
+    // `overflow="visible"` instead)
+    use formel::svg_renderer::Fit;
+    let view = Fit::Box.view_box(&root, 0.0);
+    assert_eq!(view.origin, Point::new(0.0, 0.0));
+    assert_eq!(view.size, Size::new(100.0, 40.0));
+}
+
+/// An SVG fitted to the formula's box has exactly that box as its viewBox, draws what overhangs
+/// it, and is sized in em by the box alone.
+#[cfg(feature = "svg")]
+#[test]
+fn svg_fitted_to_the_box_has_no_margin() {
+    use formel::svg_renderer::{self, A11y, Fit, Flags};
+
+    TEST_FONT.with(|font| {
+        let upem = font.units_per_em() as f32;
+        let doc = mathmlparser::parse("<math><mi>f</mi></math>".as_bytes()).unwrap();
+        let typeset = formel::layout(
+            &doc,
+            font,
+            StyleOptions {
+                font_size: upem,
+                ..Default::default()
+            },
+        );
+        let root = &typeset.layouts[&doc.root().unwrap()];
+        // italic f overhangs its box, so fitting to the ink would differ
+        assert!(root.ink_left < 0.0 || root.ink_left + root.ink_width > root.size.width);
+
+        let svg = svg_renderer::render_to_string_with(
+            &doc,
+            &typeset.layouts,
+            font,
+            upem,
+            Flags {
+                fit: Fit::Box,
+                font_size: Some(upem),
+                ..Default::default()
+            },
+            A11y::NONE,
+        );
+        let expected = format!("viewBox=\"0 0 {} {}\"", root.size.width, root.size.height);
+        assert!(svg.contains(&expected), "{svg}");
+        assert!(svg.contains("overflow=\"visible\""), "{svg}");
+        let width = format!("width=\"{:.3}em\"", root.size.width / upem);
+        assert!(svg.contains(&width), "{svg}");
+    })
 }
 
 /// MathML Core (layout of `<mtext>`, shared by `<mi>`, `<mn>` and `<ms>`): only text made of a

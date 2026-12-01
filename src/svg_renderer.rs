@@ -56,6 +56,37 @@ impl<F: GlyphOutlines + MathFont> GlyphOutlines for CompositeFont<F> {
 /// `font_size = units_per_em` and 0.63 em for one that keeps the default of 16 px.
 pub const DEFAULT_MARGIN_EM: f32 = 0.05;
 
+/// What the SVG's `viewBox` is fitted to.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum Fit {
+    /// The formula's ink: the root's border box, widened where ink reaches past it (see
+    /// [`view_box`]). Right for an image that stands on its own — a file, an `<img>` — which
+    /// cannot paint outside its own box.
+    #[default]
+    Ink,
+    /// The root's border box exactly, with `overflow="visible"` so that ink reaching past it is
+    /// still drawn. Right for an `<svg>` inlined into HTML: the element then takes exactly the room
+    /// the layout gave the formula, so the text around it is spaced and aligned as the layout
+    /// intends. Use it with a `margin` of 0.
+    Box,
+}
+
+impl Fit {
+    /// The `viewBox` for `root` with `margin` on every side.
+    pub fn view_box(self, root: &NodeLayout, margin: f32) -> Rect {
+        match self {
+            Fit::Ink => view_box(root, margin),
+            // `0.0 - margin` rather than `-margin`, which would write `-0` for no margin
+            Fit::Box => Rect::new(
+                0.0 - margin,
+                0.0 - margin,
+                root.size.width + 2.0 * margin,
+                root.size.height + 2.0 * margin,
+            ),
+        }
+    }
+}
+
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Flags {
     /// Fill the boxes of token elements.
@@ -70,6 +101,8 @@ pub struct Flags {
     /// in `em`, so it takes its size from the surrounding text while the `viewBox` keeps the
     /// layout's own units.
     pub font_size: Option<f32>,
+    /// What the `viewBox` is fitted to.
+    pub fit: Fit,
 }
 
 /// The `viewBox` of the rendered SVG: the root's border box, widened where the formula's ink
@@ -194,7 +227,10 @@ fn build_document<F: GlyphOutlines + ?Sized>(
     let root_layout = &layouts[&root];
 
     let mut svg_document = Document::new();
-    let view = view_box(root_layout, flags.margin);
+    let view = flags.fit.view_box(root_layout, flags.margin);
+    if flags.fit == Fit::Box {
+        svg_document.assign("overflow", "visible");
+    }
     svg_document.assign(
         "viewBox",
         (

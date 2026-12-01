@@ -68,6 +68,9 @@ test("the ./dom helpers work on a real rendering", async () => {
   const inline = dom.inlineHtml(fromLatex, { size: "1.2em" });
   assert.match(inline, /^<svg /, inline);
   assert.match(inline, /style="vertical-align:-\d/, inline);
+  // the element takes the formula's box: no margin in the viewBox, overhanging ink drawn outside
+  assert.match(inline, /^<svg [^>]*viewBox="0 0 [\d.]+ [\d.]+"/, inline);
+  assert.match(inline, /^<svg [^>]*overflow="visible"/, inline);
 
   const styled = dom.styleSvg(rendering.svg, { fg: "#336699", alt: "a over b" });
   // the renderer already named the SVG, so its title is kept rather than a second one added
@@ -81,6 +84,10 @@ test("the ./dom helpers work on a real rendering", async () => {
     width: rendering.width,
     height: rendering.height,
     baseline: rendering.baseline,
+    boxX: rendering.box_x,
+    boxY: rendering.box_y,
+    boxWidth: rendering.box_width,
+    boxHeight: rendering.box_height,
     unitsPerEm: renderer.units_per_em(),
   });
   // the renderer's own em size must be replaced, not repeated (a fraction's rule has its own

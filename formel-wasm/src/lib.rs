@@ -20,9 +20,14 @@ use wasm_bindgen::prelude::*;
 
 /// The result of [`MathRenderer::render`]: the SVG and where the baseline is in it.
 ///
-/// All lengths are in font design units (see [`MathRenderer::units_per_em`]) and describe the
-/// SVG's `viewBox`, margin included. Dividing by `units_per_em` gives em of the font, which is
-/// what you need to size an inline image next to text and align it on the baseline.
+/// All lengths are in font design units (see [`MathRenderer::units_per_em`]). Dividing by
+/// `units_per_em` gives em of the font, which is what CSS wants.
+///
+/// The SVG is fitted to the formula's ink with a small margin, so that it works as a file or an
+/// `<img>`, which cannot paint outside their own box; `width`, `height` and `baseline` describe
+/// that image. The formula itself takes less room in a line: its box (`box_*`) leaves out the
+/// margin and any ink overhanging it, such as the hook of an integral. Inline HTML should take
+/// exactly the box, which is what `inlineHtml` from `@manuel-rhdt/formel-wasm/dom` does.
 #[wasm_bindgen]
 pub struct Rendering {
     svg: String,
@@ -30,6 +35,8 @@ pub struct Rendering {
     width: f32,
     height: f32,
     baseline: f32,
+    /// The formula's box within the viewBox: x, y, width, height.
+    formula_box: [f32; 4],
     units_per_em: u32,
 }
 
@@ -64,6 +71,30 @@ impl Rendering {
     #[wasm_bindgen(getter)]
     pub fn baseline(&self) -> f32 {
         self.baseline
+    }
+
+    /// Distance from the left edge of the SVG's `viewBox` to the formula's box.
+    #[wasm_bindgen(getter)]
+    pub fn box_x(&self) -> f32 {
+        self.formula_box[0]
+    }
+
+    /// Distance from the top edge of the SVG's `viewBox` to the formula's box.
+    #[wasm_bindgen(getter)]
+    pub fn box_y(&self) -> f32 {
+        self.formula_box[1]
+    }
+
+    /// Width of the formula's box: the room it takes in a line.
+    #[wasm_bindgen(getter)]
+    pub fn box_width(&self) -> f32 {
+        self.formula_box[2]
+    }
+
+    /// Height of the formula's box.
+    #[wasm_bindgen(getter)]
+    pub fn box_height(&self) -> f32 {
+        self.formula_box[3]
     }
 
     /// The font's design units per em. Dividing `width`, `height` or `baseline` by it gives em of
@@ -234,6 +265,13 @@ impl MathRenderer {
             width: view.size.width,
             height: view.size.height,
             baseline: root_layout.baseline - view.origin.y,
+            // the root's box is at (0, 0) in the layout's coordinates
+            formula_box: [
+                -view.origin.x,
+                -view.origin.y,
+                root_layout.size.width,
+                root_layout.size.height,
+            ],
             units_per_em: units_per_em as u32,
         })
     }
@@ -308,6 +346,22 @@ mod tests {
         assert!(svg.starts_with("<svg"), "{svg}");
         assert!(svg.contains("<path"), "glyph outlines expected");
         assert!(svg.contains("<rect"), "fraction rule expected");
+    }
+
+    /// The formula's box is what the layout gave the root: inside the image, apart from the margin
+    /// and the ink overhanging it.
+    #[test]
+    fn formula_box_leaves_out_margin_and_overhang() {
+        let r = renderer();
+        let margin = svg_renderer::DEFAULT_MARGIN_EM * r.units_per_em() as f32;
+        let f = r
+            .render("<math><mi>f</mi></math>", false)
+            .unwrap_or_else(|_| panic!("render failed"));
+        assert!((f.box_y() - margin).abs() < 1e-3);
+        assert!((f.height() - f.box_height() - 2.0 * margin).abs() < 1e-3);
+        assert!(f.box_x() >= margin - 1e-3);
+        // italic f overhangs its box, so the image is wider than box and margins
+        assert!(f.width() - f.box_width() > 2.0 * margin + 1.0);
     }
 
     #[test]

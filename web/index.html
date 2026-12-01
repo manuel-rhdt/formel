@@ -730,6 +730,7 @@ function render() {
     const r = renderer.render(mathml, false);
     rendering = {
       svg: r.svg, width: r.width, height: r.height, baseline: r.baseline, unitsPerEm: renderer.units_per_em(),
+      boxX: r.box_x, boxY: r.box_y, boxWidth: r.box_width, boxHeight: r.box_height,
       mathml, alt: altText(r.alt), display: isDisplay(mathml),
     };
     r.free();
@@ -826,6 +827,10 @@ function updateSnippet() {
     width: rendering.width,
     height: rendering.height,
     baseline: rendering.baseline,
+    boxX: rendering.boxX,
+    boxY: rendering.boxY,
+    boxWidth: rendering.boxWidth,
+    boxHeight: rendering.boxHeight,
     unitsPerEm: rendering.unitsPerEm,
   });
   $("snippet").value = s[kind];

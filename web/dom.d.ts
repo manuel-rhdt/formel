@@ -34,6 +34,15 @@ export interface SnippetInput {
   height: number;
   /** Distance from the top of the `viewBox` to the baseline, in font units. */
   baseline: number;
+  /**
+   * The formula's box in the `viewBox`, in font units (`Rendering.box_x`, `box_y`, `box_width`,
+   * `box_height`): the room it takes in a line, without the image's margin and overhanging ink.
+   * Without them the whole image counts as the formula.
+   */
+  boxX?: number;
+  boxY?: number;
+  boxWidth?: number;
+  boxHeight?: number;
   /** Font units per em, from `MathRenderer.units_per_em()`. */
   unitsPerEm: number;
 }
@@ -91,6 +100,11 @@ export interface InlineRendering {
   width: number;
   height: number;
   baseline: number;
+  /** The formula's box in the `viewBox`, as on the package's `Rendering`. Without them the whole image counts as the formula. */
+  box_x?: number;
+  box_y?: number;
+  box_width?: number;
+  box_height?: number;
   alt: string;
   /** Font design units per em, as on the package's `Rendering`. */
   units_per_em: number;
