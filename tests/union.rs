@@ -105,6 +105,29 @@ fn fraction_bar_is_left_alone() {
 }
 
 #[test]
+fn overlapping_glyphs_that_are_not_a_group_are_left_alone() {
+    // glyphs of one token whose boxes overlap (kerned pairs, italic overhangs)
+    for math in [
+        "<math><mtext>AVAVAVAV</mtext></math>",
+        "<math><mi>fffff</mi></math>",
+        "<math><mrow><mi>f</mi><mi>f</mi><mo>&#x2062;</mo><mi>j</mi></mrow></math>",
+    ] {
+        assert_eq!(layout(math, false).fragments(), layout(math, true).fragments());
+    }
+}
+
+#[test]
+fn a_horizontal_assembly_is_one_contour() {
+    let math = r#"<math><mover><mpadded width="9000px"><mi mathvariant="normal">A</mi></mpadded>
+        <mo stretchy="true">&#x23DE;</mo></mover></math>"#;
+    let plain = layout(math, false);
+    let merged = layout(math, true);
+    assert!(plain.glyphs() > 2, "the brace is an assembly");
+    assert_eq!(merged.glyphs(), 1, "only the `A` is left");
+    assert_eq!(merged.paths().len(), 1);
+}
+
+#[test]
 fn nothing_to_merge_is_unchanged() {
     let math = "<math><mi>x</mi><mo>=</mo><mn>2</mn></math>";
     assert_eq!(layout(math, false).fragments(), layout(math, true).fragments());

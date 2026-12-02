@@ -151,9 +151,9 @@ pub struct StyleOptions {
     /// `font-feature-settings` of the root, e.g. `ss03` for stylistic set 3. Elements can
     /// change it with `style="font-feature-settings: ..."`.
     pub font_features: FontFeatures,
-    /// Report the glyphs and rules of a node that touch as one outline ([`Fragment::Path`]), which
-    /// leaves no seams between the parts of a stretched glyph assembly or between a radical's bar
-    /// and its surd. It takes the `union` feature of this crate and a font that provides
+    /// Report what the layout knows to be one shape as one outline ([`Fragment::Path`]): the parts of
+    /// a stretched glyph assembly, and a radical's surd with its bar. That leaves no seams between
+    /// them. Other glyphs and rules are never merged, even if they overlap. It takes the `union` feature of this crate and a font that provides
     /// [`glyph_outline`](MathFont::glyph_outline) (the bundled [`Shaper`](crate::shaper::Shaper)
     /// does); without either it has no effect. Off by default.
     ///

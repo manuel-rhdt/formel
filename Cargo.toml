@@ -47,8 +47,8 @@ required-features = ["mathml_parser", "svg"]
 mathml_parser = ["quick-xml"]
 # SVG output of laid-out documents (`svg_renderer`)
 svg = ["dep:svg"]
-# Proof of concept: union the outlines that belong together (the parts of a stretched glyph assembly,
-# a radical's bar and its surd) into one `Fragment::Path` during layout, with linesweeper
+# Proof of concept: union the outlines that the layout knows belong together (the parts of a stretched
+# glyph assembly, a radical's surd and bar) into one `Fragment::Path`, with linesweeper
 # (`StyleOptions::merge_outlines`)
 union = ["dep:kurbo", "dep:linesweeper"]
 

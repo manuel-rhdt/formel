@@ -27,7 +27,7 @@ use self::lbox::{Content, LBox, Metrics, ScaledFont};
 /// layout is also returned. `root`'s margins are ignored: placing the root box is the host's
 /// job (e.g. as an atomic inline, or centered with `margin: auto` for `display: block math`).
 pub fn layout_math<T: MathLayoutHost>(tree: &mut T, root: T::NodeId) -> NodeLayout {
-    let mut engine = Engine { tree };
+    let mut engine = Engine { tree, joins: 0 };
     let root_box = engine.layout_node_with_margin(root, Ctx::default(), false, None);
     let border_origin = Point::new(0.0, -root_box.metrics.ascent);
     engine
@@ -35,6 +35,7 @@ pub fn layout_math<T: MathLayoutHost>(tree: &mut T, root: T::NodeId) -> NodeLayo
             root_box,
             Point::ZERO,
             border_origin,
+            &mut Vec::new(),
             &mut Vec::new(),
             false,
             true,
@@ -46,7 +47,7 @@ pub fn layout_math<T: MathLayoutHost>(tree: &mut T, root: T::NodeId) -> NodeLayo
 /// this is both the min-content and the max-content size. Nothing is reported to
 /// [`MathLayoutHost::set_layout`].
 pub fn intrinsic_inline_size<T: MathLayoutHost>(tree: &mut T, node: T::NodeId) -> f32 {
-    let mut engine = Engine { tree };
+    let mut engine = Engine { tree, joins: 0 };
     engine
         .layout_node_with_margin(node, Ctx::default(), false, None)
         .metrics
@@ -55,6 +56,8 @@ pub fn intrinsic_inline_size<T: MathLayoutHost>(tree: &mut T, node: T::NodeId) -
 
 pub(crate) struct Engine<'t, T: MathLayoutHost> {
     pub(crate) tree: &'t mut T,
+    /// How many groups of outlines to be merged have been handed out (see [`LBox::joined`]).
+    joins: u32,
 }
 
 pub(crate) type Box_<T> = LBox<<T as MathTree>::NodeId>;
@@ -118,6 +121,12 @@ impl Ctx {
 }
 
 impl<'t, T: MathLayoutHost> Engine<'t, T> {
+    /// A new id for a group of boxes whose outlines are to be merged (see [`LBox::joined`]).
+    pub(crate) fn new_join(&mut self) -> u32 {
+        self.joins += 1;
+        self.joins
+    }
+
     pub(crate) fn children(&self, node: T::NodeId) -> Vec<T::NodeId> {
         self.tree.children(node).collect()
     }
@@ -322,6 +331,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         frame: Point,
         owner_origin: Point,
         fragments: &mut Vec<Fragment>,
+        joins: &mut Vec<Option<u32>>,
         suppress_paint: bool,
         return_layout: bool,
     ) -> Option<NodeLayout> {
@@ -333,16 +343,23 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 let metrics = lbox.metrics;
                 let border_origin = Point::new(abs.x + m.left, abs.y - metrics.ascent + m.top);
                 let mut own_fragments = Vec::new();
+                let mut own_joins = Vec::new();
                 self.emit_content(
                     lbox.content,
+                    lbox.join,
                     abs,
                     border_origin,
                     &mut own_fragments,
+                    &mut own_joins,
                     suppress_paint,
                 );
                 #[cfg(feature = "union")]
                 if self.tree.merge_outlines() {
-                    own_fragments = merge::merge_fragments(&self.tree.font(node), own_fragments);
+                    own_fragments = merge::merge_fragments(
+                        &self.tree.font(node),
+                        own_fragments,
+                        &own_joins,
+                    );
                 }
                 let layout = NodeLayout {
                     location: border_origin - owner_origin,
@@ -366,7 +383,15 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 }
             }
             None => {
-                self.emit_content(lbox.content, abs, owner_origin, fragments, suppress_paint);
+                self.emit_content(
+                    lbox.content,
+                    lbox.join,
+                    abs,
+                    owner_origin,
+                    fragments,
+                    joins,
+                    suppress_paint,
+                );
                 None
             }
         }
@@ -375,16 +400,26 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
     fn emit_content(
         &mut self,
         content: Content<T::NodeId>,
+        join: Option<u32>,
         abs: Point,
         owner_origin: Point,
         fragments: &mut Vec<Fragment>,
+        joins: &mut Vec<Option<u32>>,
         suppress_paint: bool,
     ) {
         match content {
             Content::Empty => {}
             Content::Boxes(children) => {
                 for child in children {
-                    self.emit(child, abs, owner_origin, fragments, suppress_paint, false);
+                    self.emit(
+                        child,
+                        abs,
+                        owner_origin,
+                        fragments,
+                        joins,
+                        suppress_paint,
+                        false,
+                    );
                 }
             }
             Content::Glyphs(run) if !suppress_paint => {
@@ -441,6 +476,8 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             | Content::Rect { .. }
             | Content::Line { .. } => {}
         }
+        // what this box painted belongs to its group, if it has one
+        joins.resize(fragments.len(), join);
     }
 }
 

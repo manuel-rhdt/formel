@@ -10,14 +10,13 @@
 //! by a [`Fragment::Path`] holding the union of their outlines, computed with the sweep line of
 //! [`linesweeper`]. Everything else is left as it is.
 //!
-//! What counts as "touching" is deliberately simple: the bounding boxes of two pieces intersect, which
-//! covers the overlapping parts of an assembly. Pieces that the boxes join without an actual overlap
-//! just come out as disjoint contours of one path. The one case that needs care is a rule that starts
-//! at the end of a glyph (the radical bar next to the surd): its box may merely touch the glyph's, or
-//! leave a gap if the glyph's ink ends before its advance, so such a rule is first extended into the
-//! glyph by half its thickness.
+//! The engine says what belongs together (see `LBox::join`): the parts of a glyph assembly are one
+//! group, the surd of a radical and its bar another. Nothing else is merged: ordinary glyphs that
+//! happen to overlap, or a fraction bar, stay as they are. A rule that starts at the end of a glyph of
+//! its group (the bar next to the surd) may merely touch the glyph's ink, or leave a gap if the ink
+//! ends before the advance, so such a rule is first extended into the glyph by half its thickness.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use kurbo::{Affine, BezPath, PathEl, Rect as KRect, Shape};
 use linesweeper::FillRule;
@@ -26,116 +25,76 @@ use linesweeper::topology::Topology;
 use crate::host::{Fragment, MathFont, PathCommand, Point};
 
 struct Piece {
-    /// `(fragment, glyph)`: a rule is `(fragment, 0)`.
-    id: (usize, usize),
     path: BezPath,
     bbox: KRect,
     is_rule: bool,
 }
 
-/// `fragments`, the fragments of one node (relative to its border box), with the glyphs and rules
-/// that touch replaced by [`Fragment::Path`]s. A path takes the place of the first fragment it
-/// replaces. Returned unchanged if the font cannot tell glyph outlines or there is nothing to merge.
-pub(super) fn merge_fragments<F: MathFont>(font: &F, fragments: Vec<Fragment>) -> Vec<Fragment> {
-    let Some(mut pieces) = collect_pieces(font, &fragments) else {
-        return fragments;
-    };
-    if pieces.len() < 2 {
-        return fragments;
-    }
-    attach_rules(&mut pieces);
-
-    // connected components of the "bounding boxes intersect" relation
-    let mut parent: Vec<usize> = (0..pieces.len()).collect();
-    fn find(parent: &mut [usize], mut i: usize) -> usize {
-        while parent[i] != i {
-            parent[i] = parent[parent[i]];
-            i = parent[i];
-        }
-        i
-    }
-    for i in 0..pieces.len() {
-        for j in i + 1..pieces.len() {
-            let (a, b) = (pieces[i].bbox, pieces[j].bbox);
-            if a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1 {
-                let (ri, rj) = (find(&mut parent, i), find(&mut parent, j));
-                parent[ri] = rj;
-            }
+/// `fragments`, the fragments of one node (relative to its border box), with the members of every
+/// group (`joins[i]` is the group of `fragments[i]`) replaced by one [`Fragment::Path`], which takes
+/// the place of the group's first fragment. A group is left as it is if the font cannot tell the
+/// outlines of its glyphs or the sweep fails.
+pub(super) fn merge_fragments<F: MathFont>(
+    font: &F,
+    fragments: Vec<Fragment>,
+    joins: &[Option<u32>],
+) -> Vec<Fragment> {
+    let mut groups: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
+    for (index, join) in joins.iter().enumerate() {
+        if let Some(join) = join {
+            groups.entry(*join).or_default().push(index);
         }
     }
-    let mut components: HashMap<usize, Vec<usize>> = HashMap::new();
-    for i in 0..pieces.len() {
-        let root = find(&mut parent, i);
-        components.entry(root).or_default().push(i);
-    }
-    let mut components: Vec<_> = components.into_values().filter(|c| c.len() > 1).collect();
-    components.sort(); // the order of the output should not depend on hashing
 
-    // `replaced[fragment]`: the path that takes the place of the fragment (if it is the first
-    // that its group replaces), or an empty path for the others. A glyph run is replaced only
-    // when all of its glyphs are in groups; else its other glyphs stay in a run of their own.
-    let mut grouped = std::collections::HashSet::new();
-    let mut paths: Vec<(usize, Vec<PathCommand>)> = Vec::new();
-    for component in components {
-        let Some(path) = union(component.iter().map(|&i| &pieces[i])) else {
-            continue; // leave the pieces as they are
+    // the path that replaces the first fragment of a group, and the fragments that go away
+    let mut replacement: BTreeMap<usize, Vec<PathCommand>> = BTreeMap::new();
+    let mut removed = std::collections::HashSet::new();
+    for members in groups.into_values() {
+        let Some(mut pieces) = collect_pieces(font, &fragments, &members) else {
+            continue;
         };
-        let first = component.iter().map(|&i| pieces[i].id.0).min().unwrap();
-        paths.push((first, to_commands(&path)));
-        grouped.extend(component.iter().map(|&i| pieces[i].id));
+        if pieces.len() < 2 {
+            continue;
+        }
+        attach_rules(&mut pieces);
+        let Some(path) = union(pieces.iter()) else {
+            continue;
+        };
+        replacement.insert(members[0], to_commands(&path));
+        removed.extend(members.iter().copied());
     }
-    if paths.is_empty() {
+    if replacement.is_empty() {
         return fragments;
     }
 
     let mut out = Vec::with_capacity(fragments.len());
     for (index, fragment) in fragments.into_iter().enumerate() {
-        out.extend(
-            paths
-                .iter()
-                .filter(|(first, _)| *first == index)
-                .map(|(_, commands)| Fragment::Path(commands.clone())),
-        );
-        match fragment {
-            Fragment::Glyphs {
-                origin,
-                font_size,
-                glyphs,
-            } => {
-                let rest: Vec<_> = glyphs
-                    .into_iter()
-                    .enumerate()
-                    .filter(|(glyph, _)| !grouped.contains(&(index, *glyph)))
-                    .map(|(_, glyph)| glyph)
-                    .collect();
-                if !rest.is_empty() {
-                    out.push(Fragment::Glyphs {
-                        origin,
-                        font_size,
-                        glyphs: rest,
-                    });
-                }
-            }
-            Fragment::Rule(_) if grouped.contains(&(index, 0)) => {}
-            other => out.push(other),
+        if let Some(commands) = replacement.remove(&index) {
+            out.push(Fragment::Path(commands));
+        } else if !removed.contains(&index) {
+            out.push(fragment);
         }
     }
     out
 }
 
-/// The outlines of the glyphs and the rectangles of the rules of `fragments`, in px with y down;
-/// `None` if the font has no outlines.
-fn collect_pieces<F: MathFont>(font: &F, fragments: &[Fragment]) -> Option<Vec<Piece>> {
+/// The outlines of the glyphs and the rectangles of the rules among the fragments `members` of
+/// `fragments`, in px with y down; `None` if the font has no outlines.
+fn collect_pieces<F: MathFont>(
+    font: &F,
+    fragments: &[Fragment],
+    members: &[usize],
+) -> Option<Vec<Piece>> {
     let mut pieces = Vec::new();
-    for (index, fragment) in fragments.iter().enumerate() {
-        match fragment {
+    for &index in members {
+        match &fragments[index] {
             Fragment::Glyphs {
                 origin,
                 font_size,
                 glyphs,
             } => {
                 let scale = (font_size / font.units_per_em() as f32) as f64;
-                for (glyph_index, glyph) in glyphs.iter().enumerate() {
+                for glyph in glyphs {
                     let commands = font.glyph_outline(glyph.glyph)?;
                     let mut path = from_commands(&commands);
                     if path.elements().is_empty() {
@@ -146,7 +105,6 @@ fn collect_pieces<F: MathFont>(font: &F, fragments: &[Fragment]) -> Option<Vec<P
                     // font units, y up -> px, y down
                     path.apply_affine(Affine::new([scale, 0.0, 0.0, -scale, x, y]));
                     pieces.push(Piece {
-                        id: (index, glyph_index),
                         bbox: path.bounding_box(),
                         path,
                         is_rule: false,
@@ -161,13 +119,12 @@ fn collect_pieces<F: MathFont>(font: &F, fragments: &[Fragment]) -> Option<Vec<P
                     r.bottom() as f64,
                 );
                 pieces.push(Piece {
-                    id: (index, 0),
                     path: rect.to_path(0.0),
                     bbox: rect,
                     is_rule: true,
                 });
             }
-            // not solid shapes that can be joined to something
+            // not solid shapes that can be joined to something; the engine does not group them
             Fragment::DashedRule(_) | Fragment::Line { .. } | Fragment::Path(_) => {}
         }
     }
@@ -301,7 +258,6 @@ mod tests {
 
     fn piece(path: BezPath) -> Piece {
         Piece {
-            id: (0, 0),
             bbox: path.bounding_box(),
             path,
             is_rule: false,

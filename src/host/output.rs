@@ -50,7 +50,8 @@ pub enum Fragment {
     /// is the line's extent; it runs along its longer side. The dash pattern is up to the host
     /// (e.g. dashes three times as long as the line is thick).
     DashedRule(Rect),
-    /// A filled outline: what several touching glyphs and rules came to when their outlines were
+    /// A filled outline: what a group of glyphs and rules that are one shape (the parts of a glyph
+    /// assembly, a radical's surd and bar) came to when their outlines were
     /// merged (see [`StyleOptions::merge_outlines`](crate::standalone::StyleOptions::merge_outlines)).
     /// The commands are in px relative to the node's border box, y down. Fill with the even-odd
     /// rule: the outline is made of simple contours, outer boundaries and the holes in them, none

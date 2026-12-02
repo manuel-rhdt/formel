@@ -559,7 +559,11 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 let (parts, italic_correction) = font
                     .font
                     .stretch_with_italic_correction(glyph, true, target, options);
+                let assembly = parts.len() > 1;
                 let mut stretched = LBox::glyphs(font.run(node, parts));
+                if assembly {
+                    stretched = stretched.joined(self.new_join());
+                }
                 stretched.metrics.italic_correction = italic_correction as f32 * font.scale;
                 stretched.tex_top_accent = tex_top_accent;
                 if stretched.metrics.advance > needed_width {
@@ -578,7 +582,11 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 font.units(needed_height),
                 options,
             );
+            let assembly = parts.len() > 1;
             let mut stretched = LBox::glyphs(font.run(node, parts));
+            if assembly {
+                stretched = stretched.joined(self.new_join());
+            }
             stretched.metrics.italic_correction = italic_correction as f32 * font.scale;
             let m = stretched.metrics;
             let shift_down = if symmetric {

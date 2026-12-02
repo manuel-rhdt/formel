@@ -159,9 +159,9 @@ pub trait MathTree {
     /// The first available math font of `node`'s computed `font-family`.
     fn font(&self, node: Self::NodeId) -> Self::Font;
 
-    /// Whether the glyphs and rules that a node paints and that touch (the parts of a glyph
-    /// assembly, the bar of a radical and its surd) are to be reported as one [`Fragment::Path`]
-    /// instead of separately. It takes the `union` feature of this crate and a font that provides
+    /// Whether what a node paints and the layout knows to be one shape (the parts of a stretched glyph
+    /// assembly; the surd of a radical and its bar) is to be reported as one [`Fragment::Path`]
+    /// instead of separately. Other glyphs and rules are never merged, even if they overlap. It takes the `union` feature of this crate and a font that provides
     /// [`glyph_outline`](MathFont::glyph_outline); without either nothing is merged. The default is
     /// `false`.
     ///
