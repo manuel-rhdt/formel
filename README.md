@@ -11,6 +11,12 @@ It implements a wide variety of mathematical typesetting features: script and fr
 radicals, tables, accents, italic corrections, math kerning and more, comparable in quality to
 modern TeX engines like LuaTeX and XeTeX.
 
+**Formel is designed to be easy to embed.** Through [`formel::host`][host-api], a host application
+supplies its own DOM and computed styles, and Formel lays out the math for the host to draw.
+The optional MathML parser and SVG renderer also work together for standalone rendering.
+
+[host-api]: https://docs.rs/formel/latest/formel/host/
+
 **[Try it in the browser →](https://manuel-rhdt.github.io/formel/)** Type LaTeX or MathML, compare the
 bundled fonts (or drop in your own), and copy or download the result as SVG or PNG. The demo is this crate
 compiled to WebAssembly, resulting in a **small WebAssembly bundle of ~1 MB**.
