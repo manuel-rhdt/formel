@@ -23,17 +23,18 @@ converter to handle a subset of latex syntax.
 - [JavaScript](#javascript)
 - [Rust](#rust)
 - [Supported features](#supported-features)
-  - [mi](#mi)
-  - [msub, msup, msubsup](#msub-msup-msubsup)
-  - [mfrac](#mfrac)
-  - [msqrt, mroot](#msqrt-mroot)
-  - [munderover](#munderover)
-  - [mo](#mo)
-  - [mspace](#mspace)
-  - [mover, munder](#mover-munder)
-  - [mtable](#mtable)
-  - [mmultiscripts](#mmultiscripts)
-  - [menclose](#menclose)
+  - [`mi`](#mi)
+  - [`msub, msup, msubsup`](#msub-msup-msubsup)
+  - [`mfrac`](#mfrac)
+  - [`msqrt, mroot`](#msqrt-mroot)
+  - [`mover, munder, munderover`](#mover-munder-munderover)
+  - [`mo`](#mo)
+  - [`mspace`](#mspace)
+  - [`mtable`](#mtable)
+  - [`mmultiscripts`](#mmultiscripts)
+  - [`menclose`](#menclose)
+  - [`flac`](#flac)
+  - [`font-feature-settings`](#font-feature-settings)
 - [Gallery](#gallery)
   - [Fractions, radicals & continued fractions](#fractions-radicals--continued-fractions)
   - [Big operators with limits, integrals](#big-operators-with-limits-integrals)
@@ -41,7 +42,6 @@ converter to handle a subset of latex syntax.
   - [Tables, stretchy delimiters & cases](#tables-stretchy-delimiters--cases)
   - [Fractions, brackets, accents](#fractions-brackets-accents)
   - [Prescripts (`mmultiscripts`)](#prescripts-mmultiscripts)
-- [Stylistic sets and font features](#stylistic-sets-and-font-features)
 - [Mixed fonts](#mixed-fonts)
 - [License](#license)
 
@@ -109,11 +109,6 @@ text or CSS engine and draw the positioned glyphs yourself. See [docs.rs/formel]
 and [`examples/render_svg.rs`](examples/render_svg.rs).
 
 ## Supported features
-
-*formel* implements the MathML Core layout model, plus the parts of MathML 4 a print renderer
-needs (`mfenced`) and the MathML 3 features Core dropped (`menclose` notations, `semantics`).
-Each example is LaTeX, converted by the bundled [math-core](https://github.com/tmke8/math-core)
-converter and rendered with New Computer Modern Math.
 
 ### `mi`
 
@@ -223,7 +218,7 @@ Sub- and superscripts, also as side scripts on a large operator.
 
 ### `mfrac`
 
-Display and compact styles, barless fractions, nesting.
+Display and compact styles, binomials, nesting.
 
 `\frac{a+b}{c+d},\quad \tfrac{1}{2},\quad \binom{n}{k},\quad x = \frac{-b \pm \sqrt{b^2-4ac}}{2a}`
 
@@ -363,7 +358,82 @@ Square roots and indexed roots, stretched to their content.
 
 </details>
 
-### `munderover`
+### `mover, munder, munderover`
+
+Accents over and under a base, and limits over and under a large operator.
+
+`\hat{x},\quad \bar{x},\quad \vec{v},\quad \widehat{ABC},\quad \overbrace{a+b}^{n},\quad \underbrace{a+b}_{m}`
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-accents-dark.svg"><img alt="accents example" src="docs/img/feature-accents-light.svg" height="110"></picture>
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <semantics>
+    <mrow>
+      <mover accent="true">
+        <mi>x</mi>
+        <mo stretchy="false">ˆ</mo>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mover accent="true">
+        <mi>x</mi>
+        <mo stretchy="false">¯</mo>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mover accent="true">
+        <mi>v</mi>
+        <mo stretchy="false">⃗</mo>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mover accent="true">
+        <mrow>
+          <mi>A</mi>
+          <mspace></mspace>
+          <mi>B</mi>
+          <mspace></mspace>
+          <mi>C</mi>
+        </mrow>
+        <mo stretchy="true">̂</mo>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mover>
+        <mover accent="true">
+          <mrow>
+            <mi>a</mi>
+            <mo>+</mo>
+            <mi>b</mi>
+          </mrow>
+          <mo>⏞</mo>
+        </mover>
+        <mi>n</mi>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <munder>
+        <munder accentunder="true">
+          <mrow>
+            <mi>a</mi>
+            <mo>+</mo>
+            <mi>b</mi>
+          </mrow>
+          <mo>⏟</mo>
+        </munder>
+        <mi>m</mi>
+      </munder>
+    </mrow>
+    <annotation encoding="application/x-tex">\hat{x},\quad \bar{x},\quad \vec{v},\quad \widehat{ABC},\quad \overbrace{a+b}^{n},\quad \underbrace{a+b}_{m}</annotation>
+  </semantics>
+</math>
+```
+
+</details>
 
 Display-size operators with limits above and below.
 
@@ -551,83 +621,6 @@ Explicit spaces: thin, medium, thick, quad and double quad.
       </mtable>
     </mrow>
     <annotation encoding="application/x-tex">\begin{array}{l} a\,b,\quad a\:b,\quad a\;b\\ a\quad b,\quad a\qquad b \end{array}</annotation>
-  </semantics>
-</math>
-```
-
-</details>
-
-### `mover, munder`
-
-TeX's accent rules, including stretchy accents that span their base.
-
-`\hat{x},\quad \bar{x},\quad \vec{v},\quad \widehat{ABC},\quad \overbrace{a+b}^{n},\quad \underbrace{a+b}_{m}`
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-accents-dark.svg"><img alt="accents example" src="docs/img/feature-accents-light.svg" height="110"></picture>
-
-<details>
-<summary>MathML source</summary>
-
-```xml
-<math display="block">
-  <semantics>
-    <mrow>
-      <mover accent="true">
-        <mi>x</mi>
-        <mo stretchy="false">ˆ</mo>
-      </mover>
-      <mo>,</mo>
-      <mspace width="1em"></mspace>
-      <mover accent="true">
-        <mi>x</mi>
-        <mo stretchy="false">¯</mo>
-      </mover>
-      <mo>,</mo>
-      <mspace width="1em"></mspace>
-      <mover accent="true">
-        <mi>v</mi>
-        <mo stretchy="false">⃗</mo>
-      </mover>
-      <mo>,</mo>
-      <mspace width="1em"></mspace>
-      <mover accent="true">
-        <mrow>
-          <mi>A</mi>
-          <mspace></mspace>
-          <mi>B</mi>
-          <mspace></mspace>
-          <mi>C</mi>
-        </mrow>
-        <mo stretchy="true">̂</mo>
-      </mover>
-      <mo>,</mo>
-      <mspace width="1em"></mspace>
-      <mover>
-        <mover accent="true">
-          <mrow>
-            <mi>a</mi>
-            <mo>+</mo>
-            <mi>b</mi>
-          </mrow>
-          <mo>⏞</mo>
-        </mover>
-        <mi>n</mi>
-      </mover>
-      <mo>,</mo>
-      <mspace width="1em"></mspace>
-      <munder>
-        <munder accentunder="true">
-          <mrow>
-            <mi>a</mi>
-            <mo>+</mo>
-            <mi>b</mi>
-          </mrow>
-          <mo>⏟</mo>
-        </munder>
-        <mi>m</mi>
-      </munder>
-    </mrow>
-    <annotation encoding="application/x-tex">\hat{x},\quad \bar{x},\quad \vec{v},\quad \widehat{ABC},\quad \overbrace{a+b}^{n},\quad \underbrace{a+b}_{m}</annotation>
   </semantics>
 </math>
 ```
@@ -823,6 +816,103 @@ Boxes and strikes.
 ```
 
 </details>
+
+### `flac`
+
+Flattened accent forms over tall bases. Cambria Math has them, New Computer Modern Math
+does not, so this example is set in Cambria Math.
+
+`\hat{x},\quad \hat{\frac{a}{b}},\quad \widehat{\frac{a}{b}},\quad \vec{\frac{a}{b}},\quad \tilde{\frac{a}{b}}`
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-flat-accents-dark.svg"><img alt="flat-accents example" src="docs/img/feature-flat-accents-light.svg" height="110"></picture>
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <semantics>
+    <mrow>
+      <mover accent="true">
+        <mi>x</mi>
+        <mo stretchy="false">ˆ</mo>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mover accent="true">
+        <mfrac>
+          <mi>a</mi>
+          <mi>b</mi>
+        </mfrac>
+        <mo stretchy="false">ˆ</mo>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mover accent="true">
+        <mfrac>
+          <mi>a</mi>
+          <mi>b</mi>
+        </mfrac>
+        <mo stretchy="true">̂</mo>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mover accent="true">
+        <mfrac>
+          <mi>a</mi>
+          <mi>b</mi>
+        </mfrac>
+        <mo stretchy="false">⃗</mo>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mover accent="true">
+        <mfrac>
+          <mi>a</mi>
+          <mi>b</mi>
+        </mfrac>
+        <mo stretchy="false">˜</mo>
+      </mover>
+    </mrow>
+    <annotation encoding="application/x-tex">\hat{x},\quad \hat{\frac{a}{b}},\quad \widehat{\frac{a}{b}},\quad \vec{\frac{a}{b}},\quad \tilde{\frac{a}{b}}</annotation>
+  </semantics>
+</math>
+```
+
+</details>
+
+### `font-feature-settings`
+
+OpenType features switch on with the CSS `font-feature-settings` property. With New Computer
+Modern Math, `ss03` selects its own double-struck letters instead of the AMS-style ones,
+which are based on Times and look mismatched next to the rest of the font.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-stylistic-sets-dark.svg"><img alt="stylistic-sets example" src="docs/img/feature-stylistic-sets-light.svg" height="101"></picture>
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <mtable columnalign="left">
+    <mtr>
+      <mtd><mtext>default</mtext></mtd>
+      <mtd><mrow><mi>&#x2115;</mi><mo>&subset;</mo><mi>&#x2124;</mi><mo>&subset;</mo><mi>&#x211A;</mi><mo>&subset;</mo><mi>&#x211D;</mi><mo>&subset;</mo><mi>&#x2102;</mi><mo>,</mo><mspace width="1em"/><mi>&#x1D538;</mi><mo>&times;</mo><mi>&#x1D539;</mi></mrow></mtd>
+    </mtr>
+    <mtr>
+      <mtd><mtext>ss03</mtext></mtd>
+      <mtd><mrow style="font-feature-settings: 'ss03'"><mi>&#x2115;</mi><mo>&subset;</mo><mi>&#x2124;</mi><mo>&subset;</mo><mi>&#x211A;</mi><mo>&subset;</mo><mi>&#x211D;</mi><mo>&subset;</mo><mi>&#x2102;</mi><mo>,</mo><mspace width="1em"/><mi>&#x1D538;</mi><mo>&times;</mo><mi>&#x1D539;</mi></mrow></mtd>
+    </mtr>
+  </mtable>
+</math>
+```
+
+</details>
+
+The property is inherited, so it can be set on `<math>`, on `<mstyle>` or on a single token, and
+`normal` resets it. From Rust, set `StyleOptions::font_features` for the whole formula, or
+`MathComputedStyle::font_features` per node when you implement `MathTree` yourself. In JavaScript,
+call `renderer.set_font_features("'ss03'")`.
 
 ## Gallery
 
@@ -1080,28 +1170,6 @@ $$
 ```
 
 </details>
-
-## Stylistic sets and font features
-
-OpenType features such as stylistic sets can be switched on with CSS `font-feature-settings`. With
-New Computer Modern Math, `ss03` selects the NewCM-based doublestruck letters instead of the default
-AMS-style ones, which are based on Times and look mismatched next to the rest of the font:
-
-<table>
-<tr><td width="150"><sub>New Computer Modern Math</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/stylistic-sets-newcm-dark.svg"><img alt="doublestruck letters in New Computer Modern Math, default and with ss03" src="docs/img/stylistic-sets-newcm-light.svg" height="109"></picture></td></tr>
-</table>
-
-```xml
-<math display="block">
-  <mi>&#x211D;</mi>                                                      <!-- default -->
-  <mrow style="font-feature-settings: 'ss03'"><mi>&#x211D;</mi></mrow>   <!-- ss03 -->
-</math>
-```
-
-The property is inherited, so it can be set on `<math>`, on `<mstyle>` or on a single token, and
-`normal` resets it. From Rust, set `StyleOptions::font_features` for the whole formula, or
-`MathComputedStyle::font_features` per node when you implement `MathTree` yourself. In JavaScript,
-call `renderer.set_font_features("'ss03'")`.
 
 ## Mixed fonts
 

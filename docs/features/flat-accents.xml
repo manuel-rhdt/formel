@@ -1,0 +1,47 @@
+<math display="block">
+  <semantics>
+    <mrow>
+      <mover accent="true">
+        <mi>x</mi>
+        <mo stretchy="false">ˆ</mo>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mover accent="true">
+        <mfrac>
+          <mi>a</mi>
+          <mi>b</mi>
+        </mfrac>
+        <mo stretchy="false">ˆ</mo>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mover accent="true">
+        <mfrac>
+          <mi>a</mi>
+          <mi>b</mi>
+        </mfrac>
+        <mo stretchy="true">̂</mo>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mover accent="true">
+        <mfrac>
+          <mi>a</mi>
+          <mi>b</mi>
+        </mfrac>
+        <mo stretchy="false">⃗</mo>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mover accent="true">
+        <mfrac>
+          <mi>a</mi>
+          <mi>b</mi>
+        </mfrac>
+        <mo stretchy="false">˜</mo>
+      </mover>
+    </mrow>
+    <annotation encoding="application/x-tex">\hat{x},\quad \hat{\frac{a}{b}},\quad \widehat{\frac{a}{b}},\quad \vec{\frac{a}{b}},\quad \tilde{\frac{a}{b}}</annotation>
+  </semantics>
+</math>
