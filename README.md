@@ -15,8 +15,9 @@ modern TeX engines like LuaTeX and XeTeX.
 bundled fonts (or drop in your own), and copy or download the result as SVG or PNG. The demo is this crate
 compiled to WebAssembly, resulting in a **small WebAssembly bundle of ~1 MB**.
 
-The playground and the wasm package use [_math-core_](https://github.com/tmke8/math-core), a small Rust LaTeX-to-MathML 
-converter to handle a subset of latex syntax.
+> [!NOTE]
+> The playground and the wasm package use [_math-core_](https://github.com/tmke8/math-core), a small Rust LaTeX-to-MathML 
+> converter to handle a subset of latex syntax. _formel_ itself only accepts MathML input.
 
 ## Contents
 
