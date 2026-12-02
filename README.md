@@ -494,6 +494,113 @@ Display-size operators with limits above and below.
 
 </details>
 
+Horizontal stretch: the shaft of an arrow grows to fit the label above it.
+
+`\begin{array}{l} A \xrightarrow{n\to\infty} B,\quad C \xleftarrow{f} D\\ E \xleftrightarrow{g} F,\quad G \xRightarrow{h} H \end{array}`
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-stretch-dark.svg"><img alt="four arrows stretched to fit their labels" src="docs/img/feature-stretch-light.svg" height="110"></picture>
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <semantics>
+    <mrow>
+      <mtable displaystyle="false" scriptlevel="0" columnalign="left">
+        <mtr>
+          <mtd style="text-align: left;justify-items: start;">
+            <mi>A</mi>
+            <mrow>
+              <mspace width="0.2777778em"></mspace>
+              <mover>
+                <mo>→</mo>
+                <mover>
+                  <mrow>
+                    <mspace width="0.4286em"></mspace>
+                    <mrow>
+                      <mi>n</mi>
+                      <mo stretchy="false" lspace="0" rspace="0">→</mo>
+                      <mi>∞</mi>
+                    </mrow>
+                    <mspace width="0.4286em"></mspace>
+                  </mrow>
+                  <mspace width="3.5em"></mspace>
+                </mover>
+              </mover>
+              <mspace width="0.2777778em"></mspace>
+            </mrow>
+            <mi>B</mi>
+            <mo>,</mo>
+            <mspace width="1em"></mspace>
+            <mi>C</mi>
+            <mrow>
+              <mspace width="0.2777778em"></mspace>
+              <mover>
+                <mo>←</mo>
+                <mover>
+                  <mrow>
+                    <mspace width="0.4286em"></mspace>
+                    <mi>f</mi>
+                    <mspace width="0.4286em"></mspace>
+                  </mrow>
+                  <mspace width="3.5em"></mspace>
+                </mover>
+              </mover>
+              <mspace width="0.2777778em"></mspace>
+            </mrow>
+            <mi>D</mi>
+          </mtd>
+        </mtr>
+        <mtr>
+          <mtd style="text-align: left;justify-items: start;">
+            <mi>E</mi>
+            <mrow>
+              <mspace width="0.2777778em"></mspace>
+              <mover>
+                <mo>↔</mo>
+                <mover>
+                  <mrow>
+                    <mspace width="0.4286em"></mspace>
+                    <mi>g</mi>
+                    <mspace width="0.4286em"></mspace>
+                  </mrow>
+                  <mspace width="3.5em"></mspace>
+                </mover>
+              </mover>
+              <mspace width="0.2777778em"></mspace>
+            </mrow>
+            <mi>F</mi>
+            <mo>,</mo>
+            <mspace width="1em"></mspace>
+            <mi>G</mi>
+            <mrow>
+              <mspace width="0.2777778em"></mspace>
+              <mover>
+                <mo>⇒</mo>
+                <mover>
+                  <mrow>
+                    <mspace width="0.4286em"></mspace>
+                    <mi>h</mi>
+                    <mspace width="0.4286em"></mspace>
+                  </mrow>
+                  <mspace width="3.5em"></mspace>
+                </mover>
+              </mover>
+              <mspace width="0.2777778em"></mspace>
+            </mrow>
+            <mi>H</mi>
+          </mtd>
+        </mtr>
+      </mtable>
+    </mrow>
+    <annotation encoding="application/x-tex">\begin{array}{l} A \xrightarrow{n\to\infty} B,\quad C \xleftarrow{f} D\\ E \xleftrightarrow{g} F,\quad G \xRightarrow{h} H \end{array}</annotation>
+  </semantics>
+</math>
+```
+
+</details>
+
 ### `mo`
 
 Fences grown from the font's variants and assemblies.
