@@ -131,6 +131,7 @@ fn main() {
                 margin: svg_renderer::DEFAULT_MARGIN_EM * units_per_em,
                 font_size: Some(units_per_em),
                 fit: svg_renderer::Fit::Ink,
+                ..Default::default()
             };
 
             svg_renderer::render(

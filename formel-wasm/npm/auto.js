@@ -164,6 +164,8 @@ const formel = {
   root: attr("root", "body"),
   dollar: attr("dollar", "false") === "true",
 };
+// The invisible text over each formula that makes it selectable; `data-text-layer="false"` drops it.
+const textLayer = attr("text-layer", "true") !== "false";
 
 /// The module and the font, fetched as early as possible: the download starts while the parser is
 /// still working through the page, not after `DOMContentLoaded`.
@@ -172,6 +174,7 @@ function load(wasmUrl, font) {
   const bytes = fetch(font || attr("font", DEFAULT_FONT)).then((r) => r.arrayBuffer());
   return Promise.all([module, bytes]).then(([, buffer]) => {
     formel.renderer = new MathRenderer(new Uint8Array(buffer));
+    formel.renderer.set_text_layer(textLayer);
     formel.ready = true;
     return formel;
   });
