@@ -1,0 +1,33 @@
+<math display="block">
+  <semantics>
+    <mrow>
+      <mi>x</mi>
+      <mo>=</mo>
+      <mfrac>
+        <mrow>
+          <mo lspace="0" rspace="0">−</mo>
+          <mi mathcolor="#539bf5">b</mi>
+          <mo>±</mo>
+          <msqrt>
+            <mrow>
+              <msup>
+                <mi mathcolor="#539bf5">b</mi>
+                <mn>2</mn>
+              </msup>
+              <mo>−</mo>
+              <mn>4</mn>
+              <mi mathcolor="#e5534b">a</mi>
+              <mspace/>
+              <mi mathcolor="#57ab5a">c</mi>
+            </mrow>
+          </msqrt>
+        </mrow>
+        <mrow>
+          <mn>2</mn>
+          <mi mathcolor="#e5534b">a</mi>
+        </mrow>
+      </mfrac>
+    </mrow>
+    <annotation encoding="application/x-tex">x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}</annotation>
+  </semantics>
+</math>
