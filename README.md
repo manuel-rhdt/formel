@@ -1170,9 +1170,11 @@ call `renderer.set_font_features("'ss03'")`.
 
 ### Color
 
+`x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}`
+
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-color-dark.svg"><img alt="the quadratic formula with a, b and c each in its own colour" src="docs/img/feature-color-light.svg" height="98"></picture>
 
-[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=mathml&s=%3Cmath+display%3D%22block%22%3E%3Csemantics%3E%3Cmrow%3E%3Cmi%3Ex%3C%2Fmi%3E%3Cmo%3E%3D%3C%2Fmo%3E%3Cmfrac%3E%3Cmrow%3E%3Cmo+lspace%3D%220%22+rspace%3D%220%22%3E%E2%88%92%3C%2Fmo%3E%3Cmi+mathcolor%3D%22%23539bf5%22%3Eb%3C%2Fmi%3E%3Cmo%3E%C2%B1%3C%2Fmo%3E%3Cmsqrt%3E%3Cmrow%3E%3Cmsup%3E%3Cmi+mathcolor%3D%22%23539bf5%22%3Eb%3C%2Fmi%3E%3Cmn%3E2%3C%2Fmn%3E%3C%2Fmsup%3E%3Cmo%3E%E2%88%92%3C%2Fmo%3E%3Cmn%3E4%3C%2Fmn%3E%3Cmi+mathcolor%3D%22%23e5534b%22%3Ea%3C%2Fmi%3E%3Cmspace%2F%3E%3Cmi+mathcolor%3D%22%2357ab5a%22%3Ec%3C%2Fmi%3E%3C%2Fmrow%3E%3C%2Fmsqrt%3E%3C%2Fmrow%3E%3Cmrow%3E%3Cmn%3E2%3C%2Fmn%3E%3Cmi+mathcolor%3D%22%23e5534b%22%3Ea%3C%2Fmi%3E%3C%2Fmrow%3E%3C%2Fmfrac%3E%3C%2Fmrow%3E%3Cannotation+encoding%3D%22application%2Fx-tex%22%3Ex+%3D+%5Cfrac%7B-b+%5Cpm+%5Csqrt%7Bb%5E2+-+4ac%7D%7D%7B2a%7D%3C%2Fannotation%3E%3C%2Fsemantics%3E%3C%2Fmath%3E)
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=x+%3D+%5Cfrac%7B-b+%5Cpm+%5Csqrt%7Bb%5E2+-+4ac%7D%7D%7B2a%7D)
 
 <details>
 <summary>MathML source</summary>
