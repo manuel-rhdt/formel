@@ -23,18 +23,17 @@ converter to handle a subset of latex syntax.
 - [JavaScript](#javascript)
 - [Rust](#rust)
 - [Supported features](#supported-features)
-  - [Scripts](#scripts)
-  - [Fractions](#fractions)
-  - [Radicals](#radicals)
-  - [Big operators](#big-operators)
-  - [Delimiters](#delimiters)
-  - [Accents](#accents)
-  - [Tables](#tables)
-  - [Prescripts](#prescripts)
-  - [Math variants](#math-variants)
-  - [Spacing](#spacing)
-  - [Enclosures](#enclosures)
-  - [Text in formulas](#text-in-formulas)
+  - [msub, msup, msubsup](#msub-msup-msubsup)
+  - [mfrac](#mfrac)
+  - [msqrt, mroot](#msqrt-mroot)
+  - [munderover](#munderover)
+  - [mo](#mo)
+  - [mover, munder](#mover-munder)
+  - [mtable](#mtable)
+  - [mmultiscripts](#mmultiscripts)
+  - [mathvariant](#mathvariant)
+  - [menclose](#menclose)
+  - [mtext](#mtext)
 - [Gallery](#gallery)
   - [Fractions, radicals & continued fractions](#fractions-radicals--continued-fractions)
   - [Big operators with limits, integrals](#big-operators-with-limits-integrals)
@@ -115,77 +114,297 @@ and [`examples/render_svg.rs`](examples/render_svg.rs).
 needs (`mfenced`) and the MathML 3 features Core dropped (`menclose` notations, `semantics`).
 All examples below are MathML, rendered with New Computer Modern Math.
 
-### Scripts
+### `msub, msup, msubsup`
 
-Sub- and superscripts, with TeX's italic correction.
+Sub- and superscripts, with TeX's italic correction on the base.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-scripts-dark.svg"><img alt="scripts example" src="docs/img/feature-scripts-light.svg" height="110"></picture>
 
-### Fractions
+<details>
+<summary>MathML source</summary>
 
-Display and compact styles, barless fractions.
+```xml
+<math display="block">
+  <msubsup><mi>x</mi><mi>i</mi><mn>2</mn></msubsup><mo>+</mo>
+  <msup><mi>f</mi><mo>&prime;</mo></msup><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow>
+  <mo>+</mo>
+  <msub><mi>T</mi><mi>&mu;&nu;</mi></msub>
+  <mo>,</mo><mspace width="1em"/>
+  <msup><mi>e</mi><mrow><mo>&minus;</mo><mi>x</mi></mrow></msup>
+  <mo>=</mo>
+  <munderover><mo>&sum;</mo><mrow><mi>k</mi><mo>=</mo><mn>0</mn></mrow><mi>&infin;</mi></munderover>
+  <mfrac><msup><mrow><mo>(</mo><mo>&minus;</mo><mi>x</mi><mo>)</mo></mrow><mi>k</mi></msup><mrow><mi>k</mi><mo>!</mo></mrow></mfrac>
+</math>
+```
+
+</details>
+
+### `mfrac`
+
+Display and compact styles, barless fractions, nesting.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-fractions-dark.svg"><img alt="fractions example" src="docs/img/feature-fractions-light.svg" height="101"></picture>
 
-### Radicals
+<details>
+<summary>MathML source</summary>
 
-Square roots and indexed roots, stretched to fit.
+```xml
+<math display="block">
+  <mfrac><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mrow><mi>c</mi><mo>+</mo><mi>d</mi></mrow></mfrac>
+  <mo>,</mo><mspace width="1em"/>
+  <mstyle displaystyle="false"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle>
+  <mo>,</mo><mspace width="1em"/>
+  <mfrac linethickness="0"><mi>n</mi><mi>k</mi></mfrac>
+  <mo>,</mo><mspace width="1em"/>
+  <mi>x</mi><mo>=</mo><mfrac><mrow><mo>&minus;</mo><mi>b</mi><mo>&plusmn;</mo>
+    <msqrt><mrow><msup><mi>b</mi><mn>2</mn></msup><mo>&minus;</mo><mn>4</mn><mi>a</mi><mi>c</mi></mrow></msqrt></mrow>
+    <mrow><mn>2</mn><mi>a</mi></mrow></mfrac>
+</math>
+```
+
+</details>
+
+### `msqrt, mroot`
+
+Square roots and indexed roots, stretched to their content.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-radicals-dark.svg"><img alt="radicals example" src="docs/img/feature-radicals-light.svg" height="75"></picture>
 
-### Big operators
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <msqrt><mi>x</mi></msqrt>
+  <mo>,</mo><mspace width="1em"/>
+  <mroot><mrow><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><msup><mi>y</mi><mn>2</mn></msup></mrow><mn>3</mn></mroot>
+  <mo>,</mo><mspace width="1em"/>
+  <msqrt><mrow><mn>1</mn><mo>+</mo><msqrt><mrow><mn>1</mn><mo>+</mo><msqrt><mrow><mn>1</mn><mo>+</mo><mo>&hellip;</mo></mrow></msqrt></mrow></msqrt></mrow></msqrt>
+</math>
+```
+
+</details>
+
+### `munderover`
 
 Display-size operators with limits above and below.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-big-operators-dark.svg"><img alt="big operators example" src="docs/img/feature-big-operators-light.svg" height="110"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-big-operators-dark.svg"><img alt="big-operators example" src="docs/img/feature-big-operators-light.svg" height="110"></picture>
 
-### Delimiters
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <munderover><mo>&prod;</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mi>k</mi>
+  <mo>=</mo><mi>n</mi><mo>!</mo>
+  <mo>,</mo><mspace width="1em"/>
+  <munder><mo>&bigcup;</mo><mrow><mi>i</mi><mo>&isin;</mo><mi>I</mi></mrow></munder><msub><mi>A</mi><mi>i</mi></msub>
+  <mo>,</mo><mspace width="1em"/>
+  <munderover><mo>&sum;</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover>
+  <msub><mi>a</mi><mi>i</mi></msub><msub><mi>b</mi><mi>i</mi></msub>
+</math>
+```
+
+</details>
+
+### `mo`
 
 Fences grown from the font's variants and assemblies.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-delimiters-dark.svg"><img alt="delimiters example" src="docs/img/feature-delimiters-light.svg" height="90"></picture>
 
-### Accents
+<details>
+<summary>MathML source</summary>
 
-TeX's accent rules, including stretchy ones.
+```xml
+<math display="block">
+  <mrow><mo>(</mo><mfrac><mi>a</mi><mi>b</mi></mfrac><mo>)</mo></mrow>
+  <mo>,</mo><mspace width="1em"/>
+  <mrow><mo>[</mo><mfrac><mi>a</mi><mi>b</mi></mfrac><mo>]</mo></mrow>
+  <mo>,</mo><mspace width="1em"/>
+  <mrow><mo>{</mo><mfrac><mi>a</mi><mi>b</mi></mfrac><mo>}</mo></mrow>
+  <mo>,</mo><mspace width="1em"/>
+  <mrow><mo>&lang;</mo><mfrac><mi>a</mi><mi>b</mi></mfrac><mo>&rang;</mo></mrow>
+  <mo>,</mo><mspace width="1em"/>
+  <mrow><mo>|</mo><mfrac><mi>a</mi><mi>b</mi></mfrac><mo>|</mo></mrow>
+</math>
+```
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-accents-dark.svg"><img alt="accents example" src="docs/img/feature-accents-light.svg" height="76"></picture>
+</details>
 
-### Tables
-
-Matrices, aligned columns, spans, labelled rows.
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-tables-dark.svg"><img alt="tables example" src="docs/img/feature-tables-light.svg" height="110"></picture>
-
-### Prescripts
-
-`mmultiscripts`: scripts on all four corners.
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-prescripts-dark.svg"><img alt="prescripts example" src="docs/img/feature-prescripts-light.svg" height="110"></picture>
-
-### Math variants
-
-Bold, double-struck, script, fraktur, sans-serif.
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-variants-dark.svg"><img alt="math variants example" src="docs/img/feature-variants-light.svg" height="63"></picture>
-
-### Spacing
-
-Operator-dictionary spacing and function application.
+Spacing around and between terms comes from the operator dictionary: `sin x` and `ab` need no markup.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-spacing-dark.svg"><img alt="spacing example" src="docs/img/feature-spacing-light.svg" height="110"></picture>
 
-### Enclosures
+<details>
+<summary>MathML source</summary>
 
-`menclose`: boxes, strikes, long division.
+```xml
+<math display="block">
+  <mtable columnalign="left" rowspacing="0.4em">
+    <mtr>
+      <mtd><mi>sin</mi><mo>&#x2061;</mo><mi>x</mi><mo>,</mo><mspace width="1em"/><mi>f</mi><mo>&#x2061;</mo><mo>(</mo><mi>x</mi><mo>)</mo></mtd>
+    </mtr>
+    <mtr>
+      <mtd><mi>a</mi><mi>b</mi><mo>,</mo><mspace width="1em"/><mi>a</mi><mo>(</mo><mi>b</mi><mo>)</mo><mo>,</mo><mspace width="1em"/><mi>A</mi><mo>&#x2192;</mo><mi>B</mi></mtd>
+    </mtr>
+  </mtable>
+</math>
+```
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-menclose-dark.svg"><img alt="enclosures example" src="docs/img/feature-menclose-light.svg" height="84"></picture>
+</details>
 
-### Text in formulas
+### `mover, munder`
 
-`mtext` set in the surrounding upright font.
+TeX's accent rules, including stretchy accents that span their base.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-text-dark.svg"><img alt="text in formulas example" src="docs/img/feature-text-light.svg" height="110"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-accents-dark.svg"><img alt="accents example" src="docs/img/feature-accents-light.svg" height="76"></picture>
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <mover><mi>x</mi><mo>^</mo></mover>
+  <mo>,</mo><mspace width="1em"/>
+  <mover><mi>x</mi><mo>&macr;</mo></mover>
+  <mo>,</mo><mspace width="1em"/>
+  <mover><mi>v</mi><mo>&#x20D7;</mo></mover>
+  <mo>,</mo><mspace width="1em"/>
+  <mover><mrow><mi>A</mi><mi>B</mi><mi>C</mi></mrow><mo>&#x23DC;</mo></mover>
+  <mo>,</mo><mspace width="1em"/>
+  <mover><munder><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mo>&#x23DF;</mo></munder><mi>n</mi></mover>
+  <mo>,</mo><mspace width="1em"/>
+  <munder><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mo>&#x23DF;</mo></munder>
+</math>
+```
+
+</details>
+
+### `mtable`
+
+Matrices, aligned columns, column and row spans, labelled rows.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-tables-dark.svg"><img alt="tables example" src="docs/img/feature-tables-light.svg" height="110"></picture>
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <mi>A</mi><mo>=</mo>
+  <mrow><mo>(</mo>
+    <mtable>
+      <mtr><mtd><msub><mi>a</mi><mn>11</mn></msub></mtd><mtd><msub><mi>a</mi><mn>12</mn></msub></mtd></mtr>
+      <mtr><mtd><msub><mi>a</mi><mn>21</mn></msub></mtd><mtd><msub><mi>a</mi><mn>22</mn></msub></mtd></mtr>
+    </mtable>
+  <mo>)</mo></mrow>
+  <mo>,</mo><mspace width="1em"/>
+  <mrow><mo>{</mo>
+    <mtable columnalign="left">
+      <mtr><mtd><mi>x</mi><mo>=</mo><mn>1</mn></mtd></mtr>
+      <mtr><mtd><mi>y</mi><mo>=</mo><mn>2</mn></mtd></mtr>
+    </mtable>
+  <mo>}</mo></mrow>
+</math>
+```
+
+</details>
+
+### `mmultiscripts`
+
+Scripts on all four corners of a base.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-prescripts-dark.svg"><img alt="prescripts example" src="docs/img/feature-prescripts-light.svg" height="110"></picture>
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <mmultiscripts><mi>C</mi><mprescripts/><mn>6</mn><mn>14</mn></mmultiscripts>
+  <mo>,</mo><mspace width="1em"/>
+  <mmultiscripts><mi>X</mi><mi>a</mi><mi>b</mi><none/><mi>c</mi></mmultiscripts>
+  <mo>,</mo><mspace width="1em"/>
+  <mmultiscripts><mi>F</mi><mi>&mu;</mi><mi>&nu;</mi><mprescripts/><mi>&rho;</mi><mi>&sigma;</mi></mmultiscripts>
+</math>
+```
+
+</details>
+
+### `mathvariant`
+
+Bold, double-struck, script, fraktur, sans-serif, bold-italic.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-variants-dark.svg"><img alt="variants example" src="docs/img/feature-variants-light.svg" height="63"></picture>
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <mi mathvariant="bold">v</mi>
+  <mo>,</mo><mspace width="1em"/>
+  <mi mathvariant="double-struck">R</mi>
+  <mo>,</mo><mspace width="1em"/>
+  <mi mathvariant="script">L</mi>
+  <mo>,</mo><mspace width="1em"/>
+  <mi mathvariant="fraktur">g</mi>
+  <mo>,</mo><mspace width="1em"/>
+  <mi mathvariant="sans-serif">A</mi>
+  <mo>,</mo><mspace width="1em"/>
+  <mi mathvariant="bold-italic">&alpha;</mi>
+</math>
+```
+
+</details>
+
+### `menclose`
+
+Boxes, strikes and long division.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-menclose-dark.svg"><img alt="menclose example" src="docs/img/feature-menclose-light.svg" height="84"></picture>
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <menclose notation="box"><mrow><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></mrow></menclose>
+  <mo>,</mo><mspace width="1em"/>
+  <menclose notation="updiagonalstrike"><mi>x</mi><mo>+</mo><mi>y</mi></menclose>
+  <mo>,</mo><mspace width="1em"/>
+  <menclose notation="longdiv"><mn>1234</mn></menclose>
+</math>
+```
+
+</details>
+
+### `mtext`
+
+Upright text inside a formula.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-text-dark.svg"><img alt="text example" src="docs/img/feature-text-light.svg" height="110"></picture>
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <mrow><mo>|</mo><mi>x</mi><mo>|</mo></mrow><mo>=</mo>
+  <mrow><mo>{</mo>
+    <mtable columnalign="left">
+      <mtr><mtd><mi>x</mi><mtext>&#xA0;if&#xA0;</mtext><mi>x</mi><mo>&ge;</mo><mn>0</mn></mtd></mtr>
+      <mtr><mtd><mo>&minus;</mo><mi>x</mi><mtext>&#xA0;otherwise</mtext></mtd></mtr>
+    </mtable>
+  <mo>}</mo></mrow>
+  <mo>,</mo><mspace width="1em"/>
+  <msub><mi>P</mi><mrow><mtext>total</mtext></mrow></msub>
+</math>
+```
+
+</details>
 
 ## Gallery
 
