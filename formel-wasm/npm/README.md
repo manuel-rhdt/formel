@@ -80,6 +80,76 @@ Without a bundler, load the ESM bundle from jsDelivr or unpkg:
 import init, { MathRenderer } from "https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@0.1/+esm";
 ```
 
+### formel as a replacement for MathJax
+
+If your MathJax page uses standard delimiters in ordinary page text and TeX commands that Formel
+supports, replace the MathJax script tag with the automatic build. Replace `VERSION` with a published
+package version that includes the browser builds.
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@VERSION/formel-auto.min.js"></script>
+```
+
+> [!WARNING]
+> On a first visit, Formel’s current WebAssembly bundle and math font typically require visitors
+> to download more data than a standard MathJax setup.
+
+> [!NOTE]
+> The larger download is the trade-off for supporting arbitrary OpenType MATH fonts.
+
+Formel typesets the page on load and shares MathJax’s default TeX delimiters. Use `\( … \)` for
+inline math and `\[ … \]` or `$$ … $$` for display math. Add `data-dollar="true"` to also recognize
+inline `$ … $`, or use `data-root` to limit scanning to a CSS selector.
+
+Keep each formula and its delimiters in a single text node. The scan skips elements such as `code`,
+`pre`, `script`, and `style`. In handwritten HTML, escape `&`, `<`, and `>` as `&amp;`, `&lt;`,
+and `&gt;`. Formulas that fail to render remain visible as source.
+
+Pages that depend on MathJax configuration, extensions, or JavaScript APIs need migration. For
+content added after startup, call `formel.renderAll()` after inserting it into the page.
+
+Formulas show dimmed source while the renderer loads. Set `data-placeholder="skeleton"` to show a
+placeholder instead, or `data-css="false"` to supply your own styles for `.formel-pending`.
+
+#### Choose a math font
+
+If you omit `data-font`, Formel fetches the official STIX Two Math v2.13 font via jsDelivr.
+[Default font file](https://cdn.jsdelivr.net/gh/stipub/stixfonts@v2.13/fonts/static_otf/STIXTwoMath-Regular.otf)
+
+To choose another font, set `data-font` on the same script tag to a direct URL for an OpenType
+MATH font (`.otf` or `.ttf`).
+
+- For a font hosted on your site, use `data-font="/fonts/latinmodern-math.otf"`. Relative URLs
+  resolve against the page’s base URL.
+- For a CDN-hosted font, use an absolute URL. The CDN must allow cross-origin fetches from your
+  page (for example, with `Access-Control-Allow-Origin: *`). This example selects TeX Gyre Termes
+  Math from jsDelivr.
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@VERSION/formel-auto.min.js"
+        data-font="https://cdn.jsdelivr.net/gh/manuel-rhdt/formel@master/web/fonts/texgyretermes-math.otf"></script>
+```
+
+### Manual setup with a classic script
+
+`formel.min.js` exposes the JavaScript API on `window.formel` and requires an explicit call to
+`formel.init()`. The jsDelivr and unpkg package-root URLs serve this build. If you self-host it,
+keep it next to `formel_wasm_bg.wasm`.
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@VERSION/formel.min.js"></script>
+<script>
+  formel.init().then(async (formel) => {
+    const font = await fetch("/fonts/latinmodern-math.otf").then((r) => r.arrayBuffer());
+    const renderer = new formel.MathRenderer(new Uint8Array(font));
+    document.querySelector("#eq").innerHTML =
+      formel.inlineHtml(renderer.render_latex("x^2", false), { size: "1em" });
+  });
+</script>
+```
+
+`formel.init(url)` takes an explicit module URL when the two files cannot sit side by side.
+
 ## License
 
 MIT for the engine ([LICENSE](https://github.com/manuel-rhdt/formel/blob/master/LICENSE)). Third-party
