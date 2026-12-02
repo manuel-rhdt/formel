@@ -845,36 +845,41 @@ Matrices and cases, with aligned columns.
 </details>
 
 
-Column and row lines, a frame, and a cell that spans both columns.
+An augmented matrix from a Gaussian elimination, with the pivots boxed. `columnlines="none none solid"` draws the rule before the right-hand side and no other.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-table-lines-dark.svg"><img alt="a framed table with solid lines and a spanning cell" src="docs/img/feature-table-lines-light.svg" height="110"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-table-lines-dark.svg"><img alt="an augmented matrix in row echelon form with boxed pivots" src="docs/img/feature-table-lines-light.svg" height="110"></picture>
 
-[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=mathml&s=%3Cmath+display%3D%22block%22%3E%3Cmtable+columnlines%3D%22solid%22+rowlines%3D%22solid%22+frame%3D%22solid%22%3E%3Cmtr%3E%3Cmtd+columnspan%3D%222%22%3E%3Cmi%3Ex%3C%2Fmi%3E%3Cmo%3E%2B%3C%2Fmo%3E%3Cmi%3Ey%3C%2Fmi%3E%3Cmo%3E%2B%3C%2Fmo%3E%3Cmi%3Ez%3C%2Fmi%3E%3C%2Fmtd%3E%3C%2Fmtr%3E%3Cmtr%3E%3Cmtd%3E%3Cmi%3Ea%3C%2Fmi%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmi%3Eb%3C%2Fmi%3E%3C%2Fmtd%3E%3C%2Fmtr%3E%3C%2Fmtable%3E%3C%2Fmath%3E)
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=mathml&s=%3Cmath+display%3D%22block%22%3E%3Cmrow%3E%3Cmo%3E%28%3C%2Fmo%3E%3Cmtable+columnlines%3D%22none+none+solid%22%3E%3Cmtr%3E%3Cmtd%3E%3Cmenclose+notation%3D%22box%22%3E%3Cmn%3E1%3C%2Fmn%3E%3C%2Fmenclose%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmn%3E2%3C%2Fmn%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmn%3E3%3C%2Fmn%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmn%3E4%3C%2Fmn%3E%3C%2Fmtd%3E%3C%2Fmtr%3E%3Cmtr%3E%3Cmtd%3E%3Cmn%3E0%3C%2Fmn%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmenclose+notation%3D%22box%22%3E%3Cmn%3E1%3C%2Fmn%3E%3C%2Fmenclose%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmn%3E5%3C%2Fmn%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmn%3E6%3C%2Fmn%3E%3C%2Fmtd%3E%3C%2Fmtr%3E%3Cmtr%3E%3Cmtd%3E%3Cmn%3E0%3C%2Fmn%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmn%3E0%3C%2Fmn%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmenclose+notation%3D%22box%22%3E%3Cmn%3E1%3C%2Fmn%3E%3C%2Fmenclose%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmn%3E7%3C%2Fmn%3E%3C%2Fmtd%3E%3C%2Fmtr%3E%3C%2Fmtable%3E%3Cmo%3E%29%3C%2Fmo%3E%3C%2Fmrow%3E%3C%2Fmath%3E)
 
 <details>
 <summary>MathML source</summary>
 
 ```xml
 <math display="block">
-  <mtable columnlines="solid" rowlines="solid" frame="solid">
-    <mtr>
-      <mtd columnspan="2">
-        <mi>x</mi>
-        <mo>+</mo>
-        <mi>y</mi>
-        <mo>+</mo>
-        <mi>z</mi>
-      </mtd>
-    </mtr>
-    <mtr>
-      <mtd>
-        <mi>a</mi>
-      </mtd>
-      <mtd>
-        <mi>b</mi>
-      </mtd>
-    </mtr>
-  </mtable>
+  <mrow>
+    <mo>(</mo>
+    <mtable columnlines="none none solid">
+      <mtr>
+        <mtd><menclose notation="box"><mn>1</mn></menclose></mtd>
+        <mtd><mn>2</mn></mtd>
+        <mtd><mn>3</mn></mtd>
+        <mtd><mn>4</mn></mtd>
+      </mtr>
+      <mtr>
+        <mtd><mn>0</mn></mtd>
+        <mtd><menclose notation="box"><mn>1</mn></menclose></mtd>
+        <mtd><mn>5</mn></mtd>
+        <mtd><mn>6</mn></mtd>
+      </mtr>
+      <mtr>
+        <mtd><mn>0</mn></mtd>
+        <mtd><mn>0</mn></mtd>
+        <mtd><menclose notation="box"><mn>1</mn></menclose></mtd>
+        <mtd><mn>7</mn></mtd>
+      </mtr>
+    </mtable>
+    <mo>)</mo>
+  </mrow>
 </math>
 ```
 
