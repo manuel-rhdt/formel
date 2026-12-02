@@ -1,6 +1,6 @@
 [package]
 name = "formel"
-version = "0.3.2"
+version = "0.3.3"
 authors = ["Manuel Reinhardt <manuel.jr16@gmail.com>"]
 description = "Lay out mathematical formulas from MathML with a font's OpenType MATH table"
 license = "MIT"
