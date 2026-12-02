@@ -184,5 +184,5 @@ fn expand_mfenced(document: &mut MathDocument, open: OpenElement) -> NodeId {
     if !closing.is_empty() {
         children.push(fence(document, &closing, "fence"));
     }
-    document.add_element("mrow", Vec::new(), children)
+    document.add_element("mrow", open.attributes, children)
 }

@@ -59,7 +59,7 @@ impl Rendering {
     }
 
     /// The formula as an `<svg>` element for an HTML document: fitted to the formula's box, sized
-    /// in em, lowered onto the text baseline, painted in `currentColor`. `inlineHtml` scales and
+    /// in em, lowered onto the text baseline, with `currentColor` as its default foreground. `inlineHtml` scales and
     /// recolours it; see [`MathRenderer::render_inline`].
     #[wasm_bindgen(getter)]
     pub fn inline_svg(&self) -> String {
@@ -224,7 +224,7 @@ impl MathRenderer {
     ///
     /// The `<svg>` takes exactly the room the layout gave the formula (no margin; ink overhanging
     /// the formula's box is drawn outside it), is sized in em of the surrounding text (set
-    /// `font-size` on it to scale it), and is painted in `currentColor`. An inline formula sits on
+    /// `font-size` on it to scale it), and defaults to `currentColor`. An inline formula sits on
     /// the text baseline. One with `display="block"` gets `class="formel-display"` and no style:
     /// the page's stylesheet places it, e.g.
     /// `.formel-display { display: block; margin: 1em auto; max-width: 100%; height: auto }`.
@@ -490,6 +490,47 @@ mod tests {
         assert!(svg.starts_with("<svg"), "{svg}");
         assert!(svg.contains("<path"), "glyph outlines expected");
         assert!(svg.contains("<rect"), "fraction rule expected");
+    }
+
+    #[test]
+    fn renders_latex_textcolor() {
+        let r = renderer();
+        let markup = latex_to_mathml(r"\textcolor{red}{x}+y", false)
+            .unwrap_or_else(|_| panic!("conversion failed"));
+        for svg in [
+            r.render_svg(&markup).ok().unwrap(),
+            r.render_inline(&markup).ok().unwrap(),
+        ] {
+            assert_eq!(svg.matches("fill=\"rgb(255, 0, 0)\"").count(), 1, "{svg}");
+        }
+    }
+
+    #[test]
+    fn paints_mathml_colors_and_backgrounds() {
+        let svg = renderer()
+            .render_svg(concat!(
+                r##"<math mathcolor="blue"><mstyle mathbackground="#ffc">"##,
+                r#"<mfrac mathcolor="orange" style="COLOR: red !important; color: lime; color: bogus">"#,
+                r#"<mi mathcolor="green" style="color: bogus">x</mi>"#,
+                r#"<mn mathbackground="orange" style="background: rgba(1, 2, 3, 0.5); color: currentColor; background-color: bogus">2</mn>"#,
+                r#"</mfrac><menclose notation="updiagonalstrike"><mi>a</mi></menclose></mstyle>"#,
+                r#"<mfenced mathcolor="purple"><mi>b</mi></mfenced>"#,
+                r#"<mphantom mathbackground="orange"><mi mathbackground="orange">c</mi></mphantom></math>"#,
+            ))
+            .unwrap_or_else(|_| panic!("render failed"));
+
+        let background = svg.find(r#"fill="rgb(255, 255, 204)""#).unwrap();
+        let child_background = svg.find(r#"fill="rgba(1, 2, 3, 0.5)""#).unwrap();
+        assert!(background < child_background && child_background < svg.find("<path").unwrap());
+        assert_eq!(svg.matches(r#"fill="rgb(255, 0, 0)""#).count(), 2, "{svg}");
+        assert_eq!(svg.matches(r#"fill="rgb(0, 128, 0)""#).count(), 1, "{svg}");
+        assert_eq!(
+            svg.matches(r#"fill="rgb(128, 0, 128)""#).count(),
+            3,
+            "{svg}"
+        );
+        assert!(svg.contains(r#"stroke="rgb(0, 0, 255)""#), "{svg}");
+        assert!(!svg.contains(r#"fill="rgb(255, 165, 0)""#), "{svg}");
     }
 
     /// The formula's box is what the layout gave the root: inside the image, apart from the margin

@@ -36,6 +36,7 @@ compiled to WebAssembly, resulting in a **small WebAssembly bundle of ~1 MB**.
   - [`menclose`](#menclose)
   - [`flac`](#flac)
   - [`font-feature-settings`](#font-feature-settings)
+  - [Color](#color)
   - [`alttext`](#alttext)
 - [Gallery](#gallery)
   - [Fractions, radicals & continued fractions](#fractions-radicals--continued-fractions)
@@ -102,7 +103,7 @@ let svg = svg_renderer::render_to_string(&doc, &typeset.layouts, &font, upem, De
 `render_to_string` makes an image, with a small margin around the ink. To put a formula into an HTML
 document, use `svg_renderer::render_inline_to_string(&doc, &typeset.layouts, &font, upem,
 svg_renderer::Inline::new(upem), Default::default())`: the `<svg>` element then takes exactly the
-formula's room, sits on the text baseline, and is painted in `currentColor`. `Inline::source` adds
+formula's room, sits on the text baseline, and defaults to `currentColor`. `Inline::source` adds
 the MathML after it in a hidden span. A display formula gets `class="formel-display"` and is placed
 by your stylesheet.
 
@@ -1194,6 +1195,29 @@ The property is inherited, so it can be set on `<math>`, on `<mstyle>` or on a s
 call `renderer.set_font_features("'ss03'")`.
 
 ---
+
+### Color
+
+SVG output honors MathML’s `mathcolor` and `mathbackground` attributes and the
+inline CSS properties `color`, `background-color`, and `background` with a
+single color value.
+
+```xml
+<math>
+  <mfrac mathcolor="navy">
+    <mi style="color: #c30">x</mi>
+    <mn style="background-color: rgba(255, 220, 0, 0.3)">2</mn>
+  </mfrac>
+</math>
+```
+
+Foreground color is inherited and paints glyphs and rules, including the fraction
+bar. Each background fills its own element’s box. Inline declarations override
+the corresponding attributes. The default foreground is black in SVG images and
+follows the surrounding text color in inline SVG. This subset accepts named
+colors, hex, CSS color functions such as `rgb()` and `hsl()`, `transparent`,
+and `currentColor`. It reads colors directly from the MathML, without stylesheets,
+class selectors, or CSS variables.
 
 ### `alttext`
 
