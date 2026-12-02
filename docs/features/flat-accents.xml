@@ -1,47 +1,97 @@
 <math display="block">
   <semantics>
     <mrow>
-      <mover accent="true">
-        <mi>x</mi>
-        <mo stretchy="false">ˆ</mo>
-      </mover>
-      <mo>,</mo>
-      <mspace width="1em"></mspace>
-      <mover accent="true">
-        <mfrac>
-          <mi>a</mi>
-          <mi>b</mi>
-        </mfrac>
-        <mo stretchy="false">ˆ</mo>
-      </mover>
-      <mo>,</mo>
-      <mspace width="1em"></mspace>
-      <mover accent="true">
-        <mfrac>
-          <mi>a</mi>
-          <mi>b</mi>
-        </mfrac>
-        <mo stretchy="true">̂</mo>
-      </mover>
-      <mo>,</mo>
-      <mspace width="1em"></mspace>
-      <mover accent="true">
-        <mfrac>
-          <mi>a</mi>
-          <mi>b</mi>
-        </mfrac>
-        <mo stretchy="false">⃗</mo>
-      </mover>
-      <mo>,</mo>
-      <mspace width="1em"></mspace>
-      <mover accent="true">
-        <mfrac>
-          <mi>a</mi>
-          <mi>b</mi>
-        </mfrac>
-        <mo stretchy="false">˜</mo>
-      </mover>
+      <mtable displaystyle="false" scriptlevel="0" columnalign="left">
+        <mtr>
+          <mtd style="text-align: left;justify-items: start;">
+            <mover accent="true">
+              <mi>x</mi>
+              <mo stretchy="false">ˆ</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>x</mi>
+              <mo stretchy="false">˜</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>x</mi>
+              <mo stretchy="false">⃗</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>x</mi>
+              <mo>˙</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>x</mi>
+              <mo>¨</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>x</mi>
+              <mo stretchy="false">ˇ</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>x</mi>
+              <mo>˘</mo>
+            </mover>
+          </mtd>
+        </mtr>
+        <mtr>
+          <mtd style="text-align: left;justify-items: start;">
+            <mover accent="true">
+              <mi>f</mi>
+              <mo stretchy="false">ˆ</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>f</mi>
+              <mo stretchy="false">˜</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>f</mi>
+              <mo stretchy="false">⃗</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>f</mi>
+              <mo>˙</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>f</mi>
+              <mo>¨</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>f</mi>
+              <mo stretchy="false">ˇ</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>f</mi>
+              <mo>˘</mo>
+            </mover>
+          </mtd>
+        </mtr>
+      </mtable>
     </mrow>
-    <annotation encoding="application/x-tex">\hat{x},\quad \hat{\frac{a}{b}},\quad \widehat{\frac{a}{b}},\quad \vec{\frac{a}{b}},\quad \tilde{\frac{a}{b}}</annotation>
+    <annotation encoding="application/x-tex">\begin{array}{l} \hat{x},\;\tilde{x},\;\vec{x},\;\dot{x},\;\ddot{x},\;\check{x},\;\breve{x}\\ \hat{f},\;\tilde{f},\;\vec{f},\;\dot{f},\;\ddot{f},\;\check{f},\;\breve{f} \end{array}</annotation>
   </semantics>
 </math>
