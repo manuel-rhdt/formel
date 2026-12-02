@@ -342,6 +342,80 @@ fn svg_fitted_to_the_box_has_no_margin() {
     })
 }
 
+/// `mathcolor` paints its subtree: one group carries the colour, everything outside it keeps the
+/// renderer's own paint.
+#[cfg(feature = "svg")]
+#[test]
+fn mathcolor_paints_the_subtree() {
+    use formel::svg_renderer::{self, A11y, Flags};
+
+    TEST_FONT.with(|font| {
+        let upem = font.units_per_em() as f32;
+        let doc = mathmlparser::parse(
+            br#"<math><mi>a</mi><mrow mathcolor="#c00"><mi>b</mi><mo>+</mo></mrow><mi>c</mi></math>"#,
+        )
+        .unwrap();
+        let typeset = formel::layout(
+            &doc,
+            font,
+            StyleOptions {
+                font_size: upem,
+                ..Default::default()
+            },
+        );
+        let svg = svg_renderer::render_to_string_with(
+            &doc,
+            &typeset.layouts,
+            font,
+            upem,
+            Flags::default(),
+            A11y::NONE,
+        );
+        assert_eq!(
+            svg.matches("fill=\"#c00\"").count(),
+            1,
+            "one group paints the coloured subtree: {svg}"
+        );
+        assert!(
+            svg.matches("fill=\"currentColor\"").count() >= 1,
+            "the rest keeps the default paint: {svg}"
+        );
+    })
+}
+
+/// An invalid `mathcolor` is ignored rather than copied into the `fill` attribute.
+#[cfg(feature = "svg")]
+#[test]
+fn mathcolor_must_be_a_colour() {
+    use formel::svg_renderer::{self, A11y, Flags};
+
+    TEST_FONT.with(|font| {
+        let upem = font.units_per_em() as f32;
+        let doc = mathmlparser::parse(
+            br#"<math><mi mathcolor="url(https://example.com/x.svg#y)">a</mi></math>"#,
+        )
+        .unwrap();
+        let typeset = formel::layout(
+            &doc,
+            font,
+            StyleOptions {
+                font_size: upem,
+                ..Default::default()
+            },
+        );
+        let svg = svg_renderer::render_to_string_with(
+            &doc,
+            &typeset.layouts,
+            font,
+            upem,
+            Flags::default(),
+            A11y::NONE,
+        );
+        assert!(!svg.contains("example.com"), "{svg}");
+        assert!(!svg.contains("url("), "{svg}");
+    })
+}
+
 /// MathML Core (layout of `<mtext>`, shared by `<mi>`, `<mn>` and `<ms>`): only text made of a
 /// single glyph has an italic correction. The `n` of `sin` has an entry in the MATH table, but
 /// `sin` as a whole must not be treated as slanted.

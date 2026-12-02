@@ -135,7 +135,7 @@
 //! | `scriptlevel`              | `math-depth: add(n)` / `add(-n)` / `n`                       |
 //! | `mathsize`                 | `font-size`                                                  |
 //! | `mathvariant`              | `text-transform` (section 3)                                 |
-//! | `mathcolor`, `mathbackground` | `color`, `background-color`                               |
+//! | `mathcolor`, `mathbackground` | `color`, `background-color` (the standalone SVG renderer reads `mathcolor` itself) |
 //! | `dir`                      | `direction`                                                  |
 //!
 //! formel reads every other attribute itself, through `MathTree::attribute`. These include

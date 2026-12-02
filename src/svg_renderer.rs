@@ -332,6 +332,23 @@ pub fn render_inline_to_string<F: GlyphOutlines + ?Sized>(
     }
 }
 
+/// A colour we are willing to put in a `fill` or `stroke` attribute: `#` and 3, 4, 6 or 8 hex
+/// digits, or a CSS colour keyword. Anything else — in particular `url(...)` and `var(...)` — is
+/// ignored, so that a document cannot make the SVG fetch a resource or read a custom property.
+fn css_color(value: &str) -> Option<&str> {
+    let value = value.trim();
+    if let Some(hex) = value.strip_prefix('#') {
+        if matches!(hex.len(), 3 | 4 | 6 | 8) && hex.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Some(value);
+        }
+        return None;
+    }
+    if !value.is_empty() && value.chars().all(|c| c.is_ascii_alphabetic()) {
+        return Some(value);
+    }
+    None
+}
+
 /// A length in em with up to three decimals, without trailing zeros and without `-0`.
 fn css_em(value: f32) -> String {
     let rounded = (value * 1000.0).round() / 1000.0;
@@ -430,17 +447,24 @@ fn draw<F: GlyphOutlines + ?Sized>(
         .set("stroke", "#FF0000")
         .set("stroke-width", 2)
         .set("fill", "none");
-    let mut black_group = Group::new().set("fill", paint).set("stroke", "none");
+    // One group per colour, in the order they are first used: a node's `mathcolor` (inherited by
+    // its subtree) paints that subtree, everything else the requested `paint`.
+    let mut groups: Vec<(Option<&str>, Group)> =
+        vec![(None, Group::new().set("fill", paint).set("stroke", "none"))];
     let mut text_group = Group::new()
         .set("fill", "transparent")
         .set("stroke", "none")
         .set("font-family", "serif");
 
-    let mut stack = vec![(root, Point::ZERO)];
-    while let Some((node, parent_origin)) = stack.pop() {
+    let mut stack = vec![(root, Point::ZERO, None::<&str>)];
+    while let Some((node, parent_origin, parent_color)) = stack.pop() {
         let Some(layout) = layouts.get(&node) else {
             continue;
         };
+        let color = document
+            .attribute(node, "mathcolor")
+            .and_then(css_color)
+            .or(parent_color);
         let origin = parent_origin + layout.location;
         let rect = |fill_or_stroke: Rectangle| {
             fill_or_stroke
@@ -478,6 +502,19 @@ fn draw<F: GlyphOutlines + ?Sized>(
             }
         }
 
+        let group = match groups.iter().position(|(existing, _)| *existing == color) {
+            Some(index) => &mut groups[index].1,
+            None => {
+                groups.push((
+                    color,
+                    Group::new()
+                        .set("fill", color.unwrap_or(paint))
+                        .set("stroke", "none"),
+                ));
+                &mut groups[groups.len() - 1].1
+            }
+        };
+
         for fragment in &layout.fragments {
             match fragment {
                 Fragment::Glyphs {
@@ -489,10 +526,10 @@ fn draw<F: GlyphOutlines + ?Sized>(
                     for glyph in glyphs {
                         let x = origin.x + run_origin.x + glyph.offset.x;
                         let y = origin.y + run_origin.y + glyph.offset.y;
-                        black_group.append(draw_glyph(font, glyph.glyph, x, y, scale));
+                        group.append(draw_glyph(font, glyph.glyph, x, y, scale));
                     }
                 }
-                Fragment::Rule(r) => black_group.append(
+                Fragment::Rule(r) => group.append(
                     Rectangle::new()
                         .set("x", origin.x + r.origin.x)
                         .set("y", origin.y + r.origin.y)
@@ -503,13 +540,13 @@ fn draw<F: GlyphOutlines + ?Sized>(
                     start,
                     end,
                     thickness,
-                } => black_group.append(
+                } => group.append(
                     Line::new()
                         .set("x1", origin.x + start.x)
                         .set("y1", origin.y + start.y)
                         .set("x2", origin.x + end.x)
                         .set("y2", origin.y + end.y)
-                        .set("stroke", paint)
+                        .set("stroke", color.unwrap_or(paint))
                         .set("stroke-width", *thickness),
                 ),
                 Fragment::DashedRule(r) => {
@@ -522,13 +559,13 @@ fn draw<F: GlyphOutlines + ?Sized>(
                         let x = origin.x + r.origin.x + r.size.width / 2.0;
                         (x, origin.y + r.origin.y, x, origin.y + r.bottom())
                     };
-                    black_group.append(
+                    group.append(
                         Line::new()
                             .set("x1", x1)
                             .set("y1", y1)
                             .set("x2", x2)
                             .set("y2", y2)
-                            .set("stroke", paint)
+                            .set("stroke", color.unwrap_or(paint))
                             .set("stroke-width", thickness)
                             .set(
                                 "stroke-dasharray",
@@ -540,7 +577,7 @@ fn draw<F: GlyphOutlines + ?Sized>(
         }
 
         for &child in document.node(node).children.iter().rev() {
-            stack.push((child, origin));
+            stack.push((child, origin, color));
         }
     }
 
@@ -550,7 +587,9 @@ fn draw<F: GlyphOutlines + ?Sized>(
     if flags.show_logical_bounds {
         svg_document.append(logical_group);
     }
-    svg_document.append(black_group);
+    for (_, group) in groups {
+        svg_document.append(group);
+    }
     if flags.text_layer {
         svg_document.append(text_group);
     }
