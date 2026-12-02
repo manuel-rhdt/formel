@@ -241,6 +241,33 @@ fn inline_math_depth_sets_the_script_size() {
     assert_eq!(height_of_y("math-depth: big"), script);
 }
 
+#[test]
+fn inline_font_size_overrides_mathsize_and_script_scaling() {
+    use formel::host::MathTree;
+
+    TEST_FONT.with(|font| {
+        let document = mathmlparser::parse(
+            br#"
+          <math><msup><mi>x</mi>
+            <mrow mathsize="50%" style="font-size: 80%; FONT-SIZE: 1.25em; font-size: -1px">
+              <mtext>A</mtext><mtext style="font-size: 9pt">B</mtext>
+              <mtext style="font-size: 20px">C</mtext>
+              <mtext style="font-size: 40%">D</mtext>
+            </mrow>
+          </msup></math>
+        "#
+            .as_slice(),
+        )
+        .unwrap();
+        let styled = document.style(font, StyleOptions::default());
+        let sizes: Vec<_> = (0..document.len())
+            .filter(|&node| document.node(node).element == MathElement::Mtext)
+            .map(|node| styled.style(node).font_size)
+            .collect();
+        assert_eq!(sizes, [20.0, 12.0, 20.0, 8.0]);
+    });
+}
+
 /// An `accent` on the script's operator (MathML 3, as pandoc writes it) makes an accent in the
 /// standalone styles too: the accent stays at the size of the base instead of the script size.
 #[test]

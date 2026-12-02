@@ -35,6 +35,7 @@ compiled to WebAssembly, resulting in a **small WebAssembly bundle of ~1 MB**.
   - [`mmultiscripts`](#mmultiscripts)
   - [`menclose`](#menclose)
   - [`flac`](#flac)
+  - [`font-size`](#font-size)
   - [`font-feature-settings`](#font-feature-settings)
   - [Color](#color)
   - [`alttext`](#alttext)
@@ -1158,6 +1159,14 @@ so this example is set in Cambria Math.
 </details>
 
 ---
+
+### `font-size`
+
+Standalone MathML supports inline font sizes such as
+`<mtext style="font-size: 120%">large</mtext>`. Percentages and `em` are relative
+to the parent’s computed font size. An explicit size overrides `mathsize` and
+automatic script scaling on that element. Absolute lengths such as `px` and
+`pt` use the caller’s layout units.
 
 ### `font-feature-settings`
 

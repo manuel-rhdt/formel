@@ -116,6 +116,7 @@ impl<'a, F: MathFont> Resolver<'a, F> {
         // font-size: math
         style.font_size *=
             script_scale_factor(self.font, parent_style.math_depth, style.math_depth);
+        let math_font_size = style.font_size;
         if let Some(size) = doc.attribute(node, "mathsize").map(str::trim) {
             if let Some(percent) = size.strip_suffix('%') {
                 if let Ok(percent) = percent.trim().parse::<f32>() {
@@ -124,6 +125,16 @@ impl<'a, F: MathFont> Resolver<'a, F> {
             } else if let Some(px) = parse_math_length(size, &style) {
                 style.font_size = px;
             }
+        }
+
+        // A specified font size replaces automatic script scaling for this node. Relative
+        // units use the parent's computed size, and descendants inherit the result.
+        if let Some(size) = doc.attribute(node, "style").and_then(|inline| {
+            inline_style_values(inline, "font-size")
+                .filter_map(|value| parse_font_size(value, parent_style, math_font_size))
+                .last()
+        }) {
+            style.font_size = size;
         }
 
         // Keep Core's horizontal padding between cells and trim it at row edges as Gecko does.
@@ -285,12 +296,39 @@ pub(super) fn inline_style_property<'a>(
     style_attribute: &'a str,
     property: &str,
 ) -> Option<&'a str> {
+    inline_style_values(style_attribute, property).last()
+}
+
+fn inline_style_values<'a>(
+    style_attribute: &'a str,
+    property: &str,
+) -> impl Iterator<Item = &'a str> {
     style_attribute
         .split(';')
         .filter_map(|declaration| declaration.split_once(':'))
         .filter(|(name, _)| name.trim().eq_ignore_ascii_case(property))
         .map(|(_, value)| value.trim())
-        .last()
+}
+
+fn parse_font_size(value: &str, parent_style: &MathComputedStyle, math_size: f32) -> Option<f32> {
+    let value = value.to_ascii_lowercase();
+    if value == "math" {
+        return Some(math_size);
+    }
+    let size = if let Some(percent) = value.strip_suffix('%') {
+        percent.parse::<f32>().ok()? / 100.0 * parent_style.font_size
+    } else {
+        // CSS dimensions have no whitespace between the number and its unit.
+        if value.bytes().any(|b| b.is_ascii_whitespace()) {
+            return None;
+        }
+        let size = parse_math_length(&value, parent_style)?;
+        if value.ends_with("mathspace") {
+            return None;
+        }
+        size
+    };
+    (size.is_finite() && size >= 0.0).then_some(size)
 }
 
 /// The computed value of a CSS `math-depth` declaration; `None` if it is invalid.

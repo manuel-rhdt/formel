@@ -464,6 +464,22 @@ mod tests {
     }
 
     #[test]
+    fn renders_latex_text_size_changes() {
+        let r = renderer();
+        let markup = latex_to_mathml(r"\text{\large x}", false)
+            .unwrap_or_else(|_| panic!("conversion failed"));
+        assert!(markup.contains("font-size:120%"), "{markup}");
+
+        let large = r
+            .render(&markup, false)
+            .unwrap_or_else(|_| panic!("render failed"));
+        let normal = r
+            .render_latex(r"\text{x}", false)
+            .unwrap_or_else(|_| panic!("render failed"));
+        assert!((large.box_width() / normal.box_width() - 1.2).abs() < 1e-5);
+    }
+
+    #[test]
     fn text_layer_can_be_turned_off() {
         let mathml = "<math><mi>x</mi><mo>+</mo><mn>1</mn></math>";
         let mut r = renderer();
