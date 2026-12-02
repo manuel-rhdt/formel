@@ -1,52 +1,55 @@
 <math display="block">
-  <mrow>
+  <semantics>
     <mrow>
-      <mo fence="true" form="prefix" stretchy="true">(</mo>
-      <mfrac>
-        <mi>a</mi>
-        <mi>b</mi>
-      </mfrac>
-      <mo fence="true" form="postfix" stretchy="true">)</mo>
+      <mrow>
+        <mo>(</mo>
+        <mfrac>
+          <mi>a</mi>
+          <mi>b</mi>
+        </mfrac>
+        <mo rspace="0.1667em">)</mo>
+      </mrow>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mrow>
+        <mo>[</mo>
+        <mfrac>
+          <mi>a</mi>
+          <mi>b</mi>
+        </mfrac>
+        <mo rspace="0.1667em">]</mo>
+      </mrow>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mrow>
+        <mo>{</mo>
+        <mfrac>
+          <mi>a</mi>
+          <mi>b</mi>
+        </mfrac>
+        <mo rspace="0.1667em">}</mo>
+      </mrow>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mrow>
+        <mo>⟨</mo>
+        <mfrac>
+          <mi>a</mi>
+          <mi>b</mi>
+        </mfrac>
+        <mo rspace="0.1667em">⟩</mo>
+      </mrow>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mrow>
+        <mo>|</mo>
+        <mfrac>
+          <mi>a</mi>
+          <mi>b</mi>
+        </mfrac>
+        <mo>|</mo>
+      </mrow>
     </mrow>
-    <mo separator="true">,</mo>
-    <mspace width="1em"></mspace>
-    <mrow>
-      <mo fence="true" form="prefix" stretchy="true">[</mo>
-      <mfrac>
-        <mi>a</mi>
-        <mi>b</mi>
-      </mfrac>
-      <mo fence="true" form="postfix" stretchy="true">]</mo>
-    </mrow>
-    <mo separator="true">,</mo>
-    <mspace width="1em"></mspace>
-    <mrow>
-      <mo fence="true" form="prefix" stretchy="true">{</mo>
-      <mfrac>
-        <mi>a</mi>
-        <mi>b</mi>
-      </mfrac>
-      <mo fence="true" form="postfix" stretchy="true">}</mo>
-    </mrow>
-    <mo separator="true">,</mo>
-    <mspace width="1em"></mspace>
-    <mrow>
-      <mo fence="true" form="prefix" stretchy="true">⟨</mo>
-      <mfrac>
-        <mi>a</mi>
-        <mi>b</mi>
-      </mfrac>
-      <mo fence="true" form="postfix" stretchy="true">⟩</mo>
-    </mrow>
-    <mo separator="true">,</mo>
-    <mspace width="1em"></mspace>
-    <mrow>
-      <mo fence="true" form="prefix" stretchy="true">|</mo>
-      <mfrac>
-        <mi>a</mi>
-        <mi>b</mi>
-      </mfrac>
-      <mo fence="true" form="postfix" stretchy="true">|</mo>
-    </mrow>
-  </mrow>
+    <annotation encoding="application/x-tex">\left(\frac{a}{b}\right),\quad \left[\frac{a}{b}\right],\quad \left\{\frac{a}{b}\right\},\quad \left\langle\frac{a}{b}\right\rangle,\quad \left|\frac{a}{b}\right|</annotation>
+  </semantics>
 </math>

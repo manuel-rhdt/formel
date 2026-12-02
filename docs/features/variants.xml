@@ -1,20 +1,26 @@
 <math display="block">
-  <mrow>
-    <mi>𝐯</mi>
-    <mo separator="true">,</mo>
-    <mspace width="1em"></mspace>
-    <mi>ℝ</mi>
-    <mo separator="true">,</mo>
-    <mspace width="1em"></mspace>
-    <mi class="mathcal">ℒ</mi>
-    <mo separator="true">,</mo>
-    <mspace width="1em"></mspace>
-    <mi>𝔤</mi>
-    <mo separator="true">,</mo>
-    <mspace width="1em"></mspace>
-    <mi>𝖠</mi>
-    <mo separator="true">,</mo>
-    <mspace width="1em"></mspace>
-    <mi>𝜶</mi>
-  </mrow>
+  <semantics>
+    <mrow>
+      <mi>𝐯</mi>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mi>ℝ</mi>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mrow>
+        <mspace></mspace>
+        <mi>ℒ︀</mi>
+      </mrow>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mi>𝔤</mi>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mi>𝖠</mi>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mi>𝜶</mi>
+    </mrow>
+    <annotation encoding="application/x-tex">\mathbf{v},\quad \mathbb{R},\quad \mathcal{L},\quad \mathfrak{g},\quad \mathsf{A},\quad \boldsymbol{\alpha}</annotation>
+  </semantics>
 </math>

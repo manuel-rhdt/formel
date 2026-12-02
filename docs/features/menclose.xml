@@ -1,31 +1,35 @@
 <math display="block">
-  <mrow>
-    <menclose notation="box" class="tml-fbox">
-      <mstyle scriptlevel="0" displaystyle="false">
-        <mi>E</mi>
-        <mo>=</mo>
-        <mi>m</mi>
-        <msup>
-          <mi>c</mi>
-          <mn class="tml-sml-pad">2</mn>
-        </msup>
-      </mstyle>
-    </menclose>
-    <mo separator="true">,</mo>
-    <mspace width="1em"></mspace>
-    <menclose notation="updiagonalstrike">
-      <mrow>
-        <mi>x</mi>
-        <mo>+</mo>
-        <mi>y</mi>
-      </mrow>
-      <mrow class="tml-cancel upstrike"></mrow>
-    </menclose>
-    <mo separator="true">,</mo>
-    <mspace width="1em"></mspace>
-    <menclose notation="longdiv" class="longdiv-top">
-      <mn>1234</mn>
-      <mrow class="longdiv-arc"></mrow>
-    </menclose>
-  </mrow>
+  <semantics>
+    <mrow>
+      <menclose notation="box">
+        <mrow>
+          <mi>E</mi>
+          <mo>=</mo>
+          <mi>m</mi>
+          <msup>
+            <mi>c</mi>
+            <mn>2</mn>
+          </msup>
+        </mrow>
+      </menclose>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <menclose notation="updiagonalstrike">
+        <mrow>
+          <mi>x</mi>
+          <mo>+</mo>
+          <mi>y</mi>
+        </mrow>
+        <mrow class="menclose-updiagonalstrike"></mrow>
+      </menclose>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <menclose notation="updiagonalstrike downdiagonalstrike">
+        <mi>z</mi>
+        <mrow class="menclose-updiagonalstrike"></mrow>
+        <mrow class="menclose-downdiagonalstrike"></mrow>
+      </menclose>
+    </mrow>
+    <annotation encoding="application/x-tex">\boxed{E=mc^2},\quad \cancel{x+y},\quad \xcancel{z}</annotation>
+  </semantics>
 </math>

@@ -1,37 +1,42 @@
 <math display="block">
-  <mrow>
-    <mmultiscripts>
-      <mrow>
-        <mi mathvariant="normal">C</mi>
-        <mspace></mspace>
-      </mrow>
-      <mprescripts></mprescripts>
-      <mn>6</mn>
-      <mn>14</mn>
-    </mmultiscripts>
-    <mo separator="true">,</mo>
-    <mspace width="1em"></mspace>
-    <mmultiscripts>
-      <mi>F</mi>
-      <mprescripts></mprescripts>
-      <mrow>
-        <mi>μ</mi>
-        <mi>ν</mi>
-      </mrow>
-      <mrow>
-        <mi>ρ</mi>
-        <mi>σ</mi>
-      </mrow>
-    </mmultiscripts>
-    <mo separator="true">,</mo>
-    <mspace width="1em"></mspace>
-    <mmultiscripts>
-      <mo movablelimits="false">∑</mo>
-      <mi>c</mi>
-      <mi>d</mi>
-      <mprescripts></mprescripts>
-      <mi style="text-align: left;">a</mi>
-      <mi style="text-align: left;">b</mi>
-    </mmultiscripts>
-  </mrow>
+  <semantics>
+    <mrow>
+      <mmultiscripts>
+        <mrow>
+          <mspace></mspace>
+          <mi mathvariant="normal">C</mi>
+        </mrow>
+        <mprescripts></mprescripts>
+        <mn>6</mn>
+        <mn>14</mn>
+      </mmultiscripts>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mmultiscripts>
+        <mi>F</mi>
+        <mprescripts></mprescripts>
+        <mrow>
+          <mi>μ</mi>
+          <mspace></mspace>
+          <mi>ν</mi>
+        </mrow>
+        <mrow>
+          <mi>ρ</mi>
+          <mspace></mspace>
+          <mi>σ</mi>
+        </mrow>
+      </mmultiscripts>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mmultiscripts>
+        <mo movablelimits="false" lspace="0" rspace="0">∑</mo>
+        <mi>c</mi>
+        <mi>d</mi>
+        <mprescripts></mprescripts>
+        <mi>a</mi>
+        <mi>b</mi>
+      </mmultiscripts>
+    </mrow>
+    <annotation encoding="application/x-tex">\prescript{14}{6}{\mathrm{C}},\quad \prescript{\rho\sigma}{\mu\nu}{F},\quad \sideset{_a^b}{_c^d}\sum</annotation>
+  </semantics>
 </math>

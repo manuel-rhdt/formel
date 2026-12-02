@@ -1,37 +1,38 @@
 <math display="block">
-  <mtable columnalign="left">
-    <mtr>
-      <mtd class="tml-left" style="padding-left:0pt;padding-right:0pt;">
-        <mrow>
-          <mi>a</mi>
-          <mspace width="0.1667em"></mspace>
-          <mi>b</mi>
-          <mo separator="true">,</mo>
-          <mspace width="1em"></mspace>
-          <mi>a</mi>
-          <mspace width="0.2222em"></mspace>
-          <mi>b</mi>
-          <mo separator="true">,</mo>
-          <mspace width="1em"></mspace>
-          <mi>a</mi>
-          <mspace width="0.2778em"></mspace>
-          <mi>b</mi>
-        </mrow>
-      </mtd>
-    </mtr>
-    <mtr>
-      <mtd class="tml-left" style="padding-left:0pt;padding-right:0pt;">
-        <mrow>
-          <mi>a</mi>
-          <mspace width="1em"></mspace>
-          <mi>b</mi>
-          <mo separator="true">,</mo>
-          <mspace width="1em"></mspace>
-          <mi>a</mi>
-          <mspace width="2em"></mspace>
-          <mi>b</mi>
-        </mrow>
-      </mtd>
-    </mtr>
-  </mtable>
+  <semantics>
+    <mrow>
+      <mtable displaystyle="false" scriptlevel="0" columnalign="left">
+        <mtr>
+          <mtd style="text-align: left;justify-items: start;">
+            <mi>a</mi>
+            <mspace width="0.16666667em"></mspace>
+            <mi>b</mi>
+            <mo>,</mo>
+            <mspace width="1em"></mspace>
+            <mi>a</mi>
+            <mspace width="0.22222222em"></mspace>
+            <mi>b</mi>
+            <mo>,</mo>
+            <mspace width="1em"></mspace>
+            <mi>a</mi>
+            <mspace width="0.2777778em"></mspace>
+            <mi>b</mi>
+          </mtd>
+        </mtr>
+        <mtr>
+          <mtd style="text-align: left;justify-items: start;">
+            <mi>a</mi>
+            <mspace width="1em"></mspace>
+            <mi>b</mi>
+            <mo>,</mo>
+            <mspace width="1em"></mspace>
+            <mi>a</mi>
+            <mspace width="2em"></mspace>
+            <mi>b</mi>
+          </mtd>
+        </mtr>
+      </mtable>
+    </mrow>
+    <annotation encoding="application/x-tex">\begin{array}{l} a\,b,\quad a\:b,\quad a\;b\\ a\quad b,\quad a\qquad b \end{array}</annotation>
+  </semantics>
 </math>
