@@ -1,0 +1,21 @@
+<math display="block">
+  <mtable columnlines="solid" rowlines="solid" frame="solid">
+    <mtr>
+      <mtd columnspan="2">
+        <mi>x</mi>
+        <mo>+</mo>
+        <mi>y</mi>
+        <mo>+</mo>
+        <mi>z</mi>
+      </mtd>
+    </mtr>
+    <mtr>
+      <mtd>
+        <mi>a</mi>
+      </mtd>
+      <mtd>
+        <mi>b</mi>
+      </mtd>
+    </mtr>
+  </mtable>
+</math>

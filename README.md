@@ -35,6 +35,7 @@ converter to handle a subset of latex syntax.
   - [`menclose`](#menclose)
   - [`flac`](#flac)
   - [`font-feature-settings`](#font-feature-settings)
+  - [`alttext`](#alttext)
 - [Gallery](#gallery)
   - [Fractions, radicals & continued fractions](#fractions-radicals--continued-fractions)
   - [Big operators with limits, integrals](#big-operators-with-limits-integrals)
@@ -807,6 +808,80 @@ Matrices and cases, with aligned columns.
 
 </details>
 
+
+Column and row lines, a frame, and a cell that spans both columns.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-table-lines-dark.svg"><img alt="a framed table with solid lines and a spanning cell" src="docs/img/feature-table-lines-light.svg" height="110"></picture>
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <mtable columnlines="solid" rowlines="solid" frame="solid">
+    <mtr>
+      <mtd columnspan="2">
+        <mi>x</mi>
+        <mo>+</mo>
+        <mi>y</mi>
+        <mo>+</mo>
+        <mi>z</mi>
+      </mtd>
+    </mtr>
+    <mtr>
+      <mtd>
+        <mi>a</mi>
+      </mtd>
+      <mtd>
+        <mi>b</mi>
+      </mtd>
+    </mtr>
+  </mtable>
+</math>
+```
+
+</details>
+
+Rows labelled on the right, with `maligngroup` and `malignmark` aligning them at their `=`.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-table-labels-dark.svg"><img alt="two labelled rows aligned at their equals signs" src="docs/img/feature-table-labels-light.svg" height="110"></picture>
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <mtable columnalign="left" side="right">
+    <mlabeledtr>
+      <mtd>
+        <mtext>(1)</mtext>
+      </mtd>
+      <mtd>
+        <mi>a</mi>
+        <maligngroup/>
+        <malignmark/>
+        <mo>=</mo>
+        <mi>b</mi>
+      </mtd>
+    </mlabeledtr>
+    <mlabeledtr>
+      <mtd>
+        <mtext>(2)</mtext>
+      </mtd>
+      <mtd>
+        <mi>ccc</mi>
+        <maligngroup/>
+        <malignmark/>
+        <mo>=</mo>
+        <mi>b</mi>
+      </mtd>
+    </mlabeledtr>
+  </mtable>
+</math>
+```
+
+</details>
+
 ### `mmultiscripts`
 
 Scripts on all four corners of a base.
@@ -1063,6 +1138,47 @@ The property is inherited, so it can be set on `<math>`, on `<mstyle>` or on a s
 `normal` resets it. From Rust, set `StyleOptions::font_features` for the whole formula, or
 `MathComputedStyle::font_features` per node when you implement `MathTree` yourself. In JavaScript,
 call `renderer.set_font_features("'ss03'")`.
+
+### `alttext`
+
+Every SVG formel writes is named: it carries `role="img"` and a `<title>` with the author's
+`alttext`, or, without one, the formula read aloud in English. The title of this example is
+`e to the power i pi, end exponent plus 1 equals 0`; give the `<math>` element
+`alttext="Euler's identity"` and it becomes `Euler's identity`.
+
+`e^{i\pi} + 1 = 0`
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-alttext-dark.svg"><img alt="Euler's identity" src="docs/img/feature-alttext-light.svg" height="60"></picture>
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <semantics>
+    <mrow>
+      <msup>
+        <mi>e</mi>
+        <mrow>
+          <mi>i</mi>
+          <mspace/>
+          <mi>π</mi>
+        </mrow>
+      </msup>
+      <mo>+</mo>
+      <mn>1</mn>
+      <mo>=</mo>
+      <mn>0</mn>
+    </mrow>
+    <annotation encoding="application/x-tex">e^{i\pi} + 1 = 0</annotation>
+  </semantics>
+</math>
+```
+
+</details>
+
+From Rust, `speech::speak_with` takes a lexicon for other languages, and
+`svg_renderer::A11y::NONE` writes no title at all.
 
 ## Gallery
 
