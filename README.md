@@ -1048,6 +1048,8 @@ so this example is set in Cambria Math.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-flat-accents-dark.svg"><img alt="seven accents over x and over f, flattened over the tall f" src="docs/img/feature-flat-accents-light.svg" height="110"></picture>
 
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=%5Cbegin%7Barray%7D%7Bl%7D+%5Chat%7Bx%7D%2C%5C%3B%5Ctilde%7Bx%7D%2C%5C%3B%5Ccheck%7Bx%7D%2C%5C%3B%5Cbreve%7Bx%7D%2C%5C%3B%5Cacute%7Bx%7D%2C%5C%3B%5Cgrave%7Bx%7D%2C%5C%3B%5Cmathring%7Bx%7D%5C%5C+%5Chat%7Bf%7D%2C%5C%3B%5Ctilde%7Bf%7D%2C%5C%3B%5Ccheck%7Bf%7D%2C%5C%3B%5Cbreve%7Bf%7D%2C%5C%3B%5Cacute%7Bf%7D%2C%5C%3B%5Cgrave%7Bf%7D%2C%5C%3B%5Cmathring%7Bf%7D+%5Cend%7Barray%7D&f=stixtwo-math.otf)
+
 <details>
 <summary>MathML source</summary>
 
