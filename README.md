@@ -119,6 +119,8 @@ Letters from the math alphanumeric blocks: bold, double-struck, script, fraktur,
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-variants-dark.svg"><img alt="variants example" src="docs/img/feature-variants-light.svg" height="63"></picture>
 
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=%5Cmathbf%7Bv%7D%2C%5Cquad+%5Cmathbb%7BR%7D%2C%5Cquad+%5Cmathcal%7BL%7D%2C%5Cquad+%5Cmathfrak%7Bg%7D%2C%5Cquad+%5Cmathsf%7BA%7D%2C%5Cquad+%5Cboldsymbol%7B%5Calpha%7D)
+
 <details>
 <summary>MathML source</summary>
 
@@ -160,6 +162,8 @@ Sub- and superscripts, also as side scripts on a large operator.
 `x_i,\quad x^2,\quad x_i^2,\quad f'(x),\quad \int_a^b f(x)\,dx`
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-scripts-dark.svg"><img alt="scripts example" src="docs/img/feature-scripts-light.svg" height="110"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=x_i%2C%5Cquad+x%5E2%2C%5Cquad+x_i%5E2%2C%5Cquad+f%27%28x%29%2C%5Cquad+%5Cint_a%5Eb+f%28x%29%5C%2Cdx)
 
 <details>
 <summary>MathML source</summary>
@@ -224,6 +228,8 @@ Display and compact styles, binomials, nesting.
 `\frac{a+b}{c+d},\quad \tfrac{1}{2},\quad \binom{n}{k},\quad \frac{1}{1+\frac{1}{1+\frac{1}{x}}}`
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-fractions-dark.svg"><img alt="fractions example" src="docs/img/feature-fractions-light.svg" height="110"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=%5Cfrac%7Ba%2Bb%7D%7Bc%2Bd%7D%2C%5Cquad+%5Ctfrac%7B1%7D%7B2%7D%2C%5Cquad+%5Cbinom%7Bn%7D%7Bk%7D%2C%5Cquad+x+%3D+%5Cfrac%7B-b+%5Cpm+%5Csqrt%7Bb%5E2-4ac%7D%7D%7B2a%7D)
 
 <details>
 <summary>MathML source</summary>
@@ -296,6 +302,8 @@ Square roots and indexed roots, stretched to their content.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-radicals-dark.svg"><img alt="radicals example" src="docs/img/feature-radicals-light.svg" height="78"></picture>
 
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=%5Csqrt%7Bx%7D%2C%5Cquad+%5Csqrt%5B3%5D%7Bx%5E2%2By%5E2%7D%2C%5Cquad+%5Csqrt%7B1%2B%5Csqrt%7B1%2B%5Csqrt%7B1%2B%5Ccdots%7D%7D%7D)
+
 <details>
 <summary>MathML source</summary>
 
@@ -358,6 +366,8 @@ Accents over and under a base, and limits over and under a large operator.
 `\hat{x},\quad \bar{x},\quad \vec{v},\quad \widehat{ABC},\quad \overbrace{a+b}^{n},\quad \underbrace{a+b}_{m}`
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-accents-dark.svg"><img alt="accents example" src="docs/img/feature-accents-light.svg" height="110"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=%5Chat%7Bx%7D%2C%5Cquad+%5Cbar%7Bx%7D%2C%5Cquad+%5Cvec%7Bv%7D%2C%5Cquad+%5Cwidehat%7BABC%7D%2C%5Cquad+%5Coverbrace%7Ba%2Bb%7D%5E%7Bn%7D%2C%5Cquad+%5Cunderbrace%7Ba%2Bb%7D_%7Bm%7D)
 
 <details>
 <summary>MathML source</summary>
@@ -434,6 +444,8 @@ Display-size operators with limits above and below.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-big-operators-dark.svg"><img alt="big-operators example" src="docs/img/feature-big-operators-light.svg" height="110"></picture>
 
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=%5Cprod_%7Bk%3D1%7D%5E%7Bn%7D+k+%3D+n%21%2C%5Cquad+%5Cbigcup_%7Bi%5Cin+I%7D+A_i%2C%5Cquad+%5Csum_%7Bi%3D1%7D%5E%7Bn%7D+a_i+b_i)
+
 <details>
 <summary>MathML source</summary>
 
@@ -500,6 +512,8 @@ Horizontal stretch: the shaft of an arrow grows to fit the label above it.
 `\begin{array}{l} A \xrightarrow{n\to\infty} B,\quad C \xleftarrow{f} D\\ E \xleftrightarrow{g} F,\quad G \xRightarrow{h} H \end{array}`
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-stretch-dark.svg"><img alt="four arrows stretched to fit their labels" src="docs/img/feature-stretch-light.svg" height="110"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=%5Cbegin%7Barray%7D%7Bl%7D+A+%5Cxrightarrow%7Bn%5Cto%5Cinfty%7D+B%2C%5Cquad+C+%5Cxleftarrow%7Bf%7D+D%5C%5C+E+%5Cxleftrightarrow%7Bg%7D+F%2C%5Cquad+G+%5CxRightarrow%7Bh%7D+H+%5Cend%7Barray%7D)
 
 <details>
 <summary>MathML source</summary>
@@ -610,6 +624,8 @@ Fences grown from the font's variants and assemblies.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-delimiters-dark.svg"><img alt="delimiters example" src="docs/img/feature-delimiters-light.svg" height="86"></picture>
 
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=%5Cleft%28%5Cfrac%7Ba%7D%7Bb%7D%5Cright%29%2C%5Cquad+%5Cleft%5B%5Cfrac%7Ba%7D%7Bb%7D%5Cright%5D%2C%5Cquad+%5Cleft%5C%7B%5Cfrac%7Ba%7D%7Bb%7D%5Cright%5C%7D%2C%5Cquad+%5Cleft%5Clangle%5Cfrac%7Ba%7D%7Bb%7D%5Cright%5Crangle%2C%5Cquad+%5Cleft%7C%5Cfrac%7Ba%7D%7Bb%7D%5Cright%7C)
+
 <details>
 <summary>MathML source</summary>
 
@@ -681,6 +697,8 @@ Explicit spaces: thin, medium, thick, quad and double quad.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-mspace-dark.svg"><img alt="mspace example" src="docs/img/feature-mspace-light.svg" height="110"></picture>
 
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=%5Cbegin%7Barray%7D%7Bl%7D+a%5C%2Cb%2C%5Cquad+a%5C%3Ab%2C%5Cquad+a%5C%3Bb%5C%5C+a%5Cquad+b%2C%5Cquad+a%5Cqquad+b+%5Cend%7Barray%7D)
+
 <details>
 <summary>MathML source</summary>
 
@@ -734,6 +752,8 @@ Matrices and cases, with aligned columns.
 `A=\begin{pmatrix} a_{11} & a_{12} \\ a_{21} & a_{22} \end{pmatrix},\quad \begin{cases} x=1 \\ y=2 \end{cases}`
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-tables-dark.svg"><img alt="tables example" src="docs/img/feature-tables-light.svg" height="110"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=A%3D%5Cbegin%7Bpmatrix%7D+a_%7B11%7D+%26+a_%7B12%7D+%5C%5C+a_%7B21%7D+%26+a_%7B22%7D+%5Cend%7Bpmatrix%7D%2C%5Cquad+%5Cbegin%7Bcases%7D+x%3D1+%5C%5C+y%3D2+%5Cend%7Bcases%7D)
 
 <details>
 <summary>MathML source</summary>
@@ -813,6 +833,8 @@ Column and row lines, a frame, and a cell that spans both columns.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-table-lines-dark.svg"><img alt="a framed table with solid lines and a spanning cell" src="docs/img/feature-table-lines-light.svg" height="110"></picture>
 
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=mathml&s=%3Cmath+display%3D%22block%22%3E%3Cmtable+columnlines%3D%22solid%22+rowlines%3D%22solid%22+frame%3D%22solid%22%3E%3Cmtr%3E%3Cmtd+columnspan%3D%222%22%3E%3Cmi%3Ex%3C%2Fmi%3E%3Cmo%3E%2B%3C%2Fmo%3E%3Cmi%3Ey%3C%2Fmi%3E%3Cmo%3E%2B%3C%2Fmo%3E%3Cmi%3Ez%3C%2Fmi%3E%3C%2Fmtd%3E%3C%2Fmtr%3E%3Cmtr%3E%3Cmtd%3E%3Cmi%3Ea%3C%2Fmi%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmi%3Eb%3C%2Fmi%3E%3C%2Fmtd%3E%3C%2Fmtr%3E%3C%2Fmtable%3E%3C%2Fmath%3E)
+
 <details>
 <summary>MathML source</summary>
 
@@ -845,6 +867,8 @@ Column and row lines, a frame, and a cell that spans both columns.
 Rows labelled on the right, with `maligngroup` and `malignmark` aligning them at their `=`.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-table-labels-dark.svg"><img alt="two labelled rows aligned at their equals signs" src="docs/img/feature-table-labels-light.svg" height="110"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=mathml&s=%3Cmath+display%3D%22block%22%3E%3Cmtable+columnalign%3D%22left%22+side%3D%22right%22%3E%3Cmlabeledtr%3E%3Cmtd%3E%3Cmtext%3E%281%29%3C%2Fmtext%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmi%3Ea%3C%2Fmi%3E%3Cmaligngroup%2F%3E%3Cmalignmark%2F%3E%3Cmo%3E%3D%3C%2Fmo%3E%3Cmi%3Eb%3C%2Fmi%3E%3C%2Fmtd%3E%3C%2Fmlabeledtr%3E%3Cmlabeledtr%3E%3Cmtd%3E%3Cmtext%3E%282%29%3C%2Fmtext%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmi%3Eccc%3C%2Fmi%3E%3Cmaligngroup%2F%3E%3Cmalignmark%2F%3E%3Cmo%3E%3D%3C%2Fmo%3E%3Cmi%3Eb%3C%2Fmi%3E%3C%2Fmtd%3E%3C%2Fmlabeledtr%3E%3C%2Fmtable%3E%3C%2Fmath%3E)
 
 <details>
 <summary>MathML source</summary>
@@ -889,6 +913,8 @@ Scripts on all four corners of a base.
 `\prescript{14}{6}{\mathrm{C}},\quad \prescript{\rho\sigma}{\mu\nu}{F},\quad \sideset{_a^b}{_c^d}\sum`
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-prescripts-dark.svg"><img alt="prescripts example" src="docs/img/feature-prescripts-light.svg" height="110"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=%5Cprescript%7B14%7D%7B6%7D%7B%5Cmathrm%7BC%7D%7D%2C%5Cquad+%5Cprescript%7B%5Crho%5Csigma%7D%7B%5Cmu%5Cnu%7D%7BF%7D%2C%5Cquad+%5Csideset%7B_a%5Eb%7D%7B_c%5Ed%7D%5Csum)
 
 <details>
 <summary>MathML source</summary>
@@ -947,6 +973,8 @@ Boxes and strikes.
 `\boxed{E=mc^2},\quad \cancel{x+y},\quad \xcancel{z}`
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-menclose-dark.svg"><img alt="menclose example" src="docs/img/feature-menclose-light.svg" height="98"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=%5Cboxed%7BE%3Dmc%5E2%7D%2C%5Cquad+%5Ccancel%7Bx%2By%7D%2C%5Cquad+%5Cxcancel%7Bz%7D)
 
 <details>
 <summary>MathML source</summary>
@@ -1114,6 +1142,8 @@ which are based on Times and look mismatched next to the rest of the font.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-stylistic-sets-dark.svg"><img alt="stylistic-sets example" src="docs/img/feature-stylistic-sets-light.svg" height="101"></picture>
 
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=mathml&s=%3Cmath+display%3D%22block%22%3E%3Cmtable+columnalign%3D%22left%22%3E%3Cmtr%3E%3Cmtd%3E%3Cmtext%3Edefault%3C%2Fmtext%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmrow%3E%3Cmi%3E%26%23x2115%3B%3C%2Fmi%3E%3Cmo%3E%26subset%3B%3C%2Fmo%3E%3Cmi%3E%26%23x2124%3B%3C%2Fmi%3E%3Cmo%3E%26subset%3B%3C%2Fmo%3E%3Cmi%3E%26%23x211A%3B%3C%2Fmi%3E%3Cmo%3E%26subset%3B%3C%2Fmo%3E%3Cmi%3E%26%23x211D%3B%3C%2Fmi%3E%3Cmo%3E%26subset%3B%3C%2Fmo%3E%3Cmi%3E%26%23x2102%3B%3C%2Fmi%3E%3Cmo%3E%2C%3C%2Fmo%3E%3Cmspace+width%3D%221em%22%2F%3E%3Cmi%3E%26%23x1D538%3B%3C%2Fmi%3E%3Cmo%3E%26times%3B%3C%2Fmo%3E%3Cmi%3E%26%23x1D539%3B%3C%2Fmi%3E%3C%2Fmrow%3E%3C%2Fmtd%3E%3C%2Fmtr%3E%3Cmtr%3E%3Cmtd%3E%3Cmtext%3Ess03%3C%2Fmtext%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmrow+style%3D%22font-feature-settings%3A+%27ss03%27%22%3E%3Cmi%3E%26%23x2115%3B%3C%2Fmi%3E%3Cmo%3E%26subset%3B%3C%2Fmo%3E%3Cmi%3E%26%23x2124%3B%3C%2Fmi%3E%3Cmo%3E%26subset%3B%3C%2Fmo%3E%3Cmi%3E%26%23x211A%3B%3C%2Fmi%3E%3Cmo%3E%26subset%3B%3C%2Fmo%3E%3Cmi%3E%26%23x211D%3B%3C%2Fmi%3E%3Cmo%3E%26subset%3B%3C%2Fmo%3E%3Cmi%3E%26%23x2102%3B%3C%2Fmi%3E%3Cmo%3E%2C%3C%2Fmo%3E%3Cmspace+width%3D%221em%22%2F%3E%3Cmi%3E%26%23x1D538%3B%3C%2Fmi%3E%3Cmo%3E%26times%3B%3C%2Fmo%3E%3Cmi%3E%26%23x1D539%3B%3C%2Fmi%3E%3C%2Fmrow%3E%3C%2Fmtd%3E%3C%2Fmtr%3E%3C%2Fmtable%3E%3C%2Fmath%3E)
+
 <details>
 <summary>MathML source</summary>
 
@@ -1141,11 +1171,13 @@ call `renderer.set_font_features("'ss03'")`.
 
 ### `alttext`
 
-Support for automatic generation of English `alt` text for equations. The equation below get the alt
+Support for automatic generation of English `alt` text for equations. The equation below gets the alt
 text
 `e to the power i pi, end exponent plus 1 equals 0`.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-alttext-dark.svg"><img alt="Euler's identity" src="docs/img/feature-alttext-light.svg" height="60"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=e%5E%7Bi%5Cpi%7D+%2B+1+%3D+0)
 
 <details>
 <summary>MathML source</summary>
