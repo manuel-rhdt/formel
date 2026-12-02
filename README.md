@@ -23,6 +23,18 @@ converter to handle a subset of latex syntax.
 - [JavaScript](#javascript)
 - [Rust](#rust)
 - [Supported features](#supported-features)
+  - [Scripts](#scripts)
+  - [Fractions](#fractions)
+  - [Radicals](#radicals)
+  - [Big operators](#big-operators)
+  - [Delimiters](#delimiters)
+  - [Accents](#accents)
+  - [Tables](#tables)
+  - [Prescripts](#prescripts)
+  - [Math variants](#math-variants)
+  - [Spacing](#spacing)
+  - [Enclosures](#enclosures)
+  - [Text in formulas](#text-in-formulas)
 - [Gallery](#gallery)
   - [Fractions, radicals & continued fractions](#fractions-radicals--continued-fractions)
   - [Big operators with limits, integrals](#big-operators-with-limits-integrals)
@@ -103,20 +115,77 @@ and [`examples/render_svg.rs`](examples/render_svg.rs).
 needs (`mfenced`) and the MathML 3 features Core dropped (`menclose` notations, `semantics`).
 All examples below are MathML, rendered with New Computer Modern Math.
 
-<table>
-<tr><td width="210" valign="middle"><b>Scripts</b><br><sub>Sub- and superscripts, with TeX's italic correction.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-scripts-dark.svg"><img alt="scripts example" src="docs/img/feature-scripts-light.svg" height="90"></picture></td></tr>
-<tr><td width="210" valign="middle"><b>Fractions</b><br><sub>Display and compact styles, barless fractions.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-fractions-dark.svg"><img alt="fractions example" src="docs/img/feature-fractions-light.svg" height="90"></picture></td></tr>
-<tr><td width="210" valign="middle"><b>Radicals</b><br><sub>Square roots and indexed roots, stretched to fit.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-radicals-dark.svg"><img alt="radicals example" src="docs/img/feature-radicals-light.svg" height="71"></picture></td></tr>
-<tr><td width="210" valign="middle"><b>Big operators</b><br><sub>Display-size operators with limits above and below.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-big-operators-dark.svg"><img alt="big operators example" src="docs/img/feature-big-operators-light.svg" height="90"></picture></td></tr>
-<tr><td width="210" valign="middle"><b>Delimiters</b><br><sub>Fences grown from the font's variants and assemblies.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-delimiters-dark.svg"><img alt="delimiters example" src="docs/img/feature-delimiters-light.svg" height="85"></picture></td></tr>
-<tr><td width="210" valign="middle"><b>Accents</b><br><sub>TeX's accent rules, including stretchy ones.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-accents-dark.svg"><img alt="accents example" src="docs/img/feature-accents-light.svg" height="72"></picture></td></tr>
-<tr><td width="210" valign="middle"><b>Tables</b><br><sub>Matrices, aligned columns, spans, labelled rows.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-tables-dark.svg"><img alt="tables example" src="docs/img/feature-tables-light.svg" height="90"></picture></td></tr>
-<tr><td width="210" valign="middle"><b>Prescripts</b><br><sub><code>mmultiscripts</code>: scripts on all four corners.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-prescripts-dark.svg"><img alt="prescripts example" src="docs/img/feature-prescripts-light.svg" height="90"></picture></td></tr>
-<tr><td width="210" valign="middle"><b>Math variants</b><br><sub>Bold, double-struck, script, fraktur, sans-serif.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-variants-dark.svg"><img alt="math variants example" src="docs/img/feature-variants-light.svg" height="59"></picture></td></tr>
-<tr><td width="210" valign="middle"><b>Spacing</b><br><sub>Operator-dictionary spacing and function application.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-spacing-dark.svg"><img alt="spacing example" src="docs/img/feature-spacing-light.svg" height="90"></picture></td></tr>
-<tr><td width="210" valign="middle"><b>Enclosures</b><br><sub><code>menclose</code>: boxes, strikes, long division.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-menclose-dark.svg"><img alt="enclosures example" src="docs/img/feature-menclose-light.svg" height="79"></picture></td></tr>
-<tr><td width="210" valign="middle"><b>Text</b><br><sub><code>mtext</code> set in the surrounding upright font.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-text-dark.svg"><img alt="text example" src="docs/img/feature-text-light.svg" height="90"></picture></td></tr>
-</table>
+### Scripts
+
+Sub- and superscripts, with TeX's italic correction.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-scripts-dark.svg"><img alt="scripts example" src="docs/img/feature-scripts-light.svg" height="110"></picture>
+
+### Fractions
+
+Display and compact styles, barless fractions.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-fractions-dark.svg"><img alt="fractions example" src="docs/img/feature-fractions-light.svg" height="101"></picture>
+
+### Radicals
+
+Square roots and indexed roots, stretched to fit.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-radicals-dark.svg"><img alt="radicals example" src="docs/img/feature-radicals-light.svg" height="75"></picture>
+
+### Big operators
+
+Display-size operators with limits above and below.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-big-operators-dark.svg"><img alt="big operators example" src="docs/img/feature-big-operators-light.svg" height="110"></picture>
+
+### Delimiters
+
+Fences grown from the font's variants and assemblies.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-delimiters-dark.svg"><img alt="delimiters example" src="docs/img/feature-delimiters-light.svg" height="90"></picture>
+
+### Accents
+
+TeX's accent rules, including stretchy ones.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-accents-dark.svg"><img alt="accents example" src="docs/img/feature-accents-light.svg" height="76"></picture>
+
+### Tables
+
+Matrices, aligned columns, spans, labelled rows.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-tables-dark.svg"><img alt="tables example" src="docs/img/feature-tables-light.svg" height="110"></picture>
+
+### Prescripts
+
+`mmultiscripts`: scripts on all four corners.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-prescripts-dark.svg"><img alt="prescripts example" src="docs/img/feature-prescripts-light.svg" height="110"></picture>
+
+### Math variants
+
+Bold, double-struck, script, fraktur, sans-serif.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-variants-dark.svg"><img alt="math variants example" src="docs/img/feature-variants-light.svg" height="63"></picture>
+
+### Spacing
+
+Operator-dictionary spacing and function application.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-spacing-dark.svg"><img alt="spacing example" src="docs/img/feature-spacing-light.svg" height="110"></picture>
+
+### Enclosures
+
+`menclose`: boxes, strikes, long division.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-menclose-dark.svg"><img alt="enclosures example" src="docs/img/feature-menclose-light.svg" height="84"></picture>
+
+### Text in formulas
+
+`mtext` set in the surrounding upright font.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-text-dark.svg"><img alt="text in formulas example" src="docs/img/feature-text-light.svg" height="110"></picture>
 
 ## Gallery
 
