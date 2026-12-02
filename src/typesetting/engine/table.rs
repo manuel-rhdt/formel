@@ -534,12 +534,13 @@ struct Group {
 /// each of those wraps the row in one more box without a node of its own.
 fn cell_row_mut<Id>(cell: &mut LBox<Id>) -> &mut LBox<Id> {
     let wrapped = matches!(&cell.content, Content::Boxes(v) if v.len() == 1 && v[0].node.is_none());
-    if wrapped {
-        if let Content::Boxes(v) = &mut cell.content {
-            return cell_row_mut(&mut v[0]);
-        }
+    if !wrapped {
+        return cell;
     }
-    cell
+    let Content::Boxes(v) = &mut cell.content else {
+        unreachable!("checked by `wrapped`")
+    };
+    cell_row_mut(&mut v[0])
 }
 
 /// Sets the advance of the row inside a cell and of every box wrapping it, so that the cell keeps
