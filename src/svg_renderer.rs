@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::Path as FsPath;
 
-use crate::host::{Fragment, NodeLayout, Point, Rect};
+use crate::host::{Fragment, NodeLayout, PathCommand, Point, Rect};
 use crate::standalone::{MathDocument, NodeId};
 
 use ::svg::Document;
@@ -450,6 +450,11 @@ fn draw<F: GlyphOutlines + ?Sized>(
                         .set("width", r.size.width)
                         .set("height", r.size.height),
                 ),
+                Fragment::Path(commands) => black_group.append(
+                    Path::new()
+                        .set("d", path_data(commands, origin))
+                        .set("fill-rule", "evenodd"),
+                ),
                 Fragment::Line {
                     start,
                     end,
@@ -502,6 +507,48 @@ fn draw<F: GlyphOutlines + ?Sized>(
         svg_document.append(logical_group);
     }
     svg_document.append(black_group);
+}
+
+/// SVG path data for an outline of [`Fragment::Path`], moved to `origin` (the node's), with
+/// coordinates rounded to a thousandth of a px.
+fn path_data(commands: &[PathCommand], origin: Point) -> String {
+    use std::fmt::Write;
+    fn xy(out: &mut String, p: Point, origin: Point) {
+        for v in [p.x + origin.x, p.y + origin.y] {
+            let rounded = (v * 1000.0).round() / 1000.0;
+            // `{}` writes the shortest text that reads back to the number, and `-0` for negative zero
+            let _ = write!(out, " {}", if rounded == 0.0 { 0.0 } else { rounded });
+        }
+    }
+    let mut out = String::new();
+    for command in commands {
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        match *command {
+            PathCommand::MoveTo(p) => {
+                out.push('M');
+                xy(&mut out, p, origin);
+            }
+            PathCommand::LineTo(p) => {
+                out.push('L');
+                xy(&mut out, p, origin);
+            }
+            PathCommand::QuadTo(a, b) => {
+                out.push('Q');
+                xy(&mut out, a, origin);
+                xy(&mut out, b, origin);
+            }
+            PathCommand::CurveTo(a, b, c) => {
+                out.push('C');
+                xy(&mut out, a, origin);
+                xy(&mut out, b, origin);
+                xy(&mut out, c, origin);
+            }
+            PathCommand::Close => out.push('Z'),
+        }
+    }
+    out
 }
 
 /// Draws a glyph from the font. Outlines are in font units with y pointing up, so

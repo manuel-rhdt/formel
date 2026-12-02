@@ -124,7 +124,10 @@ impl Doc {
             .iter()
             .flat_map(|f| match f {
                 Fragment::Glyphs { glyphs, .. } => glyphs.iter().map(|g| g.glyph).collect(),
-                Fragment::Rule(_) | Fragment::DashedRule(_) | Fragment::Line { .. } => vec![],
+                Fragment::Rule(_)
+                | Fragment::DashedRule(_)
+                | Fragment::Path(_)
+                | Fragment::Line { .. } => vec![],
             })
             .collect()
     }

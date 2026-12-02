@@ -50,6 +50,13 @@ pub enum Fragment {
     /// is the line's extent; it runs along its longer side. The dash pattern is up to the host
     /// (e.g. dashes three times as long as the line is thick).
     DashedRule(Rect),
+    /// A filled outline: what a group of glyphs and rules that are one shape (the parts of a glyph
+    /// assembly, a radical's surd and bar) came to when their outlines were
+    /// merged (see [`StyleOptions::merge_outlines`](crate::standalone::StyleOptions::merge_outlines)).
+    /// The commands are in px relative to the node's border box, y down. Fill with the even-odd
+    /// rule: the outline is made of simple contours, outer boundaries and the holes in them, none
+    /// of which cross. It is painted in the node's text color.
+    Path(Vec<PathCommand>),
     /// A straight line of the given thickness between two points, e.g. a diagonal strike of
     /// `<menclose>`. Points are relative to the node's border box.
     Line {
@@ -67,4 +74,19 @@ pub struct PositionedGlyph {
     pub offset: Point,
     /// Byte offset into the node's text that produced this glyph.
     pub cluster: u32,
+}
+
+/// One command of an outline. Coordinates are those of the context: font units with y up for
+/// [`MathFont::glyph_outline`](super::MathFont::glyph_outline), px with y down for
+/// [`Fragment::Path`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PathCommand {
+    MoveTo(Point),
+    LineTo(Point),
+    /// A quadratic Bézier curve: control point, end point.
+    QuadTo(Point, Point),
+    /// A cubic Bézier curve: two control points, end point.
+    CurveTo(Point, Point, Point),
+    /// Closes the contour with a straight line to its start.
+    Close,
 }

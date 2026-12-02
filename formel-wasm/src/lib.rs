@@ -279,6 +279,7 @@ impl MathRenderer {
             font_size: self.font.units_per_em() as f32,
             math_style: formel::host::MathStyle::Compact,
             font_features: self.font_features,
+            ..Default::default()
         }
     }
 

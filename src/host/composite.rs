@@ -33,6 +33,8 @@ use super::font::{
     CornerPosition, Extents, FontFeatures, GlyphCode, MathConstant, MathFont, MathGlyph,
     ShapeOptions, SizeVariants, Vector,
 };
+use super::geometry::Point;
+use super::output::PathCommand;
 
 /// A set of Unicode codepoints, as the `unicode-range` descriptor of CSS. Ranges may overlap.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -472,6 +474,28 @@ impl<F: MathFont> MathFont for CompositeFont<F> {
                 .font
                 .math_kerning(decoded.glyph, corner, unscaled(correction_height, s)),
             s,
+        )
+    }
+
+    fn glyph_outline(&self, glyph: GlyphCode) -> Option<Vec<PathCommand>> {
+        let decoded = self.decode_glyph(glyph)?;
+        let s = self.faces[decoded.face].scale as f32;
+        let scale = |p: Point| Point::new(p.x * s, p.y * s);
+        Some(
+            decoded
+                .font
+                .glyph_outline(decoded.glyph)?
+                .into_iter()
+                .map(|command| match command {
+                    PathCommand::MoveTo(p) => PathCommand::MoveTo(scale(p)),
+                    PathCommand::LineTo(p) => PathCommand::LineTo(scale(p)),
+                    PathCommand::QuadTo(a, b) => PathCommand::QuadTo(scale(a), scale(b)),
+                    PathCommand::CurveTo(a, b, c) => {
+                        PathCommand::CurveTo(scale(a), scale(b), scale(c))
+                    }
+                    PathCommand::Close => PathCommand::Close,
+                })
+                .collect(),
         )
     }
 }

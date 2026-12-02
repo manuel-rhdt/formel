@@ -77,6 +77,10 @@ pub(crate) struct LBox<Id> {
     pub phantom: bool,
     /// Whether the rendered character uses TeX's top accent placement.
     pub tex_top_accent: bool,
+    /// The group of boxes whose outlines are to be merged into one if the host asks for it (see
+    /// [`Engine::new_join`](super::Engine::new_join)): the parts of a glyph assembly, the surd of a
+    /// radical and its bar. The boxes of a group are in the same node.
+    pub join: Option<u32>,
 }
 
 impl<Id: Copy> LBox<Id> {
@@ -89,7 +93,14 @@ impl<Id: Copy> LBox<Id> {
             margin: Edges::default(),
             phantom: false,
             tex_top_accent: false,
+            join: None,
         }
+    }
+
+    /// This box, as a member of the group `join` of boxes whose outlines are to be merged.
+    pub fn joined(mut self, join: u32) -> Self {
+        self.join = Some(join);
+        self
     }
 
     pub fn empty(advance: f32, ascent: f32, descent: f32) -> Self {

@@ -20,7 +20,6 @@ use std::sync::Arc;
 use harfrust::{Buffer, Direction, Feature, Script, ShapeOptions as HbOptions, ShaperFont};
 use read_fonts::TableProvider;
 use read_fonts::model::Font;
-#[cfg(feature = "svg")]
 use read_fonts::model::glyph::outline::{DrawMemory, DrawOptions, PathSink};
 use read_fonts::tables::gsub::{AlternateSubst, SingleSubst, SubstitutionSubtables};
 use read_fonts::tables::math::{
@@ -29,8 +28,8 @@ use read_fonts::tables::math::{
 use read_fonts::types::{GlyphId, Tag};
 
 use crate::host::{
-    CornerPosition, Extents, GlyphCode, MathConstant, MathFont, MathGlyph, ShapeOptions,
-    SizeVariants, Vector,
+    CornerPosition, Extents, GlyphCode, MathConstant, MathFont, MathGlyph, PathCommand, Point,
+    ShapeOptions, SizeVariants, Vector,
 };
 
 /// The font bytes, shared with the parsed font.
@@ -546,6 +545,35 @@ impl PathSink for PathBuilder {
     }
 }
 
+/// Collects a glyph outline as commands.
+#[derive(Debug, Default)]
+struct CommandBuilder {
+    commands: Vec<PathCommand>,
+}
+
+impl PathSink for CommandBuilder {
+    fn move_to(&mut self, x: f32, y: f32) {
+        self.commands.push(PathCommand::MoveTo(Point::new(x, y)));
+    }
+    fn line_to(&mut self, x: f32, y: f32) {
+        self.commands.push(PathCommand::LineTo(Point::new(x, y)));
+    }
+    fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
+        self.commands
+            .push(PathCommand::QuadTo(Point::new(cx, cy), Point::new(x, y)));
+    }
+    fn curve_to(&mut self, c1x: f32, c1y: f32, c2x: f32, c2y: f32, x: f32, y: f32) {
+        self.commands.push(PathCommand::CurveTo(
+            Point::new(c1x, c1y),
+            Point::new(c2x, c2y),
+            Point::new(x, y),
+        ));
+    }
+    fn close(&mut self) {
+        self.commands.push(PathCommand::Close);
+    }
+}
+
 /// A part of a glyph assembly.
 #[derive(Debug, Clone, Copy)]
 struct Part {
@@ -674,6 +702,16 @@ impl MathFont for Shaper {
             .and_then(|kerns| kerns.kern(GlyphId::new(glyph), corner))
             .and_then(|kern| kern.kerning(correction_height))
             .unwrap_or(0)
+    }
+
+    fn glyph_outline(&self, glyph: GlyphCode) -> Option<Vec<PathCommand>> {
+        let mut builder = CommandBuilder::default();
+        if let Some(outline) = self.font.outline_glyphs().get(GlyphId::new(glyph)) {
+            outline
+                .draw(&DrawOptions::new(), DrawMemory::Scratch, &mut builder)
+                .ok()?;
+        }
+        Some(builder.commands)
     }
 }
 

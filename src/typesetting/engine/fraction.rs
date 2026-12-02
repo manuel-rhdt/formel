@@ -177,6 +177,8 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         // stretch the surd to cover the radicand
         let needed_surd_height = radicand.metrics.height() + vertical_gap + thickness;
         let surd_glyphs = font.font.shape("\u{221A}", options);
+        // the surd and the bar are one shape: with merged outlines they are drawn as one
+        let join = self.new_join();
         let mut surd = match surd_glyphs.first() {
             Some(glyph) if font.font.is_stretchable(glyph.glyph_code, false) => {
                 let parts = font.font.stretch(
@@ -190,6 +192,8 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             _ => LBox::glyphs(font.run_from_shaped(node, surd_glyphs)),
         };
 
+        surd = surd.joined(join);
+
         // Center the radicand vertically in the space the surd leaves.
         let surd_excess_height = surd.metrics.height() - needed_surd_height;
         surd.origin.y =
@@ -197,7 +201,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
 
         radicand.origin.x = surd.origin.x + surd.metrics.advance;
 
-        let mut rule = LBox::rule(radicand.metrics.advance, thickness);
+        let mut rule = LBox::rule(radicand.metrics.advance, thickness).joined(join);
         rule.origin = Point::new(
             surd.origin.x + surd.metrics.advance,
             surd.origin.y - surd.metrics.ascent + thickness / 2.0,
