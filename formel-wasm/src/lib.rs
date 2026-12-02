@@ -129,6 +129,8 @@ pub struct MathRenderer {
     /// before them.
     font: CompositeFont<Rc<Shaper>>,
     font_features: formel::host::FontFeatures,
+    text_layer: bool,
+    show_ink_bounds: bool,
 }
 
 #[wasm_bindgen]
@@ -143,6 +145,8 @@ impl MathRenderer {
             added: Vec::new(),
             font,
             font_features: Default::default(),
+            text_layer: true,
+            show_ink_bounds: false,
         })
     }
 
@@ -195,6 +199,18 @@ impl MathRenderer {
                 .ok_or_else(|| JsError::new("invalid font-feature-settings value"))?
         };
         Ok(())
+    }
+
+    /// Turns the transparent text layer on or off for all following renders (on by default). The
+    /// layer is one invisible `<text>` per token laid over the drawn glyphs, which makes a
+    /// formula selectable and copyable and keeps its text in printed PDFs.
+    pub fn set_text_layer(&mut self, on: bool) {
+        self.text_layer = on;
+    }
+
+    /// Fills the box of every token in all following renders, for debugging the layout.
+    pub fn set_show_ink_bounds(&mut self, on: bool) {
+        self.show_ink_bounds = on;
     }
 
     /// The font's design units per em. The SVG is sized in these units.
@@ -312,7 +328,10 @@ impl MathRenderer {
     fn inline(&self) -> svg_renderer::Inline<'static> {
         use formel::host::MathFont;
 
-        svg_renderer::Inline::new(self.font.units_per_em() as f32)
+        svg_renderer::Inline {
+            text_layer: self.text_layer,
+            ..svg_renderer::Inline::new(self.font.units_per_em() as f32)
+        }
     }
 
     fn inline_svg(
@@ -343,6 +362,8 @@ impl MathRenderer {
         let units_per_em = self.font.units_per_em() as f32;
         let flags = svg_renderer::Flags {
             show_logical_bounds: debug,
+            show_ink_bounds: self.show_ink_bounds,
+            text_layer: self.text_layer,
             // the layout is in font units here (font_size = units_per_em), so an em is that
             margin: svg_renderer::DEFAULT_MARGIN_EM * units_per_em,
             font_size: Some(units_per_em),
@@ -440,6 +461,25 @@ mod tests {
     pub(super) fn renderer() -> MathRenderer {
         MathRenderer::new(include_bytes!("../../tests/testfiles/latinmodern-math.otf"))
             .unwrap_or_else(|_| panic!("test font must load"))
+    }
+
+    #[test]
+    fn text_layer_can_be_turned_off() {
+        let mathml = "<math><mi>x</mi><mo>+</mo><mn>1</mn></math>";
+        let mut r = renderer();
+        for svg in [
+            r.render_svg(mathml).ok().unwrap(),
+            r.render_inline(mathml).ok().unwrap(),
+        ] {
+            assert!(svg.contains("<text"), "on by default: {svg}");
+        }
+        r.set_text_layer(false);
+        for svg in [
+            r.render_svg(mathml).ok().unwrap(),
+            r.render_inline(mathml).ok().unwrap(),
+        ] {
+            assert!(!svg.contains("<text"), "{svg}");
+        }
     }
 
     #[test]

@@ -109,6 +109,10 @@ content added after startup, call `formel.renderAll()` after inserting it into t
 Formulas show dimmed source while the renderer loads. Set `data-placeholder="skeleton"` to show a
 placeholder instead, or `data-css="false"` to supply your own styles for `.formel-pending`.
 
+Each formula carries an invisible text layer, so it can be selected, copied and found, and its text
+stays in printed PDFs. Set `data-text-layer="false"` to leave it out, or call
+`renderer.set_text_layer(false)` when using `MathRenderer` directly.
+
 #### Choose a math font
 
 If you omit `data-font`, Formel fetches the official STIX Two Math v2.13 font via jsDelivr.

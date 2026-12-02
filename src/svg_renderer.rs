@@ -250,6 +250,8 @@ pub struct Inline<'a> {
     /// from assistive technology (which reads the SVG's title instead). The markup goes in as it
     /// is, so it has to be a trusted `<math>` element.
     pub source: Option<&'a str>,
+    /// Overlay the tokens with transparent text, as [`Flags::text_layer`] does. On by default.
+    pub text_layer: bool,
 }
 
 impl Inline<'static> {
@@ -260,6 +262,7 @@ impl Inline<'static> {
             color: "currentColor",
             display: false,
             source: None,
+            text_layer: true,
         }
     }
 }
@@ -293,6 +296,7 @@ pub fn render_inline_to_string<F: GlyphOutlines + ?Sized>(
 ) -> String {
     let flags = Flags {
         font_size: Some(inline.font_size),
+        text_layer: inline.text_layer,
         fit: Fit::Box,
         ..Default::default()
     };
