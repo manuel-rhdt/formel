@@ -48,4 +48,16 @@ for eq in docs/equations/*.xml; do
     sed 's/"black"/"#e6edf3"/g' "$tmp/out.svg" > "docs/img/$name-$font-dark.svg"
   done
 done
+
+# The feature overview shows one example per feature, in New Computer Modern Math.
+if [[ -f ${FONTS[newcm]} && ( -z $ONLY || $ONLY == newcm ) ]]; then
+  for eq in docs/features/*.xml; do
+    name=$(basename "$eq" .xml)
+    "$MATHIMG" -f "${FONTS[newcm]}" "$eq" "$tmp/out.svg"
+    sed 's/"black"/"#1f2328"/g' "$tmp/out.svg" > "docs/img/feature-$name-light.svg"
+    sed 's/"black"/"#e6edf3"/g' "$tmp/out.svg" > "docs/img/feature-$name-dark.svg"
+  done
+else
+  echo "skipping docs/features: ${FONTS[newcm]} not found" >&2
+fi
 rm -r "$tmp"

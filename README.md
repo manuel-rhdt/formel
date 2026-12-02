@@ -18,6 +18,22 @@ compiled to WebAssembly, resulting in a **small WebAssembly bundle of ~1 MB**.
 The playground and the wasm package use [_math-core_](https://github.com/tmke8/math-core), a small Rust LaTeX-to-MathML 
 converter to handle a subset of latex syntax.
 
+## Contents
+
+- [JavaScript](#javascript)
+- [Rust](#rust)
+- [Supported features](#supported-features)
+- [Gallery](#gallery)
+  - [Fractions, radicals & continued fractions](#fractions-radicals--continued-fractions)
+  - [Big operators with limits, integrals](#big-operators-with-limits-integrals)
+  - [Stretchy operators & bold vectors](#stretchy-operators--bold-vectors)
+  - [Tables, stretchy delimiters & cases](#tables-stretchy-delimiters--cases)
+  - [Fractions, brackets, accents](#fractions-brackets-accents)
+  - [Prescripts (`mmultiscripts`)](#prescripts-mmultiscripts)
+- [Stylistic sets and font features](#stylistic-sets-and-font-features)
+- [Mixed fonts](#mixed-fonts)
+- [License](#license)
+
 ## JavaScript
 
 ```sh
@@ -80,6 +96,27 @@ by your stylesheet.
 Without optional features, `formel` exposes `formel::host` so you can embed math layout into your own
 text or CSS engine and draw the positioned glyphs yourself. See [docs.rs/formel](https://docs.rs/formel)
 and [`examples/render_svg.rs`](examples/render_svg.rs).
+
+## Supported features
+
+*formel* implements the MathML Core layout model, plus the parts of MathML 4 a print renderer
+needs (`mfenced`) and the MathML 3 features Core dropped (`menclose` notations, `semantics`).
+All examples below are MathML, rendered with New Computer Modern Math.
+
+<table>
+<tr><td width="210" valign="middle"><b>Scripts</b><br><sub>Sub- and superscripts, with TeX's italic correction.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-scripts-dark.svg"><img alt="scripts example" src="docs/img/feature-scripts-light.svg" height="90"></picture></td></tr>
+<tr><td width="210" valign="middle"><b>Fractions</b><br><sub>Display and compact styles, barless fractions.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-fractions-dark.svg"><img alt="fractions example" src="docs/img/feature-fractions-light.svg" height="90"></picture></td></tr>
+<tr><td width="210" valign="middle"><b>Radicals</b><br><sub>Square roots and indexed roots, stretched to fit.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-radicals-dark.svg"><img alt="radicals example" src="docs/img/feature-radicals-light.svg" height="71"></picture></td></tr>
+<tr><td width="210" valign="middle"><b>Big operators</b><br><sub>Display-size operators with limits above and below.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-big-operators-dark.svg"><img alt="big operators example" src="docs/img/feature-big-operators-light.svg" height="90"></picture></td></tr>
+<tr><td width="210" valign="middle"><b>Delimiters</b><br><sub>Fences grown from the font's variants and assemblies.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-delimiters-dark.svg"><img alt="delimiters example" src="docs/img/feature-delimiters-light.svg" height="85"></picture></td></tr>
+<tr><td width="210" valign="middle"><b>Accents</b><br><sub>TeX's accent rules, including stretchy ones.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-accents-dark.svg"><img alt="accents example" src="docs/img/feature-accents-light.svg" height="72"></picture></td></tr>
+<tr><td width="210" valign="middle"><b>Tables</b><br><sub>Matrices, aligned columns, spans, labelled rows.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-tables-dark.svg"><img alt="tables example" src="docs/img/feature-tables-light.svg" height="90"></picture></td></tr>
+<tr><td width="210" valign="middle"><b>Prescripts</b><br><sub><code>mmultiscripts</code>: scripts on all four corners.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-prescripts-dark.svg"><img alt="prescripts example" src="docs/img/feature-prescripts-light.svg" height="90"></picture></td></tr>
+<tr><td width="210" valign="middle"><b>Math variants</b><br><sub>Bold, double-struck, script, fraktur, sans-serif.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-variants-dark.svg"><img alt="math variants example" src="docs/img/feature-variants-light.svg" height="59"></picture></td></tr>
+<tr><td width="210" valign="middle"><b>Spacing</b><br><sub>Operator-dictionary spacing and function application.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-spacing-dark.svg"><img alt="spacing example" src="docs/img/feature-spacing-light.svg" height="90"></picture></td></tr>
+<tr><td width="210" valign="middle"><b>Enclosures</b><br><sub><code>menclose</code>: boxes, strikes, long division.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-menclose-dark.svg"><img alt="enclosures example" src="docs/img/feature-menclose-light.svg" height="79"></picture></td></tr>
+<tr><td width="210" valign="middle"><b>Text</b><br><sub><code>mtext</code> set in the surrounding upright font.</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-text-dark.svg"><img alt="text example" src="docs/img/feature-text-light.svg" height="90"></picture></td></tr>
+</table>
 
 ## Gallery
 

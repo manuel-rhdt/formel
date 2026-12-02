@@ -1,0 +1,11 @@
+<math display="block">
+  <mrow><mo>|</mo><mi>x</mi><mo>|</mo></mrow><mo>=</mo>
+  <mrow><mo>{</mo>
+    <mtable columnalign="left">
+      <mtr><mtd><mi>x</mi><mtext>&#xA0;if&#xA0;</mtext><mi>x</mi><mo>&ge;</mo><mn>0</mn></mtd></mtr>
+      <mtr><mtd><mo>&minus;</mo><mi>x</mi><mtext>&#xA0;otherwise</mtext></mtd></mtr>
+    </mtable>
+  <mo>}</mo></mrow>
+  <mo>,</mo><mspace width="1em"/>
+  <msub><mi>P</mi><mrow><mtext>total</mtext></mrow></msub>
+</math>

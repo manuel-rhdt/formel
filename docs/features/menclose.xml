@@ -1,0 +1,7 @@
+<math display="block">
+  <menclose notation="box"><mrow><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></mrow></menclose>
+  <mo>,</mo><mspace width="1em"/>
+  <menclose notation="updiagonalstrike"><mi>x</mi><mo>+</mo><mi>y</mi></menclose>
+  <mo>,</mo><mspace width="1em"/>
+  <menclose notation="longdiv"><mn>1234</mn></menclose>
+</math>

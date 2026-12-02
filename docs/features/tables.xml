@@ -1,0 +1,16 @@
+<math display="block">
+  <mi>A</mi><mo>=</mo>
+  <mrow><mo>(</mo>
+    <mtable>
+      <mtr><mtd><msub><mi>a</mi><mn>11</mn></msub></mtd><mtd><msub><mi>a</mi><mn>12</mn></msub></mtd></mtr>
+      <mtr><mtd><msub><mi>a</mi><mn>21</mn></msub></mtd><mtd><msub><mi>a</mi><mn>22</mn></msub></mtd></mtr>
+    </mtable>
+  <mo>)</mo></mrow>
+  <mo>,</mo><mspace width="1em"/>
+  <mrow><mo>{</mo>
+    <mtable columnalign="left">
+      <mtr><mtd><mi>x</mi><mo>=</mo><mn>1</mn></mtd></mtr>
+      <mtr><mtd><mi>y</mi><mo>=</mo><mn>2</mn></mtd></mtr>
+    </mtable>
+  <mo>}</mo></mrow>
+</math>

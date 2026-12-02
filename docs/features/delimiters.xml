@@ -1,0 +1,11 @@
+<math display="block">
+  <mrow><mo>(</mo><mfrac><mi>a</mi><mi>b</mi></mfrac><mo>)</mo></mrow>
+  <mo>,</mo><mspace width="1em"/>
+  <mrow><mo>[</mo><mfrac><mi>a</mi><mi>b</mi></mfrac><mo>]</mo></mrow>
+  <mo>,</mo><mspace width="1em"/>
+  <mrow><mo>{</mo><mfrac><mi>a</mi><mi>b</mi></mfrac><mo>}</mo></mrow>
+  <mo>,</mo><mspace width="1em"/>
+  <mrow><mo>&lang;</mo><mfrac><mi>a</mi><mi>b</mi></mfrac><mo>&rang;</mo></mrow>
+  <mo>,</mo><mspace width="1em"/>
+  <mrow><mo>|</mo><mfrac><mi>a</mi><mi>b</mi></mfrac><mo>|</mo></mrow>
+</math>
