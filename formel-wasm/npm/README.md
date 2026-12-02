@@ -1,18 +1,16 @@
 # @manuel-rhdt/formel-wasm
 
-Typeset MathML and LaTeX to SVG in the browser with any OpenType **MATH** font, using the layout
-engine of [formel](https://github.com/manuel-rhdt/formel). It implements the OpenType MATH
-specification and [MathML Core](https://www.w3.org/TR/mathml-core/): script and fraction placement,
-stretchy operators, radicals, tables, accents, italic corrections, and math kerning.
+> [!TIP]
+> See [below](#formel-as-a-replacement-for-mathjax) for how formel can be set up as a replacement for MathJax, instead of loading a npm package.
+
+Typeset MathML and LaTeX to SVG in the browser with any OpenType **MATH** font, using formel.
 
 The package uses [math-core](https://github.com/tmke8/math-core) for LaTeX-to-MathML conversion and Formel for mathematical layout and rendering.
 
 MathJax and KaTeX are self-contained JavaScript typesetters: they position glyphs from their own
 bundled fonts and leave the rest of the layout to the browser. Here the layout is computed in
-WebAssembly from the OpenType MATH font **you** load, under the MathML Core rules, aiming to match
-what LuaTeX or XeTeX produce with that same font. The output is an SVG with fixed glyph positions,
-and any OpenType MATH font works so formulas can match the surrounding text. Because of that, **you
-supply the font**.
+WebAssembly directly using a OpenType MATH font file, aiming to match
+what LuaTeX or XeTeX produce with that same font. The output is an SVG with fixed glyph positions.
 
 ## Install
 
