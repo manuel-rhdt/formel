@@ -1,13 +1,60 @@
 <math display="block">
-  <mover><mi>x</mi><mo>^</mo></mover>
-  <mo>,</mo><mspace width="1em"/>
-  <mover><mi>x</mi><mo>&macr;</mo></mover>
-  <mo>,</mo><mspace width="1em"/>
-  <mover><mi>v</mi><mo>&#x20D7;</mo></mover>
-  <mo>,</mo><mspace width="1em"/>
-  <mover><mrow><mi>A</mi><mi>B</mi><mi>C</mi></mrow><mo>&#x23DC;</mo></mover>
-  <mo>,</mo><mspace width="1em"/>
-  <mover><munder><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mo>&#x23DF;</mo></munder><mi>n</mi></mover>
-  <mo>,</mo><mspace width="1em"/>
-  <munder><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mo>&#x23DF;</mo></munder>
+  <mrow>
+    <mover>
+      <mi>x</mi>
+      <mo stretchy="false" class="chr-sml wbk-sml-acc" style="math-depth:0;">ˆ</mo>
+    </mover>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mover>
+      <mi>x</mi>
+      <mo stretchy="false" class="chr-sml wbk-sml-acc" style="math-depth:0;">‾</mo>
+    </mover>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mover>
+      <mi>v</mi>
+      <mo stretchy="false" class="tml-vec chr-sml wbk-sml-vec">→</mo>
+    </mover>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mover>
+      <mrow>
+        <mi>A</mi>
+        <mi>B</mi>
+        <mi>C</mi>
+      </mrow>
+      <mo stretchy="true" class="tml-hat-4" style="math-depth:0;">ˆ</mo>
+    </mover>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mrow>
+      <mover>
+        <mover>
+          <mrow>
+            <mi>a</mi>
+            <mo>+</mo>
+            <mi>b</mi>
+          </mrow>
+          <mo stretchy="true" style="math-depth:0;">⏞</mo>
+        </mover>
+        <mi>n</mi>
+      </mover>
+    </mrow>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mrow>
+      <munder>
+        <munder>
+          <mrow>
+            <mi>a</mi>
+            <mo>+</mo>
+            <mi>b</mi>
+          </mrow>
+          <mo stretchy="true" style="math-depth:0;">⏟</mo>
+        </munder>
+        <mi>m</mi>
+      </munder>
+    </mrow>
+  </mrow>
 </math>

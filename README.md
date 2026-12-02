@@ -23,6 +23,7 @@ converter to handle a subset of latex syntax.
 - [JavaScript](#javascript)
 - [Rust](#rust)
 - [Supported features](#supported-features)
+  - [mi](#mi)
   - [msub, msup, msubsup](#msub-msup-msubsup)
   - [mfrac](#mfrac)
   - [msqrt, mroot](#msqrt-mroot)
@@ -31,9 +32,7 @@ converter to handle a subset of latex syntax.
   - [mover, munder](#mover-munder)
   - [mtable](#mtable)
   - [mmultiscripts](#mmultiscripts)
-  - [mathvariant](#mathvariant)
   - [menclose](#menclose)
-  - [mtext](#mtext)
 - [Gallery](#gallery)
   - [Fractions, radicals & continued fractions](#fractions-radicals--continued-fractions)
   - [Big operators with limits, integrals](#big-operators-with-limits-integrals)
@@ -112,7 +111,42 @@ and [`examples/render_svg.rs`](examples/render_svg.rs).
 
 *formel* implements the MathML Core layout model, plus the parts of MathML 4 a print renderer
 needs (`mfenced`) and the MathML 3 features Core dropped (`menclose` notations, `semantics`).
-All examples below are MathML, rendered with New Computer Modern Math.
+All examples below are MathML generated from LaTeX with [Temml](https://temml.org), rendered
+with New Computer Modern Math.
+
+### `mi`
+
+Letters from the math alphanumeric blocks: bold, double-struck, script, fraktur, sans-serif, bold-italic.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-variants-dark.svg"><img alt="variants example" src="docs/img/feature-variants-light.svg" height="63"></picture>
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <mrow>
+    <mi>𝐯</mi>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mi>ℝ</mi>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mi class="mathcal">ℒ</mi>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mi>𝔤</mi>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mi>𝖠</mi>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mi>𝜶</mi>
+  </mrow>
+</math>
+```
+
+</details>
 
 ### `msub, msup, msubsup`
 
@@ -125,15 +159,67 @@ Sub- and superscripts, with TeX's italic correction on the base.
 
 ```xml
 <math display="block">
-  <msubsup><mi>x</mi><mi>i</mi><mn>2</mn></msubsup><mo>+</mo>
-  <msup><mi>f</mi><mo>&prime;</mo></msup><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow>
-  <mo>+</mo>
-  <msub><mi>T</mi><mi>&mu;&nu;</mi></msub>
-  <mo>,</mo><mspace width="1em"/>
-  <msup><mi>e</mi><mrow><mo>&minus;</mo><mi>x</mi></mrow></msup>
-  <mo>=</mo>
-  <munderover><mo>&sum;</mo><mrow><mi>k</mi><mo>=</mo><mn>0</mn></mrow><mi>&infin;</mi></munderover>
-  <mfrac><msup><mrow><mo>(</mo><mo>&minus;</mo><mi>x</mi><mo>)</mo></mrow><mi>k</mi></msup><mrow><mi>k</mi><mo>!</mo></mrow></mfrac>
+  <mrow>
+    <msubsup>
+      <mi>x</mi>
+      <mi>i</mi>
+      <mn class="tml-sml-pad">2</mn>
+    </msubsup>
+    <mo>+</mo>
+    <msup>
+      <mi>f</mi>
+      <mo lspace="0em" rspace="0em" class="tml-prime tml-lrg-pad">′</mo>
+    </msup>
+    <mrow>
+      <mo fence="true" form="prefix" stretchy="false">(</mo>
+      <mi>x</mi>
+      <mo fence="true" form="postfix" stretchy="false">)</mo>
+    </mrow>
+    <mo>+</mo>
+    <msub>
+      <mi>T</mi>
+      <mrow>
+        <mi>μ</mi>
+        <mi>ν</mi>
+      </mrow>
+    </msub>
+    <mo separator="true">,</mo>
+    <mspace width="2em"></mspace>
+    <msup>
+      <mi>e</mi>
+      <mrow class="tml-sml-pad">
+        <mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo>
+        <mi>x</mi>
+      </mrow>
+    </msup>
+    <mo>=</mo>
+    <mrow>
+      <munderover>
+        <mo movablelimits="false">∑</mo>
+        <mrow>
+          <mi>k</mi>
+          <mo>=</mo>
+          <mn>0</mn>
+        </mrow>
+        <mi>∞</mi>
+      </munderover>
+    </mrow>
+    <mfrac>
+      <msup>
+        <mrow>
+          <mo fence="true" form="prefix" stretchy="false">(</mo>
+          <mo form="prefix" stretchy="false">−</mo>
+          <mi>x</mi>
+          <mo fence="true" form="postfix" stretchy="false">)</mo>
+        </mrow>
+        <mi>k</mi>
+      </msup>
+      <mrow>
+        <mi>k</mi>
+        <mo form="postfix" stretchy="false" lspace="0em" rspace="0em">!</mo>
+      </mrow>
+    </mfrac>
+  </mrow>
 </math>
 ```
 
@@ -143,22 +229,72 @@ Sub- and superscripts, with TeX's italic correction on the base.
 
 Display and compact styles, barless fractions, nesting.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-fractions-dark.svg"><img alt="fractions example" src="docs/img/feature-fractions-light.svg" height="101"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-fractions-dark.svg"><img alt="fractions example" src="docs/img/feature-fractions-light.svg" height="94"></picture>
 
 <details>
 <summary>MathML source</summary>
 
 ```xml
 <math display="block">
-  <mfrac><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mrow><mi>c</mi><mo>+</mo><mi>d</mi></mrow></mfrac>
-  <mo>,</mo><mspace width="1em"/>
-  <mstyle displaystyle="false"><mfrac><mn>1</mn><mn>2</mn></mfrac></mstyle>
-  <mo>,</mo><mspace width="1em"/>
-  <mfrac linethickness="0"><mi>n</mi><mi>k</mi></mfrac>
-  <mo>,</mo><mspace width="1em"/>
-  <mi>x</mi><mo>=</mo><mfrac><mrow><mo>&minus;</mo><mi>b</mi><mo>&plusmn;</mo>
-    <msqrt><mrow><msup><mi>b</mi><mn>2</mn></msup><mo>&minus;</mo><mn>4</mn><mi>a</mi><mi>c</mi></mrow></msqrt></mrow>
-    <mrow><mn>2</mn><mi>a</mi></mrow></mfrac>
+  <mrow>
+    <mfrac>
+      <mrow>
+        <mi>a</mi>
+        <mo>+</mo>
+        <mi>b</mi>
+      </mrow>
+      <mrow>
+        <mi>c</mi>
+        <mo>+</mo>
+        <mi>d</mi>
+      </mrow>
+    </mfrac>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mstyle displaystyle="false" scriptlevel="0">
+      <mfrac>
+        <mn>1</mn>
+        <mn>2</mn>
+      </mfrac>
+    </mstyle>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mrow>
+      <mo fence="true">(</mo>
+      <mfrac linethickness="0px">
+        <mi>n</mi>
+        <mi>k</mi>
+      </mfrac>
+      <mo fence="true">)</mo>
+    </mrow>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mi>x</mi>
+    <mo>=</mo>
+    <mfrac>
+      <mrow>
+        <mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo>
+        <mi>b</mi>
+        <mo>±</mo>
+        <msqrt>
+          <mrow>
+            <msup>
+              <mi>b</mi>
+              <mn>2</mn>
+            </msup>
+            <mo>−</mo>
+            <mn>4</mn>
+            <mi>a</mi>
+            <mi>c</mi>
+          </mrow>
+        </msqrt>
+      </mrow>
+      <mrow>
+        <mn>2</mn>
+        <mi>a</mi>
+      </mrow>
+    </mfrac>
+  </mrow>
 </math>
 ```
 
@@ -168,18 +304,58 @@ Display and compact styles, barless fractions, nesting.
 
 Square roots and indexed roots, stretched to their content.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-radicals-dark.svg"><img alt="radicals example" src="docs/img/feature-radicals-light.svg" height="75"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-radicals-dark.svg"><img alt="radicals example" src="docs/img/feature-radicals-light.svg" height="78"></picture>
 
 <details>
 <summary>MathML source</summary>
 
 ```xml
 <math display="block">
-  <msqrt><mi>x</mi></msqrt>
-  <mo>,</mo><mspace width="1em"/>
-  <mroot><mrow><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><msup><mi>y</mi><mn>2</mn></msup></mrow><mn>3</mn></mroot>
-  <mo>,</mo><mspace width="1em"/>
-  <msqrt><mrow><mn>1</mn><mo>+</mo><msqrt><mrow><mn>1</mn><mo>+</mo><msqrt><mrow><mn>1</mn><mo>+</mo><mo>&hellip;</mo></mrow></msqrt></mrow></msqrt></mrow></msqrt>
+  <mrow>
+    <msqrt>
+      <mrow>
+        <mi>x</mi>
+        <mspace width="0pt" height="0.5em"></mspace>
+      </mrow>
+    </msqrt>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mroot>
+      <mrow>
+        <msup>
+          <mi>x</mi>
+          <mn class="tml-sml-pad">2</mn>
+        </msup>
+        <mo>+</mo>
+        <msup>
+          <mi>y</mi>
+          <mn class="tml-sml-pad">2</mn>
+        </msup>
+      </mrow>
+      <mn>3</mn>
+    </mroot>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <msqrt>
+      <mrow>
+        <mn>1</mn>
+        <mo>+</mo>
+        <msqrt>
+          <mrow>
+            <mn>1</mn>
+            <mo>+</mo>
+            <msqrt>
+              <mrow>
+                <mn>1</mn>
+                <mo>+</mo>
+                <mi>⋯</mi>
+              </mrow>
+            </msqrt>
+          </mrow>
+        </msqrt>
+      </mrow>
+    </msqrt>
+  </mrow>
 </math>
 ```
 
@@ -196,13 +372,60 @@ Display-size operators with limits above and below.
 
 ```xml
 <math display="block">
-  <munderover><mo>&prod;</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mi>k</mi>
-  <mo>=</mo><mi>n</mi><mo>!</mo>
-  <mo>,</mo><mspace width="1em"/>
-  <munder><mo>&bigcup;</mo><mrow><mi>i</mi><mo>&isin;</mo><mi>I</mi></mrow></munder><msub><mi>A</mi><mi>i</mi></msub>
-  <mo>,</mo><mspace width="1em"/>
-  <munderover><mo>&sum;</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover>
-  <msub><mi>a</mi><mi>i</mi></msub><msub><mi>b</mi><mi>i</mi></msub>
+  <mrow>
+    <mrow>
+      <munderover>
+        <mo movablelimits="false">∏</mo>
+        <mrow>
+          <mi>k</mi>
+          <mo>=</mo>
+          <mn>1</mn>
+        </mrow>
+        <mi>n</mi>
+      </munderover>
+    </mrow>
+    <mi>k</mi>
+    <mo>=</mo>
+    <mi>n</mi>
+    <mo form="postfix" stretchy="false">!</mo>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mrow>
+      <munder>
+        <mo movablelimits="false">⋃</mo>
+        <mrow>
+          <mi>i</mi>
+          <mo>∈</mo>
+          <mi>I</mi>
+        </mrow>
+      </munder>
+    </mrow>
+    <msub>
+      <mi>A</mi>
+      <mi>i</mi>
+    </msub>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mrow>
+      <munderover>
+        <mo movablelimits="false">∑</mo>
+        <mrow>
+          <mi>i</mi>
+          <mo>=</mo>
+          <mn>1</mn>
+        </mrow>
+        <mi>n</mi>
+      </munderover>
+    </mrow>
+    <msub>
+      <mi>a</mi>
+      <mi>i</mi>
+    </msub>
+    <msub>
+      <mi>b</mi>
+      <mi>i</mi>
+    </msub>
+  </mrow>
 </math>
 ```
 
@@ -219,15 +442,56 @@ Fences grown from the font's variants and assemblies.
 
 ```xml
 <math display="block">
-  <mrow><mo>(</mo><mfrac><mi>a</mi><mi>b</mi></mfrac><mo>)</mo></mrow>
-  <mo>,</mo><mspace width="1em"/>
-  <mrow><mo>[</mo><mfrac><mi>a</mi><mi>b</mi></mfrac><mo>]</mo></mrow>
-  <mo>,</mo><mspace width="1em"/>
-  <mrow><mo>{</mo><mfrac><mi>a</mi><mi>b</mi></mfrac><mo>}</mo></mrow>
-  <mo>,</mo><mspace width="1em"/>
-  <mrow><mo>&lang;</mo><mfrac><mi>a</mi><mi>b</mi></mfrac><mo>&rang;</mo></mrow>
-  <mo>,</mo><mspace width="1em"/>
-  <mrow><mo>|</mo><mfrac><mi>a</mi><mi>b</mi></mfrac><mo>|</mo></mrow>
+  <mrow>
+    <mrow>
+      <mo fence="true" form="prefix" stretchy="true">(</mo>
+      <mfrac>
+        <mi>a</mi>
+        <mi>b</mi>
+      </mfrac>
+      <mo fence="true" form="postfix" stretchy="true">)</mo>
+    </mrow>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mrow>
+      <mo fence="true" form="prefix" stretchy="true">[</mo>
+      <mfrac>
+        <mi>a</mi>
+        <mi>b</mi>
+      </mfrac>
+      <mo fence="true" form="postfix" stretchy="true">]</mo>
+    </mrow>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mrow>
+      <mo fence="true" form="prefix" stretchy="true">{</mo>
+      <mfrac>
+        <mi>a</mi>
+        <mi>b</mi>
+      </mfrac>
+      <mo fence="true" form="postfix" stretchy="true">}</mo>
+    </mrow>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mrow>
+      <mo fence="true" form="prefix" stretchy="true">⟨</mo>
+      <mfrac>
+        <mi>a</mi>
+        <mi>b</mi>
+      </mfrac>
+      <mo fence="true" form="postfix" stretchy="true">⟩</mo>
+    </mrow>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mrow>
+      <mo fence="true" form="prefix" stretchy="true">|</mo>
+      <mfrac>
+        <mi>a</mi>
+        <mi>b</mi>
+      </mfrac>
+      <mo fence="true" form="postfix" stretchy="true">|</mo>
+    </mrow>
+  </mrow>
 </math>
 ```
 
@@ -242,12 +506,47 @@ Spacing around and between terms comes from the operator dictionary: `sin x` and
 
 ```xml
 <math display="block">
-  <mtable columnalign="left" rowspacing="0.4em">
+  <mtable>
     <mtr>
-      <mtd><mi>sin</mi><mo>&#x2061;</mo><mi>x</mi><mo>,</mo><mspace width="1em"/><mi>f</mi><mo>&#x2061;</mo><mo>(</mo><mi>x</mi><mo>)</mo></mtd>
+      <mtd class="tml-left" style="padding-left:0pt;padding-right:0pt;">
+        <mrow>
+          <mrow>
+            <mi>sin</mi>
+            <mo>⁡</mo>
+            <mspace width="0.1667em"></mspace>
+          </mrow>
+          <mi>x</mi>
+          <mo separator="true">,</mo>
+          <mspace width="1em"></mspace>
+          <mi>f</mi>
+          <mrow>
+            <mo fence="true" form="prefix" stretchy="false">(</mo>
+            <mi>x</mi>
+            <mo fence="true" form="postfix" stretchy="false">)</mo>
+          </mrow>
+          <mo separator="true">,</mo>
+          <mspace width="1em"></mspace>
+          <mi>a</mi>
+          <mi>b</mi>
+        </mrow>
+      </mtd>
     </mtr>
     <mtr>
-      <mtd><mi>a</mi><mi>b</mi><mo>,</mo><mspace width="1em"/><mi>a</mi><mo>(</mo><mi>b</mi><mo>)</mo><mo>,</mo><mspace width="1em"/><mi>A</mi><mo>&#x2192;</mo><mi>B</mi></mtd>
+      <mtd class="tml-left" style="padding-left:0pt;padding-right:0pt;">
+        <mrow>
+          <mi>a</mi>
+          <mrow>
+            <mo fence="true" form="prefix" stretchy="false">(</mo>
+            <mi>b</mi>
+            <mo fence="true" form="postfix" stretchy="false">)</mo>
+          </mrow>
+          <mo separator="true">,</mo>
+          <mspace width="1em"></mspace>
+          <mi>A</mi>
+          <mo>→</mo>
+          <mi>B</mi>
+        </mrow>
+      </mtd>
     </mtr>
   </mtable>
 </math>
@@ -259,24 +558,71 @@ Spacing around and between terms comes from the operator dictionary: `sin x` and
 
 TeX's accent rules, including stretchy accents that span their base.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-accents-dark.svg"><img alt="accents example" src="docs/img/feature-accents-light.svg" height="76"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-accents-dark.svg"><img alt="accents example" src="docs/img/feature-accents-light.svg" height="110"></picture>
 
 <details>
 <summary>MathML source</summary>
 
 ```xml
 <math display="block">
-  <mover><mi>x</mi><mo>^</mo></mover>
-  <mo>,</mo><mspace width="1em"/>
-  <mover><mi>x</mi><mo>&macr;</mo></mover>
-  <mo>,</mo><mspace width="1em"/>
-  <mover><mi>v</mi><mo>&#x20D7;</mo></mover>
-  <mo>,</mo><mspace width="1em"/>
-  <mover><mrow><mi>A</mi><mi>B</mi><mi>C</mi></mrow><mo>&#x23DC;</mo></mover>
-  <mo>,</mo><mspace width="1em"/>
-  <mover><munder><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mo>&#x23DF;</mo></munder><mi>n</mi></mover>
-  <mo>,</mo><mspace width="1em"/>
-  <munder><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mo>&#x23DF;</mo></munder>
+  <mrow>
+    <mover>
+      <mi>x</mi>
+      <mo stretchy="false" class="chr-sml wbk-sml-acc" style="math-depth:0;">ˆ</mo>
+    </mover>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mover>
+      <mi>x</mi>
+      <mo stretchy="false" class="chr-sml wbk-sml-acc" style="math-depth:0;">‾</mo>
+    </mover>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mover>
+      <mi>v</mi>
+      <mo stretchy="false" class="tml-vec chr-sml wbk-sml-vec">→</mo>
+    </mover>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mover>
+      <mrow>
+        <mi>A</mi>
+        <mi>B</mi>
+        <mi>C</mi>
+      </mrow>
+      <mo stretchy="true" class="tml-hat-4" style="math-depth:0;">ˆ</mo>
+    </mover>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mrow>
+      <mover>
+        <mover>
+          <mrow>
+            <mi>a</mi>
+            <mo>+</mo>
+            <mi>b</mi>
+          </mrow>
+          <mo stretchy="true" style="math-depth:0;">⏞</mo>
+        </mover>
+        <mi>n</mi>
+      </mover>
+    </mrow>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mrow>
+      <munder>
+        <munder>
+          <mrow>
+            <mi>a</mi>
+            <mo>+</mo>
+            <mi>b</mi>
+          </mrow>
+          <mo stretchy="true" style="math-depth:0;">⏟</mo>
+        </munder>
+        <mi>m</mi>
+      </munder>
+    </mrow>
+  </mrow>
 </math>
 ```
 
@@ -284,7 +630,7 @@ TeX's accent rules, including stretchy accents that span their base.
 
 ### `mtable`
 
-Matrices, aligned columns, column and row spans, labelled rows.
+Matrices and cases, with aligned columns.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-tables-dark.svg"><img alt="tables example" src="docs/img/feature-tables-light.svg" height="110"></picture>
 
@@ -293,20 +639,70 @@ Matrices, aligned columns, column and row spans, labelled rows.
 
 ```xml
 <math display="block">
-  <mi>A</mi><mo>=</mo>
-  <mrow><mo>(</mo>
-    <mtable>
-      <mtr><mtd><msub><mi>a</mi><mn>11</mn></msub></mtd><mtd><msub><mi>a</mi><mn>12</mn></msub></mtd></mtr>
-      <mtr><mtd><msub><mi>a</mi><mn>21</mn></msub></mtd><mtd><msub><mi>a</mi><mn>22</mn></msub></mtd></mtr>
-    </mtable>
-  <mo>)</mo></mrow>
-  <mo>,</mo><mspace width="1em"/>
-  <mrow><mo>{</mo>
-    <mtable columnalign="left">
-      <mtr><mtd><mi>x</mi><mo>=</mo><mn>1</mn></mtd></mtr>
-      <mtr><mtd><mi>y</mi><mo>=</mo><mn>2</mn></mtd></mtr>
-    </mtable>
-  <mo>}</mo></mrow>
+  <mrow>
+    <mi>A</mi>
+    <mo>=</mo>
+    <mrow>
+      <mo fence="true" form="prefix" stretchy="true">(</mo>
+      <mtable>
+        <mtr>
+          <mtd style="padding-left:0em;padding-right:5.9776pt;">
+            <msub>
+              <mi>a</mi>
+              <mn>11</mn>
+            </msub>
+          </mtd>
+          <mtd style="padding-left:5.9776pt;padding-right:0em;">
+            <msub>
+              <mi>a</mi>
+              <mn>12</mn>
+            </msub>
+          </mtd>
+        </mtr>
+        <mtr>
+          <mtd style="padding-left:0em;padding-right:5.9776pt;">
+            <msub>
+              <mi>a</mi>
+              <mn>21</mn>
+            </msub>
+          </mtd>
+          <mtd style="padding-left:5.9776pt;padding-right:0em;">
+            <msub>
+              <mi>a</mi>
+              <mn>22</mn>
+            </msub>
+          </mtd>
+        </mtr>
+      </mtable>
+      <mo fence="true" form="postfix" stretchy="true">)</mo>
+    </mrow>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mrow>
+      <mo fence="true" form="prefix" stretchy="true">{</mo>
+      <mtable>
+        <mtr>
+          <mtd class="tml-left" style="padding-left:0em;padding-right:0em;">
+            <mrow>
+              <mi>x</mi>
+              <mo>=</mo>
+              <mn>1</mn>
+            </mrow>
+          </mtd>
+        </mtr>
+        <mtr>
+          <mtd class="tml-left" style="padding-left:0em;padding-right:0em;">
+            <mrow>
+              <mi>y</mi>
+              <mo>=</mo>
+              <mn>2</mn>
+            </mrow>
+          </mtd>
+        </mtr>
+      </mtable>
+      <mo fence="true" form="postfix" stretchy="true"></mo>
+    </mrow>
+  </mrow>
 </math>
 ```
 
@@ -323,38 +719,41 @@ Scripts on all four corners of a base.
 
 ```xml
 <math display="block">
-  <mmultiscripts><mi>C</mi><mprescripts/><mn>6</mn><mn>14</mn></mmultiscripts>
-  <mo>,</mo><mspace width="1em"/>
-  <mmultiscripts><mi>X</mi><mi>a</mi><mi>b</mi><none/><mi>c</mi></mmultiscripts>
-  <mo>,</mo><mspace width="1em"/>
-  <mmultiscripts><mi>F</mi><mi>&mu;</mi><mi>&nu;</mi><mprescripts/><mi>&rho;</mi><mi>&sigma;</mi></mmultiscripts>
-</math>
-```
-
-</details>
-
-### `mathvariant`
-
-Bold, double-struck, script, fraktur, sans-serif, bold-italic.
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-variants-dark.svg"><img alt="variants example" src="docs/img/feature-variants-light.svg" height="63"></picture>
-
-<details>
-<summary>MathML source</summary>
-
-```xml
-<math display="block">
-  <mi mathvariant="bold">v</mi>
-  <mo>,</mo><mspace width="1em"/>
-  <mi mathvariant="double-struck">R</mi>
-  <mo>,</mo><mspace width="1em"/>
-  <mi mathvariant="script">L</mi>
-  <mo>,</mo><mspace width="1em"/>
-  <mi mathvariant="fraktur">g</mi>
-  <mo>,</mo><mspace width="1em"/>
-  <mi mathvariant="sans-serif">A</mi>
-  <mo>,</mo><mspace width="1em"/>
-  <mi mathvariant="bold-italic">&alpha;</mi>
+  <mrow>
+    <mmultiscripts>
+      <mrow>
+        <mi mathvariant="normal">C</mi>
+        <mspace></mspace>
+      </mrow>
+      <mprescripts></mprescripts>
+      <mn>6</mn>
+      <mn>14</mn>
+    </mmultiscripts>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mmultiscripts>
+      <mi>F</mi>
+      <mprescripts></mprescripts>
+      <mrow>
+        <mi>μ</mi>
+        <mi>ν</mi>
+      </mrow>
+      <mrow>
+        <mi>ρ</mi>
+        <mi>σ</mi>
+      </mrow>
+    </mmultiscripts>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mmultiscripts>
+      <mo movablelimits="false">∑</mo>
+      <mi>c</mi>
+      <mi>d</mi>
+      <mprescripts></mprescripts>
+      <mi style="text-align: left;">a</mi>
+      <mi style="text-align: left;">b</mi>
+    </mmultiscripts>
+  </mrow>
 </math>
 ```
 
@@ -364,43 +763,42 @@ Bold, double-struck, script, fraktur, sans-serif, bold-italic.
 
 Boxes, strikes and long division.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-menclose-dark.svg"><img alt="menclose example" src="docs/img/feature-menclose-light.svg" height="84"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-menclose-dark.svg"><img alt="menclose example" src="docs/img/feature-menclose-light.svg" height="83"></picture>
 
 <details>
 <summary>MathML source</summary>
 
 ```xml
 <math display="block">
-  <menclose notation="box"><mrow><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></mrow></menclose>
-  <mo>,</mo><mspace width="1em"/>
-  <menclose notation="updiagonalstrike"><mi>x</mi><mo>+</mo><mi>y</mi></menclose>
-  <mo>,</mo><mspace width="1em"/>
-  <menclose notation="longdiv"><mn>1234</mn></menclose>
-</math>
-```
-
-</details>
-
-### `mtext`
-
-Upright text inside a formula.
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-text-dark.svg"><img alt="text example" src="docs/img/feature-text-light.svg" height="110"></picture>
-
-<details>
-<summary>MathML source</summary>
-
-```xml
-<math display="block">
-  <mrow><mo>|</mo><mi>x</mi><mo>|</mo></mrow><mo>=</mo>
-  <mrow><mo>{</mo>
-    <mtable columnalign="left">
-      <mtr><mtd><mi>x</mi><mtext>&#xA0;if&#xA0;</mtext><mi>x</mi><mo>&ge;</mo><mn>0</mn></mtd></mtr>
-      <mtr><mtd><mo>&minus;</mo><mi>x</mi><mtext>&#xA0;otherwise</mtext></mtd></mtr>
-    </mtable>
-  <mo>}</mo></mrow>
-  <mo>,</mo><mspace width="1em"/>
-  <msub><mi>P</mi><mrow><mtext>total</mtext></mrow></msub>
+  <mrow>
+    <menclose notation="box" class="tml-fbox">
+      <mstyle scriptlevel="0" displaystyle="false">
+        <mi>E</mi>
+        <mo>=</mo>
+        <mi>m</mi>
+        <msup>
+          <mi>c</mi>
+          <mn class="tml-sml-pad">2</mn>
+        </msup>
+      </mstyle>
+    </menclose>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <menclose notation="updiagonalstrike">
+      <mrow>
+        <mi>x</mi>
+        <mo>+</mo>
+        <mi>y</mi>
+      </mrow>
+      <mrow class="tml-cancel upstrike"></mrow>
+    </menclose>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <menclose notation="longdiv" class="longdiv-top">
+      <mn>1234</mn>
+      <mrow class="longdiv-arc"></mrow>
+    </menclose>
+  </mrow>
 </math>
 ```
 

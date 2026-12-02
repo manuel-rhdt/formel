@@ -1,9 +1,56 @@
 <math display="block">
-  <munderover><mo>&prod;</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mi>k</mi>
-  <mo>=</mo><mi>n</mi><mo>!</mo>
-  <mo>,</mo><mspace width="1em"/>
-  <munder><mo>&bigcup;</mo><mrow><mi>i</mi><mo>&isin;</mo><mi>I</mi></mrow></munder><msub><mi>A</mi><mi>i</mi></msub>
-  <mo>,</mo><mspace width="1em"/>
-  <munderover><mo>&sum;</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover>
-  <msub><mi>a</mi><mi>i</mi></msub><msub><mi>b</mi><mi>i</mi></msub>
+  <mrow>
+    <mrow>
+      <munderover>
+        <mo movablelimits="false">∏</mo>
+        <mrow>
+          <mi>k</mi>
+          <mo>=</mo>
+          <mn>1</mn>
+        </mrow>
+        <mi>n</mi>
+      </munderover>
+    </mrow>
+    <mi>k</mi>
+    <mo>=</mo>
+    <mi>n</mi>
+    <mo form="postfix" stretchy="false">!</mo>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mrow>
+      <munder>
+        <mo movablelimits="false">⋃</mo>
+        <mrow>
+          <mi>i</mi>
+          <mo>∈</mo>
+          <mi>I</mi>
+        </mrow>
+      </munder>
+    </mrow>
+    <msub>
+      <mi>A</mi>
+      <mi>i</mi>
+    </msub>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mrow>
+      <munderover>
+        <mo movablelimits="false">∑</mo>
+        <mrow>
+          <mi>i</mi>
+          <mo>=</mo>
+          <mn>1</mn>
+        </mrow>
+        <mi>n</mi>
+      </munderover>
+    </mrow>
+    <msub>
+      <mi>a</mi>
+      <mi>i</mi>
+    </msub>
+    <msub>
+      <mi>b</mi>
+      <mi>i</mi>
+    </msub>
+  </mrow>
 </math>

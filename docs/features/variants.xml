@@ -1,13 +1,20 @@
 <math display="block">
-  <mi mathvariant="bold">v</mi>
-  <mo>,</mo><mspace width="1em"/>
-  <mi mathvariant="double-struck">R</mi>
-  <mo>,</mo><mspace width="1em"/>
-  <mi mathvariant="script">L</mi>
-  <mo>,</mo><mspace width="1em"/>
-  <mi mathvariant="fraktur">g</mi>
-  <mo>,</mo><mspace width="1em"/>
-  <mi mathvariant="sans-serif">A</mi>
-  <mo>,</mo><mspace width="1em"/>
-  <mi mathvariant="bold-italic">&alpha;</mi>
+  <mrow>
+    <mi>𝐯</mi>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mi>ℝ</mi>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mi class="mathcal">ℒ</mi>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mi>𝔤</mi>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mi>𝖠</mi>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mi>𝜶</mi>
+  </mrow>
 </math>

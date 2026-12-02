@@ -1,7 +1,47 @@
 <math display="block">
-  <msqrt><mi>x</mi></msqrt>
-  <mo>,</mo><mspace width="1em"/>
-  <mroot><mrow><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><msup><mi>y</mi><mn>2</mn></msup></mrow><mn>3</mn></mroot>
-  <mo>,</mo><mspace width="1em"/>
-  <msqrt><mrow><mn>1</mn><mo>+</mo><msqrt><mrow><mn>1</mn><mo>+</mo><msqrt><mrow><mn>1</mn><mo>+</mo><mo>&hellip;</mo></mrow></msqrt></mrow></msqrt></mrow></msqrt>
+  <mrow>
+    <msqrt>
+      <mrow>
+        <mi>x</mi>
+        <mspace width="0pt" height="0.5em"></mspace>
+      </mrow>
+    </msqrt>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <mroot>
+      <mrow>
+        <msup>
+          <mi>x</mi>
+          <mn class="tml-sml-pad">2</mn>
+        </msup>
+        <mo>+</mo>
+        <msup>
+          <mi>y</mi>
+          <mn class="tml-sml-pad">2</mn>
+        </msup>
+      </mrow>
+      <mn>3</mn>
+    </mroot>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <msqrt>
+      <mrow>
+        <mn>1</mn>
+        <mo>+</mo>
+        <msqrt>
+          <mrow>
+            <mn>1</mn>
+            <mo>+</mo>
+            <msqrt>
+              <mrow>
+                <mn>1</mn>
+                <mo>+</mo>
+                <mi>⋯</mi>
+              </mrow>
+            </msqrt>
+          </mrow>
+        </msqrt>
+      </mrow>
+    </msqrt>
+  </mrow>
 </math>

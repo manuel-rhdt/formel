@@ -1,10 +1,45 @@
 <math display="block">
-  <mtable columnalign="left" rowspacing="0.4em">
+  <mtable>
     <mtr>
-      <mtd><mi>sin</mi><mo>&#x2061;</mo><mi>x</mi><mo>,</mo><mspace width="1em"/><mi>f</mi><mo>&#x2061;</mo><mo>(</mo><mi>x</mi><mo>)</mo></mtd>
+      <mtd class="tml-left" style="padding-left:0pt;padding-right:0pt;">
+        <mrow>
+          <mrow>
+            <mi>sin</mi>
+            <mo>⁡</mo>
+            <mspace width="0.1667em"></mspace>
+          </mrow>
+          <mi>x</mi>
+          <mo separator="true">,</mo>
+          <mspace width="1em"></mspace>
+          <mi>f</mi>
+          <mrow>
+            <mo fence="true" form="prefix" stretchy="false">(</mo>
+            <mi>x</mi>
+            <mo fence="true" form="postfix" stretchy="false">)</mo>
+          </mrow>
+          <mo separator="true">,</mo>
+          <mspace width="1em"></mspace>
+          <mi>a</mi>
+          <mi>b</mi>
+        </mrow>
+      </mtd>
     </mtr>
     <mtr>
-      <mtd><mi>a</mi><mi>b</mi><mo>,</mo><mspace width="1em"/><mi>a</mi><mo>(</mo><mi>b</mi><mo>)</mo><mo>,</mo><mspace width="1em"/><mi>A</mi><mo>&#x2192;</mo><mi>B</mi></mtd>
+      <mtd class="tml-left" style="padding-left:0pt;padding-right:0pt;">
+        <mrow>
+          <mi>a</mi>
+          <mrow>
+            <mo fence="true" form="prefix" stretchy="false">(</mo>
+            <mi>b</mi>
+            <mo fence="true" form="postfix" stretchy="false">)</mo>
+          </mrow>
+          <mo separator="true">,</mo>
+          <mspace width="1em"></mspace>
+          <mi>A</mi>
+          <mo>→</mo>
+          <mi>B</mi>
+        </mrow>
+      </mtd>
     </mtr>
   </mtable>
 </math>
