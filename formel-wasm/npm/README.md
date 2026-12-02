@@ -88,6 +88,13 @@ package version that includes the browser builds.
 <script src="https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@VERSION/formel-auto.min.js"></script>
 ```
 
+> [!WARNING]
+> On a first visit, Formel’s current WebAssembly bundle and math font typically require visitors
+> to download more data than a standard MathJax setup.
+
+> [!NOTE]
+> The larger download is the trade-off for supporting arbitrary OpenType MATH fonts.
+
 Formel typesets the page on load and shares MathJax’s default TeX delimiters. Use `\( … \)` for
 inline math and `\[ … \]` or `$$ … $$` for display math. Add `data-dollar="true"` to also recognize
 inline `$ … $`, or use `data-root` to limit scanning to a CSS selector.
