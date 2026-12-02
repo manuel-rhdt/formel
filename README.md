@@ -19,10 +19,6 @@ compiled to WebAssembly, resulting in a **small WebAssembly bundle of ~1 MB**.
 
 ## JavaScript
 
-For static TeX pages using standard MathJax delimiters and supported commands, the automatic
-browser build can replace the MathJax script tag. See the [one-script setup and compatibility
-notes](formel-wasm/npm/README.md#one-script-setup-for-static-tex-pages).
-
 ```sh
 npm install @manuel-rhdt/formel-wasm
 ```

@@ -78,7 +78,7 @@ Without a bundler, load the ESM bundle from jsDelivr or unpkg:
 import init, { MathRenderer } from "https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@0.1/+esm";
 ```
 
-### One-script setup for static TeX pages
+### formel as a replacement for MathJax
 
 If your MathJax page uses standard delimiters in ordinary page text and TeX commands that Formel
 supports, replace the MathJax script tag with the automatic build. Replace `VERSION` with a published
@@ -88,10 +88,9 @@ package version that includes the browser builds.
 <script src="https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@VERSION/formel-auto.min.js"></script>
 ```
 
-Formel typesets the page on load and fetches STIX Two Math by default. It shares MathJax’s default
-TeX delimiters. Use `\( … \)` for inline math and `\[ … \]` or `$$ … $$` for display math.
-Add `data-dollar="true"` to also recognize inline `$ … $`, `data-font="/fonts/latinmodern-math.otf"`
-to use your own OpenType MATH font, or `data-root` to limit scanning to a CSS selector.
+Formel typesets the page on load and shares MathJax’s default TeX delimiters. Use `\( … \)` for
+inline math and `\[ … \]` or `$$ … $$` for display math. Add `data-dollar="true"` to also recognize
+inline `$ … $`, or use `data-root` to limit scanning to a CSS selector.
 
 Keep each formula and its delimiters in a single text node. The scan skips elements such as `code`,
 `pre`, `script`, and `style`. In handwritten HTML, escape `&`, `<`, and `>` as `&amp;`, `&lt;`,
@@ -102,6 +101,22 @@ content added after startup, call `formel.renderAll()` after inserting it into t
 
 Formulas show dimmed source while the renderer loads. Set `data-placeholder="skeleton"` to show a
 placeholder instead, or `data-css="false"` to supply your own styles for `.formel-pending`.
+
+#### Choose a math font
+
+If you omit `data-font`, Formel fetches STIX Two Math from jsDelivr. To choose another font, set
+`data-font` on the same script tag to a direct URL for an OpenType MATH font (`.otf` or `.ttf`).
+
+- For a font hosted on your site, use `data-font="/fonts/latinmodern-math.otf"`. Relative URLs
+  resolve against the page’s base URL.
+- For a CDN-hosted font, use an absolute URL. The CDN must allow cross-origin fetches from your
+  page (for example, with `Access-Control-Allow-Origin: *`). This example selects TeX Gyre Termes
+  Math from jsDelivr.
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@VERSION/formel-auto.min.js"
+        data-font="https://cdn.jsdelivr.net/gh/manuel-rhdt/formel@master/web/fonts/texgyretermes-math.otf"></script>
+```
 
 ### Manual setup with a classic script
 
