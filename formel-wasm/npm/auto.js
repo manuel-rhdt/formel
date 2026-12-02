@@ -4,7 +4,7 @@
 //     <script src="…/formel-auto.min.js" data-font="…/stixtwo-math.otf"></script>
 //
 // Data attributes:
-//   data-font     URL of an OpenType MATH font (default: Stix Two Math from the repository)
+//   data-font     URL of an OpenType MATH font (default: STIX Two Math v2.13 from jsDelivr)
 //   data-root     CSS selector to search (default: "body")
 //   data-dollar   "true" to also take inline $…$ — off by default, because prose has prices
 //   data-placeholder  "skeleton" shows a grey bar instead of the formula's source while loading
@@ -15,7 +15,7 @@
 import init, { MathRenderer, Rendering, latex_to_mathml, latex_error_range } from "./formel_wasm.js";
 import * as dom from "./dom.js";
 
-const DEFAULT_FONT = "https://cdn.jsdelivr.net/gh/manuel-rhdt/formel@master/web/fonts/stixtwo-math.otf";
+const DEFAULT_FONT = "https://cdn.jsdelivr.net/gh/stipub/stixfonts@v2.13/fonts/static_otf/STIXTwoMath-Regular.otf";
 const SKIP = new Set(["CODE", "PRE", "SCRIPT", "STYLE", "TEXTAREA", "KBD", "SAMP", "SVG", "MATH"]);
 
 /**
@@ -182,7 +182,7 @@ function load(wasmUrl, font) {
  *
  * @param {object} [options]
  * @param {string} [options.wasmUrl] the module's URL; defaults to the file next to this script
- * @param {string} [options.font] the font's URL; defaults to `data-font` or Stix Two Math
+ * @param {string} [options.font] the font's URL; defaults to `data-font` or STIX Two Math v2.13
  */
 formel.init = function (options) {
   formel.pending = formel.pending || load(options && options.wasmUrl, options && options.font);

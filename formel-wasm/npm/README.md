@@ -104,8 +104,11 @@ placeholder instead, or `data-css="false"` to supply your own styles for `.forme
 
 #### Choose a math font
 
-If you omit `data-font`, Formel fetches STIX Two Math from jsDelivr. To choose another font, set
-`data-font` on the same script tag to a direct URL for an OpenType MATH font (`.otf` or `.ttf`).
+If you omit `data-font`, Formel fetches the official STIX Two Math v2.13 font via jsDelivr.
+[Default font file](https://cdn.jsdelivr.net/gh/stipub/stixfonts@v2.13/fonts/static_otf/STIXTwoMath-Regular.otf)
+
+To choose another font, set `data-font` on the same script tag to a direct URL for an OpenType
+MATH font (`.otf` or `.ttf`).
 
 - For a font hosted on your site, use `data-font="/fonts/latinmodern-math.otf"`. Relative URLs
   resolve against the page’s base URL.
