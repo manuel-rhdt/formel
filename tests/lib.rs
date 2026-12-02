@@ -215,6 +215,28 @@ fn table_row_grows_to_fit_tall_content_and_inline_padding() {
     );
 }
 
+/// `malignmark` alignment points line up down a column even though every cell wraps its row in a
+/// padding box and, when the row is shorter than the strut, in a strut box as well.
+#[test]
+fn align_marks_line_up_across_rows() {
+    layout_xml(
+        "<mtable><mtr><mtd><mi>a</mi><maligngroup/><malignmark/><mo>=</mo><mi>b</mi></mtd></mtr>\
+         <mtr><mtd><mi>ccc</mi><maligngroup/><malignmark/><mo>=</mo><mi>b</mi></mtd></mtr></mtable>",
+        |doc, layout| {
+            let marks: Vec<f32> = (0..doc.len())
+                .filter(|&id| doc.node(id).element == MathElement::Malignmark)
+                .map(|id| layout(id).location.x)
+                .collect();
+            assert_eq!(marks.len(), 2, "both alignment marks were laid out");
+            assert!(
+                (marks[0] - marks[1]).abs() < 1e-2,
+                "marks do not line up: {:?}",
+                marks
+            );
+        },
+    );
+}
+
 /// An inline `math-depth` overrides the automatic one (MathML Core 3.1.2), as Temml uses
 /// `math-depth:0` to keep a stretched overscript at the size of the base.
 #[test]

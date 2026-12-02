@@ -529,20 +529,41 @@ struct Group {
     right: f32,
 }
 
-fn has_nested_row<Id>(cell: &LBox<Id>) -> bool {
-    matches!(&cell.content, Content::Boxes(v) if v.len() == 1 && v[0].node.is_none())
+/// The box holding a cell's children: the cell's own box, or the innermost box inside it if the
+/// cell has padding, a border or a margin, or its content was padded out with the row strut —
+/// each of those wraps the row in one more box without a node of its own.
+fn cell_row_mut<Id>(cell: &mut LBox<Id>) -> &mut LBox<Id> {
+    let mut row = cell;
+    while let Content::Boxes(v) = &mut row.content {
+        if v.len() != 1 || v[0].node.is_some() {
+            break;
+        }
+        row = &mut v[0];
+    }
+    row
 }
 
-/// The box holding a cell's children: the cell's own box, or the box inside it if the cell has
-/// padding, a border or a margin.
-fn cell_row_mut<Id>(cell: &mut LBox<Id>) -> &mut LBox<Id> {
-    if !has_nested_row(cell) {
-        return cell;
+/// Sets the advance of the row inside a cell and of every box wrapping it, so that the cell keeps
+/// reporting the width its content now has.
+fn set_cell_advance<Id>(cell: &mut LBox<Id>, advance: f32) {
+    fn recurse<Id>(box_: &mut LBox<Id>, advance: f32) -> f32 {
+        if let Content::Boxes(v) = &mut box_.content
+            && v.len() == 1
+            && v[0].node.is_none()
+        {
+            let old_inner = v[0].metrics.advance;
+            let new_inner = recurse(&mut v[0], advance);
+            let delta = new_inner - old_inner;
+            box_.metrics.advance += delta;
+            box_.metrics.ink_width += delta;
+            return new_inner;
+        }
+        box_.metrics.advance = advance;
+        box_.metrics.ink_left = 0.0;
+        box_.metrics.ink_width = advance;
+        advance
     }
-    match &mut cell.content {
-        Content::Boxes(v) => &mut v[0],
-        _ => unreachable!("checked by has_nested_row"),
-    }
+    recurse(cell, advance);
 }
 
 impl<'t, T: MathLayoutHost> Engine<'t, T> {
@@ -583,9 +604,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             let Some(groups) = groups else { continue };
             let column = &columns[cell.column];
             let total: f32 = column.iter().map(|(left, right)| left + right).sum();
-            let nested = has_nested_row(&cell.lbox);
             let row = cell_row_mut(&mut cell.lbox);
-            let delta = total - row.metrics.advance;
             let Content::Boxes(boxes) = &mut row.content else {
                 continue;
             };
@@ -597,13 +616,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 }
                 slot_start += left + right;
             }
-            row.metrics.advance = total;
-            row.metrics.ink_left = 0.0;
-            row.metrics.ink_width = total;
-            if nested {
-                cell.lbox.metrics.advance += delta;
-                cell.lbox.metrics.ink_width += delta;
-            }
+            set_cell_advance(&mut cell.lbox, total);
         }
     }
 
