@@ -1141,12 +1141,9 @@ call `renderer.set_font_features("'ss03'")`.
 
 ### `alttext`
 
-Every SVG formel writes is named: it carries `role="img"` and a `<title>` with the author's
-`alttext`, or, without one, the formula read aloud in English. The title of this example is
-`e to the power i pi, end exponent plus 1 equals 0`; give the `<math>` element
-`alttext="Euler's identity"` and it becomes `Euler's identity`.
-
-`e^{i\pi} + 1 = 0`
+Support for automatic generation of English `alt` text for equations. The equation below get the alt
+text
+`e to the power i pi, end exponent plus 1 equals 0`.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-alttext-dark.svg"><img alt="Euler's identity" src="docs/img/feature-alttext-light.svg" height="60"></picture>
 
@@ -1176,9 +1173,6 @@ Every SVG formel writes is named: it carries `role="img"` and a `<title>` with t
 ```
 
 </details>
-
-From Rust, `speech::speak_with` takes a lexicon for other languages, and
-`svg_renderer::A11y::NONE` writes no title at all.
 
 ## Gallery
 
