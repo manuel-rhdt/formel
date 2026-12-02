@@ -20,6 +20,8 @@ harfrust = "0.16"
 read-fonts = "0.47"
 bitflags = "2"
 svg = { version = "0.18", optional = true }
+kurbo = { version = "0.13", optional = true }
+linesweeper = { version = "0.5", optional = true }
 
 [dev-dependencies]
 quickcheck = { version = "1", default-features = false }
@@ -33,6 +35,10 @@ name = "render_svg"
 required-features = ["mathml_parser", "svg"]
 
 [[example]]
+name = "render_union"
+required-features = ["mathml_parser", "union"]
+
+[[example]]
 name = "render_corpus"
 required-features = ["mathml_parser", "svg"]
 
@@ -41,6 +47,10 @@ required-features = ["mathml_parser", "svg"]
 mathml_parser = ["quick-xml"]
 # SVG output of laid-out documents (`svg_renderer`)
 svg = ["dep:svg"]
+# Proof of concept: union the outlines that belong together in an SVG (the parts of a stretched
+# glyph assembly, a radical's rule and its surd) into one path with linesweeper
+# (`svg_renderer::render_merged_to_string`)
+union = ["svg", "dep:kurbo", "dep:linesweeper"]
 
 # Size over speed: the module is what the demo downloads. `panic = "abort"` also needs no unwinding
 # tables; `strip` drops the `name` section (keep a debug build if you need symbolised panics).
