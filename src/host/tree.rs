@@ -159,6 +159,17 @@ pub trait MathTree {
     /// The first available math font of `node`'s computed `font-family`.
     fn font(&self, node: Self::NodeId) -> Self::Font;
 
+    /// Whether the glyphs and rules that a node paints and that touch (the parts of a glyph
+    /// assembly, the bar of a radical and its surd) are to be reported as one [`Fragment::Path`]
+    /// instead of separately. It takes the `union` feature of this crate and a font that provides
+    /// [`glyph_outline`](MathFont::glyph_outline); without either nothing is merged. The default is
+    /// `false`.
+    ///
+    /// [`Fragment::Path`]: super::Fragment::Path
+    fn merge_outlines(&self) -> bool {
+        false
+    }
+
     /// The text content of a token element, after CSS `text-transform` (including
     /// `math-auto` italic mapping for single-character `<mi>`) has been applied.
     fn text(&self, node: Self::NodeId) -> Option<Cow<'_, str>>;
@@ -266,6 +277,9 @@ impl<T: MathTree + ?Sized> MathTree for &T {
     }
     fn font(&self, node: Self::NodeId) -> Self::Font {
         (**self).font(node)
+    }
+    fn merge_outlines(&self) -> bool {
+        (**self).merge_outlines()
     }
     fn text(&self, node: Self::NodeId) -> Option<Cow<'_, str>> {
         (**self).text(node)

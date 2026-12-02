@@ -33,7 +33,7 @@ pub use self::font::{
     ShapeOptions, SizeVariants, Vector,
 };
 pub use self::geometry::{Edges, Point, Rect, Size};
-pub use self::output::{ForeignMetrics, Fragment, NodeLayout, PositionedGlyph};
+pub use self::output::{ForeignMetrics, Fragment, NodeLayout, PathCommand, PositionedGlyph};
 pub use self::structure::{
     Accents, MathStructure, TokenText, accents, core_operator, is_space_like, script_is_accent,
     token_text,
@@ -103,6 +103,9 @@ impl<T: MathTree> MathTree for LayoutCollector<T> {
     }
     fn font(&self, node: Self::NodeId) -> Self::Font {
         self.tree.font(node)
+    }
+    fn merge_outlines(&self) -> bool {
+        self.tree.merge_outlines()
     }
     fn text(&self, node: Self::NodeId) -> Option<Cow<'_, str>> {
         self.tree.text(node)

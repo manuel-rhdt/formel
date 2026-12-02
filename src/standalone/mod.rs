@@ -135,6 +135,7 @@ impl MathDocument {
             font,
             styles,
             texts,
+            merge_outlines: options.merge_outlines,
         }
     }
 }
@@ -150,6 +151,14 @@ pub struct StyleOptions {
     /// `font-feature-settings` of the root, e.g. `ss03` for stylistic set 3. Elements can
     /// change it with `style="font-feature-settings: ..."`.
     pub font_features: FontFeatures,
+    /// Report the glyphs and rules of a node that touch as one outline ([`Fragment::Path`]), which
+    /// leaves no seams between the parts of a stretched glyph assembly or between a radical's bar
+    /// and its surd. It takes the `union` feature of this crate and a font that provides
+    /// [`glyph_outline`](MathFont::glyph_outline) (the bundled [`Shaper`](crate::shaper::Shaper)
+    /// does); without either it has no effect. Off by default.
+    ///
+    /// [`Fragment::Path`]: crate::host::Fragment::Path
+    pub merge_outlines: bool,
 }
 
 impl Default for StyleOptions {
@@ -158,6 +167,7 @@ impl Default for StyleOptions {
             font_size: 16.0,
             math_style: MathStyle::Normal,
             font_features: FontFeatures::default(),
+            merge_outlines: false,
         }
     }
 }
@@ -168,6 +178,7 @@ pub struct StyledDocument<'d, F> {
     font: F,
     styles: Vec<MathComputedStyle>,
     texts: Vec<Option<String>>,
+    merge_outlines: bool,
 }
 
 impl<'d, F> StyledDocument<'d, F> {
@@ -204,6 +215,10 @@ impl<'d, F: MathFont + Clone> MathTree for StyledDocument<'d, F> {
 
     fn font(&self, _node: NodeId) -> F {
         self.font.clone()
+    }
+
+    fn merge_outlines(&self) -> bool {
+        self.merge_outlines
     }
 
     fn text(&self, node: NodeId) -> Option<Cow<'_, str>> {

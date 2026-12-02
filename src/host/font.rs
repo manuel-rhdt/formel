@@ -5,6 +5,8 @@ use std::ops::{Add, Sub};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use super::output::PathCommand;
+
 /// An identifier of a glyph inside a font.
 pub type GlyphCode = u32;
 
@@ -387,6 +389,17 @@ pub trait MathFont {
     /// The MATH table kerning of `glyph` at `corner` for the given correction height.
     fn math_kerning(&self, glyph: GlyphCode, corner: CornerPosition, correction_height: i32)
     -> i32;
+
+    /// The outline of a glyph in font units (those of [`units_per_em`](Self::units_per_em)), with
+    /// y pointing up and the origin of the glyph at (0, 0); empty for a glyph without ink. `None`
+    /// if the font cannot tell, which is the default.
+    ///
+    /// The layout asks for outlines only to merge the ones that touch (see
+    /// [`StyleOptions::merge_outlines`](crate::standalone::StyleOptions::merge_outlines)): a font
+    /// that does not provide them gets no merging.
+    fn glyph_outline(&self, _glyph: GlyphCode) -> Option<Vec<PathCommand>> {
+        None
+    }
 }
 
 macro_rules! forward_math_font {
@@ -438,6 +451,9 @@ macro_rules! forward_math_font {
                 correction_height: i32,
             ) -> i32 {
                 (**self).math_kerning(glyph, corner, correction_height)
+            }
+            fn glyph_outline(&self, glyph: GlyphCode) -> Option<Vec<PathCommand>> {
+                (**self).glyph_outline(glyph)
             }
         }
     )*};

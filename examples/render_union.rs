@@ -1,9 +1,9 @@
-//! Renders a MathML file twice with the bundled Latin Modern Math font: glyph by glyph, and with the
-//! outlines that belong together (the parts of a stretched glyph assembly, a radical's bar and its
-//! surd) unioned into one path by linesweeper.
+//! Renders a MathML file twice with the bundled Latin Modern Math font: glyph by glyph, and with
+//! `StyleOptions::merge_outlines`, which has the layout union the outlines that belong together (the
+//! parts of a stretched glyph assembly, a radical's bar and its surd) into one path with linesweeper.
 //!
 //! ```sh
-//! cargo run --example render_union --features mathml_parser,union -- tests/testfiles/root.xml out
+//! cargo run --example render_union --features mathml_parser,svg,union -- tests/testfiles/root.xml out
 //! # writes out.plain.svg and out.merged.svg
 //! ```
 
@@ -27,27 +27,21 @@ fn main() {
 
     let font = Shaper::from_slice(FONT, 0).expect("font has a MATH table");
     let units_per_em = font.units_per_em() as f32;
-    let options = StyleOptions {
-        font_size: units_per_em,
-        ..Default::default()
-    };
-    let typeset = formel::layout(&document, &font, options);
     let flags = Flags {
         margin: svg_renderer::DEFAULT_MARGIN_EM * units_per_em,
         font_size: Some(units_per_em),
         ..Default::default()
     };
-
-    let plain =
-        svg_renderer::render_to_string(&document, &typeset.layouts, &font, units_per_em, flags);
-    let merged = svg_renderer::render_merged_to_string(
-        &document,
-        &typeset.layouts,
-        &font,
-        units_per_em,
-        flags,
-    );
-    std::fs::write(format!("{output}.plain.svg"), &plain).unwrap();
-    std::fs::write(format!("{output}.merged.svg"), &merged).unwrap();
-    eprintln!("plain: {} bytes, merged: {} bytes", plain.len(), merged.len());
+    for (name, merge_outlines) in [("plain", false), ("merged", true)] {
+        let options = StyleOptions {
+            font_size: units_per_em,
+            merge_outlines,
+            ..Default::default()
+        };
+        let typeset = formel::layout(&document, &font, options);
+        let svg =
+            svg_renderer::render_to_string(&document, &typeset.layouts, &font, units_per_em, flags);
+        std::fs::write(format!("{output}.{name}.svg"), &svg).unwrap();
+        eprintln!("{name}: {} bytes", svg.len());
+    }
 }

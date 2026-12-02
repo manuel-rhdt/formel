@@ -5,8 +5,8 @@
 //! - [`mathmlparser`]: the operator dictionary and (with the `mathml_parser` feature) an XML
 //!   parser that produces a [`standalone::MathDocument`].
 //! - `svg_renderer` (feature `svg`): draws a laid-out document as SVG.
-//! - `svg_renderer::render_merged_to_string` (feature `union`, proof of concept): the same, with glyph
-//!   assemblies and a radical's bar and surd unioned into single outlines by `linesweeper`.
+//! - `StyleOptions::merge_outlines` (feature `union`, proof of concept): the layout unions the glyphs and
+//!   rules that touch (glyph assemblies, a radical's bar and surd) into one outline with `linesweeper`.
 //! - [`speech`]: spoken text for screen readers, built from the MathML structure.
 //! - [`shaper`]: [`shaper::Shaper`], a [`host::MathFont`] on the fontations stack (harfrust and read-fonts).
 

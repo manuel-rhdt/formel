@@ -6,6 +6,8 @@ pub(crate) mod fallback;
 mod fraction;
 mod function;
 mod lbox;
+#[cfg(feature = "union")]
+mod merge;
 pub(crate) mod marks;
 mod operator;
 mod row;
@@ -338,6 +340,10 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                     &mut own_fragments,
                     suppress_paint,
                 );
+                #[cfg(feature = "union")]
+                if self.tree.merge_outlines() {
+                    own_fragments = merge::merge_fragments(&self.tree.font(node), own_fragments);
+                }
                 let layout = NodeLayout {
                     location: border_origin - owner_origin,
                     size: Size::new(

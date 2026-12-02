@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::Path as FsPath;
 
-use crate::host::{Fragment, NodeLayout, Point, Rect};
+use crate::host::{Fragment, NodeLayout, PathCommand, Point, Rect};
 use crate::standalone::{MathDocument, NodeId};
 
 use ::svg::Document;
@@ -13,9 +13,6 @@ use std::sync::Arc;
 
 use crate::host::{CompositeFont, GlyphCode, MathFont};
 use crate::shaper::Shaper;
-
-#[cfg(feature = "union")]
-mod union;
 
 /// A font that can draw its glyphs, which is what the renderer needs besides the layout.
 pub trait GlyphOutlines {
@@ -218,35 +215,6 @@ pub fn render_to_string_with<F: GlyphOutlines + ?Sized>(
     build_document(document, layouts, font, units_per_em, flags, a11y, "black").to_string()
 }
 
-/// [`render_to_string`], with the outlines that belong together drawn as one path: the parts of a
-/// stretched glyph assembly (a tall brace or integral) and the overbar of a radical together with its
-/// surd. They are unioned with the sweep line of [`linesweeper`], which leaves no seams between them
-/// and no doubly painted overlaps. Everything else is drawn as by [`render_to_string`].
-///
-/// A proof of concept: it needs the `union` feature, and the merged outlines are in px with the
-/// curves of the font kept, so the SVG is typically larger than the glyph-by-glyph one.
-#[cfg(feature = "union")]
-pub fn render_merged_to_string<F: GlyphOutlines + ?Sized>(
-    document: &MathDocument,
-    layouts: &HashMap<NodeId, NodeLayout>,
-    font: &F,
-    units_per_em: f32,
-    flags: Flags,
-) -> String {
-    let mut svg_document = svg_root(document, layouts, flags, A11y::default(), "img");
-    draw(
-        document,
-        layouts,
-        font,
-        units_per_em,
-        flags,
-        "black",
-        true,
-        &mut svg_document,
-    );
-    svg_document.to_string()
-}
-
 /// How an SVG for inlining into HTML is placed and painted. See [`render_inline_to_string`].
 #[derive(Debug, Clone, Copy)]
 pub struct Inline<'a> {
@@ -319,7 +287,6 @@ pub fn render_inline_to_string<F: GlyphOutlines + ?Sized>(
         units_per_em,
         flags,
         inline.color,
-        false,
         &mut svg,
     );
     if inline.display {
@@ -371,7 +338,6 @@ fn build_document<F: GlyphOutlines + ?Sized>(
         units_per_em,
         flags,
         paint,
-        false,
         &mut svg_document,
     );
     svg_document
@@ -435,7 +401,6 @@ fn draw<F: GlyphOutlines + ?Sized>(
     units_per_em: f32,
     flags: Flags,
     paint: &str,
-    merge: bool,
     svg_document: &mut Document,
 ) {
     let root = document.root().expect("document has a root");
@@ -464,12 +429,7 @@ fn draw<F: GlyphOutlines + ?Sized>(
         }
         logical_group.append(rect(Rectangle::new()));
 
-        let merged = merge_outlines(font, units_per_em, origin, &layout.fragments, merge);
-        for path in &merged.paths {
-            black_group.append(Path::new().set("d", path.as_str()).set("fill-rule", "evenodd"));
-        }
-
-        for (index, fragment) in layout.fragments.iter().enumerate() {
+        for fragment in &layout.fragments {
             match fragment {
                 Fragment::Glyphs {
                     origin: run_origin,
@@ -477,22 +437,23 @@ fn draw<F: GlyphOutlines + ?Sized>(
                     glyphs,
                 } => {
                     let scale = font_size / units_per_em;
-                    for (glyph_index, glyph) in glyphs.iter().enumerate() {
-                        if merged.handled.contains(&(index, glyph_index)) {
-                            continue;
-                        }
+                    for glyph in glyphs {
                         let x = origin.x + run_origin.x + glyph.offset.x;
                         let y = origin.y + run_origin.y + glyph.offset.y;
                         black_group.append(draw_glyph(font, glyph.glyph, x, y, scale));
                     }
                 }
-                Fragment::Rule(_) if merged.handled.contains(&(index, 0)) => {}
                 Fragment::Rule(r) => black_group.append(
                     Rectangle::new()
                         .set("x", origin.x + r.origin.x)
                         .set("y", origin.y + r.origin.y)
                         .set("width", r.size.width)
                         .set("height", r.size.height),
+                ),
+                Fragment::Path(commands) => black_group.append(
+                    Path::new()
+                        .set("d", path_data(commands, origin))
+                        .set("fill-rule", "evenodd"),
                 ),
                 Fragment::Line {
                     start,
@@ -548,42 +509,46 @@ fn draw<F: GlyphOutlines + ?Sized>(
     svg_document.append(black_group);
 }
 
-/// What was drawn as one path instead of glyph by glyph and rule by rule (see
-/// [`render_merged_to_string`]); always empty without the `union` feature.
-#[derive(Debug, Default)]
-struct Merged {
-    /// One `d` attribute (in px, y down, to be filled with the even-odd rule) per merged group.
-    paths: Vec<String>,
-    /// `(fragment, glyph)` of every glyph that is part of a group; a [`Fragment::Rule`] is `(fragment, 0)`.
-    handled: std::collections::HashSet<(usize, usize)>,
-}
-
-/// The groups of touching outlines among `fragments` that are to be drawn as one path.
-#[cfg(feature = "union")]
-fn merge_outlines<F: GlyphOutlines + ?Sized>(
-    font: &F,
-    units_per_em: f32,
-    origin: Point,
-    fragments: &[Fragment],
-    merge: bool,
-) -> Merged {
-    if merge {
-        union::merge_fragments(font, units_per_em, origin, fragments)
-    } else {
-        Merged::default()
+/// SVG path data for an outline of [`Fragment::Path`], moved to `origin` (the node's), with
+/// coordinates rounded to a thousandth of a px.
+fn path_data(commands: &[PathCommand], origin: Point) -> String {
+    use std::fmt::Write;
+    fn xy(out: &mut String, p: Point, origin: Point) {
+        for v in [p.x + origin.x, p.y + origin.y] {
+            let rounded = (v * 1000.0).round() / 1000.0;
+            // `{}` writes the shortest text that reads back to the number, and `-0` for negative zero
+            let _ = write!(out, " {}", if rounded == 0.0 { 0.0 } else { rounded });
+        }
     }
-}
-
-/// Without the `union` feature nothing is merged.
-#[cfg(not(feature = "union"))]
-fn merge_outlines<F: GlyphOutlines + ?Sized>(
-    _: &F,
-    _: f32,
-    _: Point,
-    _: &[Fragment],
-    _: bool,
-) -> Merged {
-    Merged::default()
+    let mut out = String::new();
+    for command in commands {
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        match *command {
+            PathCommand::MoveTo(p) => {
+                out.push('M');
+                xy(&mut out, p, origin);
+            }
+            PathCommand::LineTo(p) => {
+                out.push('L');
+                xy(&mut out, p, origin);
+            }
+            PathCommand::QuadTo(a, b) => {
+                out.push('Q');
+                xy(&mut out, a, origin);
+                xy(&mut out, b, origin);
+            }
+            PathCommand::CurveTo(a, b, c) => {
+                out.push('C');
+                xy(&mut out, a, origin);
+                xy(&mut out, b, origin);
+                xy(&mut out, c, origin);
+            }
+            PathCommand::Close => out.push('Z'),
+        }
+    }
+    out
 }
 
 /// Draws a glyph from the font. Outlines are in font units with y pointing up, so

@@ -1,50 +1,47 @@
-//! Proof of concept: draw what belongs together as one outline.
+//! Merging the outlines that belong together (feature `union`).
 //!
-//! The renderer normally paints every glyph of a run, and every rule, as a shape of its own. Where
-//! two such shapes are meant to read as one, that leaves seams: the parts of a stretched glyph
-//! assembly (a tall brace or integral) overlap by at least `MinConnectorOverlap`, and the overbar of
-//! a radical is a rectangle that starts where the surd ends. Under anti-aliasing the shared edges can
-//! show as hairlines, and the overlapping areas double-paint translucent colours and strokes.
+//! A node paints its glyphs and rules as shapes of their own. Where two such shapes are meant to read
+//! as one, that leaves seams: the parts of a stretched glyph assembly (a tall brace or integral)
+//! overlap by at least `MinConnectorOverlap`, and the bar of a radical is a rectangle that starts
+//! where the surd ends. Under anti-aliasing the shared edges can show as hairlines, and the overlaps
+//! double-paint translucent colors and strokes.
 //!
-//! [`merge_fragments`] finds the pieces of one node that touch and replaces each such group by the
-//! union of its outlines, computed with the sweep line of [`linesweeper`]. Everything else is left to
-//! the ordinary drawing code, so a formula without such groups renders exactly as before.
+//! [`merge_fragments`] finds the glyphs and rules of one node that touch and replaces each such group
+//! by a [`Fragment::Path`] holding the union of their outlines, computed with the sweep line of
+//! [`linesweeper`]. Everything else is left as it is.
 //!
 //! What counts as "touching" is deliberately simple: the bounding boxes of two pieces intersect, which
-//! covers the overlapping parts of an assembly. Groups that the boxes join without an actual overlap
+//! covers the overlapping parts of an assembly. Pieces that the boxes join without an actual overlap
 //! just come out as disjoint contours of one path. The one case that needs care is a rule that starts
 //! at the end of a glyph (the radical bar next to the surd): its box may merely touch the glyph's, or
 //! leave a gap if the glyph's ink ends before its advance, so such a rule is first extended into the
 //! glyph by half its thickness.
 
 use std::collections::HashMap;
-use std::fmt::Write;
 
 use kurbo::{Affine, BezPath, PathEl, Rect as KRect, Shape};
 use linesweeper::FillRule;
 use linesweeper::topology::Topology;
 
-use super::{GlyphOutlines, Merged};
-use crate::host::{Fragment, Point};
+use crate::host::{Fragment, MathFont, PathCommand, Point};
 
 struct Piece {
-    /// `(fragment, glyph)`, see `Merged::handled`.
+    /// `(fragment, glyph)`: a rule is `(fragment, 0)`.
     id: (usize, usize),
     path: BezPath,
     bbox: KRect,
     is_rule: bool,
 }
 
-/// Unions the touching glyphs and rules among `fragments`, the fragments of the node at `origin`.
-pub(super) fn merge_fragments<F: GlyphOutlines + ?Sized>(
-    font: &F,
-    units_per_em: f32,
-    origin: Point,
-    fragments: &[Fragment],
-) -> Merged {
-    let mut pieces = collect_pieces(font, units_per_em, origin, fragments);
+/// `fragments`, the fragments of one node (relative to its border box), with the glyphs and rules
+/// that touch replaced by [`Fragment::Path`]s. A path takes the place of the first fragment it
+/// replaces. Returned unchanged if the font cannot tell glyph outlines or there is nothing to merge.
+pub(super) fn merge_fragments<F: MathFont>(font: &F, fragments: Vec<Fragment>) -> Vec<Fragment> {
+    let Some(mut pieces) = collect_pieces(font, &fragments) else {
+        return fragments;
+    };
     if pieces.len() < 2 {
-        return Merged::default();
+        return fragments;
     }
     attach_rules(&mut pieces);
 
@@ -59,8 +56,7 @@ pub(super) fn merge_fragments<F: GlyphOutlines + ?Sized>(
     }
     for i in 0..pieces.len() {
         for j in i + 1..pieces.len() {
-            let a = pieces[i].bbox;
-            let b = pieces[j].bbox;
+            let (a, b) = (pieces[i].bbox, pieces[j].bbox);
             if a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1 {
                 let (ri, rj) = (find(&mut parent, i), find(&mut parent, j));
                 parent[ri] = rj;
@@ -72,50 +68,83 @@ pub(super) fn merge_fragments<F: GlyphOutlines + ?Sized>(
         let root = find(&mut parent, i);
         components.entry(root).or_default().push(i);
     }
-
-    let mut merged = Merged::default();
     let mut components: Vec<_> = components.into_values().filter(|c| c.len() > 1).collect();
-    components.sort(); // the order of the paths in the output should not depend on hashing
+    components.sort(); // the order of the output should not depend on hashing
+
+    // `replaced[fragment]`: the path that takes the place of the fragment (if it is the first
+    // that its group replaces), or an empty path for the others. A glyph run is replaced only
+    // when all of its glyphs are in groups; else its other glyphs stay in a run of their own.
+    let mut grouped = std::collections::HashSet::new();
+    let mut paths: Vec<(usize, Vec<PathCommand>)> = Vec::new();
     for component in components {
         let Some(path) = union(component.iter().map(|&i| &pieces[i])) else {
-            continue; // leave the pieces to the ordinary drawing code
+            continue; // leave the pieces as they are
         };
-        merged.paths.push(svg_path_data(&path));
-        merged
-            .handled
-            .extend(component.iter().map(|&i| pieces[i].id));
+        let first = component.iter().map(|&i| pieces[i].id.0).min().unwrap();
+        paths.push((first, to_commands(&path)));
+        grouped.extend(component.iter().map(|&i| pieces[i].id));
     }
-    merged
+    if paths.is_empty() {
+        return fragments;
+    }
+
+    let mut out = Vec::with_capacity(fragments.len());
+    for (index, fragment) in fragments.into_iter().enumerate() {
+        out.extend(
+            paths
+                .iter()
+                .filter(|(first, _)| *first == index)
+                .map(|(_, commands)| Fragment::Path(commands.clone())),
+        );
+        match fragment {
+            Fragment::Glyphs {
+                origin,
+                font_size,
+                glyphs,
+            } => {
+                let rest: Vec<_> = glyphs
+                    .into_iter()
+                    .enumerate()
+                    .filter(|(glyph, _)| !grouped.contains(&(index, *glyph)))
+                    .map(|(_, glyph)| glyph)
+                    .collect();
+                if !rest.is_empty() {
+                    out.push(Fragment::Glyphs {
+                        origin,
+                        font_size,
+                        glyphs: rest,
+                    });
+                }
+            }
+            Fragment::Rule(_) if grouped.contains(&(index, 0)) => {}
+            other => out.push(other),
+        }
+    }
+    out
 }
 
-fn collect_pieces<F: GlyphOutlines + ?Sized>(
-    font: &F,
-    units_per_em: f32,
-    origin: Point,
-    fragments: &[Fragment],
-) -> Vec<Piece> {
+/// The outlines of the glyphs and the rectangles of the rules of `fragments`, in px with y down;
+/// `None` if the font has no outlines.
+fn collect_pieces<F: MathFont>(font: &F, fragments: &[Fragment]) -> Option<Vec<Piece>> {
     let mut pieces = Vec::new();
     for (index, fragment) in fragments.iter().enumerate() {
         match fragment {
             Fragment::Glyphs {
-                origin: run_origin,
+                origin,
                 font_size,
                 glyphs,
             } => {
-                let scale = font_size / units_per_em;
+                let scale = (font_size / font.units_per_em() as f32) as f64;
                 for (glyph_index, glyph) in glyphs.iter().enumerate() {
-                    let (data, face_scale) = font.glyph_path(glyph.glyph);
-                    let Ok(mut path) = BezPath::from_svg(&data) else {
-                        continue;
-                    };
+                    let commands = font.glyph_outline(glyph.glyph)?;
+                    let mut path = from_commands(&commands);
                     if path.elements().is_empty() {
                         continue;
                     }
-                    let s = (scale * face_scale) as f64;
-                    let x = (origin.x + run_origin.x + glyph.offset.x) as f64;
-                    let y = (origin.y + run_origin.y + glyph.offset.y) as f64;
-                    // font units, y up -> px, y down (the same transform as `draw_glyph`)
-                    path.apply_affine(Affine::new([s, 0.0, 0.0, -s, x, y]));
+                    let x = (origin.x + glyph.offset.x) as f64;
+                    let y = (origin.y + glyph.offset.y) as f64;
+                    // font units, y up -> px, y down
+                    path.apply_affine(Affine::new([scale, 0.0, 0.0, -scale, x, y]));
                     pieces.push(Piece {
                         id: (index, glyph_index),
                         bbox: path.bounding_box(),
@@ -126,10 +155,10 @@ fn collect_pieces<F: GlyphOutlines + ?Sized>(
             }
             Fragment::Rule(r) => {
                 let rect = KRect::new(
-                    (origin.x + r.origin.x) as f64,
-                    (origin.y + r.origin.y) as f64,
-                    (origin.x + r.right()) as f64,
-                    (origin.y + r.bottom()) as f64,
+                    r.origin.x as f64,
+                    r.origin.y as f64,
+                    r.right() as f64,
+                    r.bottom() as f64,
                 );
                 pieces.push(Piece {
                     id: (index, 0),
@@ -138,11 +167,11 @@ fn collect_pieces<F: GlyphOutlines + ?Sized>(
                     is_rule: true,
                 });
             }
-            // dashed rules and lines are not solid shapes that can be joined to something
-            Fragment::DashedRule(_) | Fragment::Line { .. } => {}
+            // not solid shapes that can be joined to something
+            Fragment::DashedRule(_) | Fragment::Line { .. } | Fragment::Path(_) => {}
         }
     }
-    pieces
+    Some(pieces)
 }
 
 /// Extends a rule that starts shortly after the ink of a glyph (the bar of a radical, next to its
@@ -152,7 +181,11 @@ fn collect_pieces<F: GlyphOutlines + ?Sized>(
 /// start of the bar, see `tests/radical.rs`), but MathML Core only says that the bar starts at the
 /// surd's advance, and a font whose ink ends before that would leave a gap.
 fn attach_rules(pieces: &mut [Piece]) {
-    let glyph_boxes: Vec<KRect> = pieces.iter().filter(|p| !p.is_rule).map(|p| p.bbox).collect();
+    let glyph_boxes: Vec<KRect> = pieces
+        .iter()
+        .filter(|p| !p.is_rule)
+        .map(|p| p.bbox)
+        .collect();
     for piece in pieces.iter_mut().filter(|p| p.is_rule) {
         let rule = piece.bbox;
         let thickness = rule.width().min(rule.height());
@@ -232,36 +265,33 @@ fn close_subpaths(path: &BezPath) -> BezPath {
     out
 }
 
-/// SVG path data for `path`, rounded to a thousandth of a px.
-pub(super) fn svg_path_data(path: &BezPath) -> String {
-    fn num(out: &mut String, value: f64) {
-        let rounded = (value * 1000.0).round() / 1000.0;
-        // `{}` of a float writes the shortest text that reads back to it, and `-0` for negative zero
-        let _ = write!(out, "{}", if rounded == 0.0 { 0.0 } else { rounded });
-    }
-    let mut out = String::new();
-    let point = |out: &mut String, command: char, points: &[kurbo::Point]| {
-        if !out.is_empty() {
-            out.push(' ');
-        }
-        out.push(command);
-        for (i, p) in points.iter().enumerate() {
-            out.push(if i == 0 { ' ' } else { ',' });
-            num(out, p.x);
-            out.push(' ');
-            num(out, p.y);
-        }
-    };
-    for element in path.elements() {
-        match element {
-            PathEl::MoveTo(p) => point(&mut out, 'M', &[*p]),
-            PathEl::LineTo(p) => point(&mut out, 'L', &[*p]),
-            PathEl::QuadTo(a, b) => point(&mut out, 'Q', &[*a, *b]),
-            PathEl::CurveTo(a, b, c) => point(&mut out, 'C', &[*a, *b, *c]),
-            PathEl::ClosePath => point(&mut out, 'Z', &[]),
+fn from_commands(commands: &[PathCommand]) -> BezPath {
+    let point = |p: Point| kurbo::Point::new(p.x as f64, p.y as f64);
+    let mut path = BezPath::new();
+    for command in commands {
+        match *command {
+            PathCommand::MoveTo(p) => path.move_to(point(p)),
+            PathCommand::LineTo(p) => path.line_to(point(p)),
+            PathCommand::QuadTo(a, b) => path.quad_to(point(a), point(b)),
+            PathCommand::CurveTo(a, b, c) => path.curve_to(point(a), point(b), point(c)),
+            PathCommand::Close => path.close_path(),
         }
     }
-    out
+    path
+}
+
+fn to_commands(path: &BezPath) -> Vec<PathCommand> {
+    let point = |p: kurbo::Point| Point::new(p.x as f32, p.y as f32);
+    path.elements()
+        .iter()
+        .map(|element| match *element {
+            PathEl::MoveTo(p) => PathCommand::MoveTo(point(p)),
+            PathEl::LineTo(p) => PathCommand::LineTo(point(p)),
+            PathEl::QuadTo(a, b) => PathCommand::QuadTo(point(a), point(b)),
+            PathEl::CurveTo(a, b, c) => PathCommand::CurveTo(point(a), point(b), point(c)),
+            PathEl::ClosePath => PathCommand::Close,
+        })
+        .collect()
 }
 
 #[cfg(test)]
