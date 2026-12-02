@@ -847,78 +847,41 @@ Matrices and cases, with aligned columns.
 </details>
 
 
-Column and row lines, a frame, and a cell that spans both columns.
+An augmented matrix from a Gaussian elimination, with the pivots boxed. `columnlines="none none solid"` draws the rule before the right-hand side and no other.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-table-lines-dark.svg"><img alt="a framed table with solid lines and a spanning cell" src="docs/img/feature-table-lines-light.svg" height="110"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-table-lines-dark.svg"><img alt="an augmented matrix in row echelon form with boxed pivots" src="docs/img/feature-table-lines-light.svg" height="110"></picture>
 
-[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=mathml&s=%3Cmath+display%3D%22block%22%3E%3Cmtable+columnlines%3D%22solid%22+rowlines%3D%22solid%22+frame%3D%22solid%22%3E%3Cmtr%3E%3Cmtd+columnspan%3D%222%22%3E%3Cmi%3Ex%3C%2Fmi%3E%3Cmo%3E%2B%3C%2Fmo%3E%3Cmi%3Ey%3C%2Fmi%3E%3Cmo%3E%2B%3C%2Fmo%3E%3Cmi%3Ez%3C%2Fmi%3E%3C%2Fmtd%3E%3C%2Fmtr%3E%3Cmtr%3E%3Cmtd%3E%3Cmi%3Ea%3C%2Fmi%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmi%3Eb%3C%2Fmi%3E%3C%2Fmtd%3E%3C%2Fmtr%3E%3C%2Fmtable%3E%3C%2Fmath%3E)
-
-<details>
-<summary>MathML source</summary>
-
-```xml
-<math display="block">
-  <mtable columnlines="solid" rowlines="solid" frame="solid">
-    <mtr>
-      <mtd columnspan="2">
-        <mi>x</mi>
-        <mo>+</mo>
-        <mi>y</mi>
-        <mo>+</mo>
-        <mi>z</mi>
-      </mtd>
-    </mtr>
-    <mtr>
-      <mtd>
-        <mi>a</mi>
-      </mtd>
-      <mtd>
-        <mi>b</mi>
-      </mtd>
-    </mtr>
-  </mtable>
-</math>
-```
-
-</details>
-
-Rows labelled on the right, with `maligngroup` and `malignmark` aligning them at their `=`.
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-table-labels-dark.svg"><img alt="two labelled rows aligned at their equals signs" src="docs/img/feature-table-labels-light.svg" height="110"></picture>
-
-[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=mathml&s=%3Cmath+display%3D%22block%22%3E%3Cmtable+columnalign%3D%22left%22+side%3D%22right%22%3E%3Cmlabeledtr%3E%3Cmtd%3E%3Cmtext%3E%281%29%3C%2Fmtext%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmi%3Ea%3C%2Fmi%3E%3Cmaligngroup%2F%3E%3Cmalignmark%2F%3E%3Cmo%3E%3D%3C%2Fmo%3E%3Cmi%3Eb%3C%2Fmi%3E%3C%2Fmtd%3E%3C%2Fmlabeledtr%3E%3Cmlabeledtr%3E%3Cmtd%3E%3Cmtext%3E%282%29%3C%2Fmtext%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmi%3Eccc%3C%2Fmi%3E%3Cmaligngroup%2F%3E%3Cmalignmark%2F%3E%3Cmo%3E%3D%3C%2Fmo%3E%3Cmi%3Eb%3C%2Fmi%3E%3C%2Fmtd%3E%3C%2Fmlabeledtr%3E%3C%2Fmtable%3E%3C%2Fmath%3E)
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=mathml&s=%3Cmath+display%3D%22block%22%3E%3Cmrow%3E%3Cmo%3E%28%3C%2Fmo%3E%3Cmtable+columnlines%3D%22none+none+solid%22%3E%3Cmtr%3E%3Cmtd%3E%3Cmenclose+notation%3D%22box%22%3E%3Cmn%3E1%3C%2Fmn%3E%3C%2Fmenclose%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmn%3E2%3C%2Fmn%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmn%3E3%3C%2Fmn%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmn%3E4%3C%2Fmn%3E%3C%2Fmtd%3E%3C%2Fmtr%3E%3Cmtr%3E%3Cmtd%3E%3Cmn%3E0%3C%2Fmn%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmenclose+notation%3D%22box%22%3E%3Cmn%3E1%3C%2Fmn%3E%3C%2Fmenclose%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmn%3E5%3C%2Fmn%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmn%3E6%3C%2Fmn%3E%3C%2Fmtd%3E%3C%2Fmtr%3E%3Cmtr%3E%3Cmtd%3E%3Cmn%3E0%3C%2Fmn%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmn%3E0%3C%2Fmn%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmenclose+notation%3D%22box%22%3E%3Cmn%3E1%3C%2Fmn%3E%3C%2Fmenclose%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmn%3E7%3C%2Fmn%3E%3C%2Fmtd%3E%3C%2Fmtr%3E%3C%2Fmtable%3E%3Cmo%3E%29%3C%2Fmo%3E%3C%2Fmrow%3E%3C%2Fmath%3E)
 
 <details>
 <summary>MathML source</summary>
 
 ```xml
 <math display="block">
-  <mtable columnalign="left" side="right">
-    <mlabeledtr>
-      <mtd>
-        <mtext>(1)</mtext>
-      </mtd>
-      <mtd>
-        <mi>a</mi>
-        <maligngroup/>
-        <malignmark/>
-        <mo>=</mo>
-        <mi>b</mi>
-      </mtd>
-    </mlabeledtr>
-    <mlabeledtr>
-      <mtd>
-        <mtext>(2)</mtext>
-      </mtd>
-      <mtd>
-        <mi>ccc</mi>
-        <maligngroup/>
-        <malignmark/>
-        <mo>=</mo>
-        <mi>b</mi>
-      </mtd>
-    </mlabeledtr>
-  </mtable>
+  <mrow>
+    <mo>(</mo>
+    <mtable columnlines="none none solid">
+      <mtr>
+        <mtd><menclose notation="box"><mn>1</mn></menclose></mtd>
+        <mtd><mn>2</mn></mtd>
+        <mtd><mn>3</mn></mtd>
+        <mtd><mn>4</mn></mtd>
+      </mtr>
+      <mtr>
+        <mtd><mn>0</mn></mtd>
+        <mtd><menclose notation="box"><mn>1</mn></menclose></mtd>
+        <mtd><mn>5</mn></mtd>
+        <mtd><mn>6</mn></mtd>
+      </mtr>
+      <mtr>
+        <mtd><mn>0</mn></mtd>
+        <mtd><mn>0</mn></mtd>
+        <mtd><menclose notation="box"><mn>1</mn></menclose></mtd>
+        <mtd><mn>7</mn></mtd>
+      </mtr>
+    </mtable>
+    <mo>)</mo>
+  </mrow>
 </math>
 ```
 
