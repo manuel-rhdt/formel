@@ -885,48 +885,6 @@ An augmented matrix from a Gaussian elimination, with the pivots boxed. `columnl
 
 </details>
 
-Rows labelled on the right, with `maligngroup` and `malignmark` aligning them at their `=`.
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-table-labels-dark.svg"><img alt="two labelled rows aligned at their equals signs" src="docs/img/feature-table-labels-light.svg" height="110"></picture>
-
-[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=mathml&s=%3Cmath+display%3D%22block%22%3E%3Cmtable+columnalign%3D%22left%22+side%3D%22right%22%3E%3Cmlabeledtr%3E%3Cmtd%3E%3Cmtext%3E%281%29%3C%2Fmtext%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmi%3Ea%3C%2Fmi%3E%3Cmaligngroup%2F%3E%3Cmalignmark%2F%3E%3Cmo%3E%3D%3C%2Fmo%3E%3Cmi%3Eb%3C%2Fmi%3E%3C%2Fmtd%3E%3C%2Fmlabeledtr%3E%3Cmlabeledtr%3E%3Cmtd%3E%3Cmtext%3E%282%29%3C%2Fmtext%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmi%3Eccc%3C%2Fmi%3E%3Cmaligngroup%2F%3E%3Cmalignmark%2F%3E%3Cmo%3E%3D%3C%2Fmo%3E%3Cmi%3Eb%3C%2Fmi%3E%3C%2Fmtd%3E%3C%2Fmlabeledtr%3E%3C%2Fmtable%3E%3C%2Fmath%3E)
-
-<details>
-<summary>MathML source</summary>
-
-```xml
-<math display="block">
-  <mtable columnalign="left" side="right">
-    <mlabeledtr>
-      <mtd>
-        <mtext>(1)</mtext>
-      </mtd>
-      <mtd>
-        <mi>a</mi>
-        <maligngroup/>
-        <malignmark/>
-        <mo>=</mo>
-        <mi>b</mi>
-      </mtd>
-    </mlabeledtr>
-    <mlabeledtr>
-      <mtd>
-        <mtext>(2)</mtext>
-      </mtd>
-      <mtd>
-        <mi>ccc</mi>
-        <maligngroup/>
-        <malignmark/>
-        <mo>=</mo>
-        <mi>b</mi>
-      </mtd>
-    </mlabeledtr>
-  </mtable>
-</math>
-```
-
-</details>
-
 ---
 
 ### `mmultiscripts`
