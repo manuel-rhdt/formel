@@ -6,7 +6,7 @@ use crate::standalone::{MathDocument, NodeId};
 
 use ::svg::Document;
 use ::svg::node::Node;
-use ::svg::node::element::{Group, Line, Path, Rectangle, Title};
+use ::svg::node::element::{Group, Line, Path, Rectangle, Text as SvgText, Title};
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -93,6 +93,10 @@ pub struct Flags {
     pub show_ink_bounds: bool,
     /// Outline the border box of every element.
     pub show_logical_bounds: bool,
+    /// Overlay each token with transparent SVG `<text>`, so the formula can be selected, copied
+    /// and found by the browser, and its text survives in printed PDFs. Off by default: it adds
+    /// one element per token and copies come out one token per line.
+    pub text_layer: bool,
     /// Space kept around the formula on every side, in the layout's unit (px) — not necessarily
     /// the font's. [`DEFAULT_MARGIN_EM`] times the font size is the usual choice; 0 keeps the box
     /// to the ink.
@@ -410,6 +414,10 @@ fn draw<F: GlyphOutlines + ?Sized>(
         .set("stroke-width", 2)
         .set("fill", "none");
     let mut black_group = Group::new().set("fill", paint).set("stroke", "none");
+    let mut text_group = Group::new()
+        .set("fill", "transparent")
+        .set("stroke", "none")
+        .set("font-family", "serif");
 
     let mut stack = vec![(root, Point::ZERO)];
     while let Some((node, parent_origin)) = stack.pop() {
@@ -428,6 +436,30 @@ fn draw<F: GlyphOutlines + ?Sized>(
             ink_group.append(rect(Rectangle::new()));
         }
         logical_group.append(rect(Rectangle::new()));
+
+        if let Some(text) = document
+            .node(node)
+            .text
+            .as_deref()
+            .filter(|_| flags.text_layer)
+        {
+            let run = layout.fragments.iter().find_map(|f| match f {
+                Fragment::Glyphs {
+                    origin, font_size, ..
+                } => Some((*origin, *font_size)),
+                _ => None,
+            });
+            if let (Some((run_origin, font_size)), false) = (run, text.trim().is_empty()) {
+                text_group.append(
+                    SvgText::new(text.trim())
+                        .set("x", origin.x + run_origin.x)
+                        .set("y", origin.y + run_origin.y)
+                        .set("font-size", font_size)
+                        .set("textLength", layout.size.width)
+                        .set("lengthAdjust", "spacingAndGlyphs"),
+                );
+            }
+        }
 
         for fragment in &layout.fragments {
             match fragment {
@@ -490,7 +522,7 @@ fn draw<F: GlyphOutlines + ?Sized>(
             }
         }
 
-        for &child in &document.node(node).children {
+        for &child in document.node(node).children.iter().rev() {
             stack.push((child, origin));
         }
     }
@@ -502,6 +534,9 @@ fn draw<F: GlyphOutlines + ?Sized>(
         svg_document.append(logical_group);
     }
     svg_document.append(black_group);
+    if flags.text_layer {
+        svg_document.append(text_group);
+    }
 }
 
 /// Draws a glyph from the font. Outlines are in font units with y pointing up, so

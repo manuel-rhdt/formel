@@ -34,6 +34,7 @@ fn main() {
     let flags = Flags {
         margin: svg_renderer::DEFAULT_MARGIN_EM * units_per_em,
         font_size: Some(units_per_em),
+        text_layer: std::env::var_os("TEXT_LAYER").is_some(),
         ..Default::default()
     };
     svg_renderer::render(
