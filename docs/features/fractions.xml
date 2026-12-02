@@ -31,33 +31,25 @@
       </mrow>
       <mo>,</mo>
       <mspace width="1em"></mspace>
-      <mi>x</mi>
-      <mo>=</mo>
       <mfrac>
+        <mn>1</mn>
         <mrow>
-          <mo lspace="0" rspace="0">−</mo>
-          <mi>b</mi>
-          <mo>±</mo>
-          <msqrt>
+          <mn>1</mn>
+          <mo>+</mo>
+          <mfrac>
+            <mn>1</mn>
             <mrow>
-              <msup>
-                <mi>b</mi>
-                <mn>2</mn>
-              </msup>
-              <mo>−</mo>
-              <mn>4</mn>
-              <mi>a</mi>
-              <mspace></mspace>
-              <mi>c</mi>
+              <mn>1</mn>
+              <mo lspace="0" rspace="0">+</mo>
+              <mfrac>
+                <mn>1</mn>
+                <mi>x</mi>
+              </mfrac>
             </mrow>
-          </msqrt>
-        </mrow>
-        <mrow>
-          <mn>2</mn>
-          <mi>a</mi>
+          </mfrac>
         </mrow>
       </mfrac>
     </mrow>
-    <annotation encoding="application/x-tex">\frac{a+b}{c+d},\quad \tfrac{1}{2},\quad \binom{n}{k},\quad x = \frac{-b \pm \sqrt{b^2-4ac}}{2a}</annotation>
+    <annotation encoding="application/x-tex">\frac{a+b}{c+d},\quad \tfrac{1}{2},\quad \binom{n}{k},\quad \frac{1}{1+\frac{1}{1+\frac{1}{x}}}</annotation>
   </semantics>
 </math>

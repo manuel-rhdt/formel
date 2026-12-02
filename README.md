@@ -220,9 +220,9 @@ Sub- and superscripts, also as side scripts on a large operator.
 
 Display and compact styles, binomials, nesting.
 
-`\frac{a+b}{c+d},\quad \tfrac{1}{2},\quad \binom{n}{k},\quad x = \frac{-b \pm \sqrt{b^2-4ac}}{2a}`
+`\frac{a+b}{c+d},\quad \tfrac{1}{2},\quad \binom{n}{k},\quad \frac{1}{1+\frac{1}{1+\frac{1}{x}}}`
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-fractions-dark.svg"><img alt="fractions example" src="docs/img/feature-fractions-light.svg" height="94"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-fractions-dark.svg"><img alt="fractions example" src="docs/img/feature-fractions-light.svg" height="110"></picture>
 
 <details>
 <summary>MathML source</summary>
@@ -261,34 +261,26 @@ Display and compact styles, binomials, nesting.
       </mrow>
       <mo>,</mo>
       <mspace width="1em"></mspace>
-      <mi>x</mi>
-      <mo>=</mo>
       <mfrac>
+        <mn>1</mn>
         <mrow>
-          <mo lspace="0" rspace="0">−</mo>
-          <mi>b</mi>
-          <mo>±</mo>
-          <msqrt>
+          <mn>1</mn>
+          <mo>+</mo>
+          <mfrac>
+            <mn>1</mn>
             <mrow>
-              <msup>
-                <mi>b</mi>
-                <mn>2</mn>
-              </msup>
-              <mo>−</mo>
-              <mn>4</mn>
-              <mi>a</mi>
-              <mspace></mspace>
-              <mi>c</mi>
+              <mn>1</mn>
+              <mo lspace="0" rspace="0">+</mo>
+              <mfrac>
+                <mn>1</mn>
+                <mi>x</mi>
+              </mfrac>
             </mrow>
-          </msqrt>
-        </mrow>
-        <mrow>
-          <mn>2</mn>
-          <mi>a</mi>
+          </mfrac>
         </mrow>
       </mfrac>
     </mrow>
-    <annotation encoding="application/x-tex">\frac{a+b}{c+d},\quad \tfrac{1}{2},\quad \binom{n}{k},\quad x = \frac{-b \pm \sqrt{b^2-4ac}}{2a}</annotation>
+    <annotation encoding="application/x-tex">\frac{a+b}{c+d},\quad \tfrac{1}{2},\quad \binom{n}{k},\quad \frac{1}{1+\frac{1}{1+\frac{1}{x}}}</annotation>
   </semantics>
 </math>
 ```
@@ -820,9 +812,10 @@ Boxes and strikes.
 ### `flac`
 
 Flattened accent forms over a tall base: the same seven accents sit flatter on `f` than on `x`.
-Cambria Math has them, New Computer Modern Math does not, so this example is set in Cambria Math.
+These are the accents Cambria Math ships a flattened form for; New Computer Modern Math has none,
+so this example is set in Cambria Math.
 
-`\begin{array}{l} \hat{x},\;\tilde{x},\;\vec{x},\;\dot{x},\;\ddot{x},\;\check{x},\;\breve{x}\\ \hat{f},\;\tilde{f},\;\vec{f},\;\dot{f},\;\ddot{f},\;\check{f},\;\breve{f} \end{array}`
+`\begin{array}{l} \hat{x},\;\tilde{x},\;\check{x},\;\breve{x},\;\acute{x},\;\grave{x},\;\mathring{x}\\ \hat{f},\;\tilde{f},\;\check{f},\;\breve{f},\;\acute{f},\;\grave{f},\;\mathring{f} \end{array}`
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-flat-accents-dark.svg"><img alt="seven accents over x and over f, flattened over the tall f" src="docs/img/feature-flat-accents-light.svg" height="110"></picture>
 
@@ -850,24 +843,6 @@ Cambria Math has them, New Computer Modern Math does not, so this example is set
             <mspace width="0.2777778em"></mspace>
             <mover accent="true">
               <mi>x</mi>
-              <mo stretchy="false">⃗</mo>
-            </mover>
-            <mo>,</mo>
-            <mspace width="0.2777778em"></mspace>
-            <mover accent="true">
-              <mi>x</mi>
-              <mo>˙</mo>
-            </mover>
-            <mo>,</mo>
-            <mspace width="0.2777778em"></mspace>
-            <mover accent="true">
-              <mi>x</mi>
-              <mo>¨</mo>
-            </mover>
-            <mo>,</mo>
-            <mspace width="0.2777778em"></mspace>
-            <mover accent="true">
-              <mi>x</mi>
               <mo stretchy="false">ˇ</mo>
             </mover>
             <mo>,</mo>
@@ -875,6 +850,24 @@ Cambria Math has them, New Computer Modern Math does not, so this example is set
             <mover accent="true">
               <mi>x</mi>
               <mo>˘</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>x</mi>
+              <mo>´</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>x</mi>
+              <mo>`</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>x</mi>
+              <mo>˚</mo>
             </mover>
           </mtd>
         </mtr>
@@ -894,24 +887,6 @@ Cambria Math has them, New Computer Modern Math does not, so this example is set
             <mspace width="0.2777778em"></mspace>
             <mover accent="true">
               <mi>f</mi>
-              <mo stretchy="false">⃗</mo>
-            </mover>
-            <mo>,</mo>
-            <mspace width="0.2777778em"></mspace>
-            <mover accent="true">
-              <mi>f</mi>
-              <mo>˙</mo>
-            </mover>
-            <mo>,</mo>
-            <mspace width="0.2777778em"></mspace>
-            <mover accent="true">
-              <mi>f</mi>
-              <mo>¨</mo>
-            </mover>
-            <mo>,</mo>
-            <mspace width="0.2777778em"></mspace>
-            <mover accent="true">
-              <mi>f</mi>
               <mo stretchy="false">ˇ</mo>
             </mover>
             <mo>,</mo>
@@ -920,11 +895,29 @@ Cambria Math has them, New Computer Modern Math does not, so this example is set
               <mi>f</mi>
               <mo>˘</mo>
             </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>f</mi>
+              <mo>´</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>f</mi>
+              <mo>`</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>f</mi>
+              <mo>˚</mo>
+            </mover>
           </mtd>
         </mtr>
       </mtable>
     </mrow>
-    <annotation encoding="application/x-tex">\begin{array}{l} \hat{x},\;\tilde{x},\;\vec{x},\;\dot{x},\;\ddot{x},\;\check{x},\;\breve{x}\\ \hat{f},\;\tilde{f},\;\vec{f},\;\dot{f},\;\ddot{f},\;\check{f},\;\breve{f} \end{array}</annotation>
+    <annotation encoding="application/x-tex">\begin{array}{l} \hat{x},\;\tilde{x},\;\check{x},\;\breve{x},\;\acute{x},\;\grave{x},\;\mathring{x}\\ \hat{f},\;\tilde{f},\;\check{f},\;\breve{f},\;\acute{f},\;\grave{f},\;\mathring{f} \end{array}</annotation>
   </semantics>
 </math>
 ```
