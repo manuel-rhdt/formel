@@ -533,19 +533,13 @@ struct Group {
 /// cell has padding, a border or a margin, or its content was padded out with the row strut —
 /// each of those wraps the row in one more box without a node of its own.
 fn cell_row_mut<Id>(cell: &mut LBox<Id>) -> &mut LBox<Id> {
-    let mut row = cell;
-    while let Some(inner) = unwrap_box(row) {
-        row = inner;
+    let wrapped = matches!(&cell.content, Content::Boxes(v) if v.len() == 1 && v[0].node.is_none());
+    if wrapped {
+        if let Content::Boxes(v) = &mut cell.content {
+            return cell_row_mut(&mut v[0]);
+        }
     }
-    row
-}
-
-/// The content of a box that only wraps another box, without a node of its own.
-fn unwrap_box<'a, Id>(box_: &'a mut LBox<Id>) -> Option<&'a mut LBox<Id>> {
-    match &mut box_.content {
-        Content::Boxes(v) if v.len() == 1 && v[0].node.is_none() => Some(&mut v[0]),
-        _ => None,
-    }
+    cell
 }
 
 /// Sets the advance of the row inside a cell and of every box wrapping it, so that the cell keeps
