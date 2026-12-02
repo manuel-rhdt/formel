@@ -18,6 +18,34 @@ compiled to WebAssembly, resulting in a **small WebAssembly bundle of ~1 MB**.
 The playground and the wasm package use [_math-core_](https://github.com/tmke8/math-core), a small Rust LaTeX-to-MathML 
 converter to handle a subset of latex syntax.
 
+## Contents
+
+- [JavaScript](#javascript)
+- [Rust](#rust)
+- [Supported features](#supported-features)
+  - [`mi`](#mi)
+  - [`msub, msup, msubsup`](#msub-msup-msubsup)
+  - [`mfrac`](#mfrac)
+  - [`msqrt, mroot`](#msqrt-mroot)
+  - [`mover, munder, munderover`](#mover-munder-munderover)
+  - [`mo`](#mo)
+  - [`mspace`](#mspace)
+  - [`mtable`](#mtable)
+  - [`mmultiscripts`](#mmultiscripts)
+  - [`menclose`](#menclose)
+  - [`flac`](#flac)
+  - [`font-feature-settings`](#font-feature-settings)
+  - [`alttext`](#alttext)
+- [Gallery](#gallery)
+  - [Fractions, radicals & continued fractions](#fractions-radicals--continued-fractions)
+  - [Big operators with limits, integrals](#big-operators-with-limits-integrals)
+  - [Stretchy operators & bold vectors](#stretchy-operators--bold-vectors)
+  - [Tables, stretchy delimiters & cases](#tables-stretchy-delimiters--cases)
+  - [Fractions, brackets, accents](#fractions-brackets-accents)
+  - [Prescripts (`mmultiscripts`)](#prescripts-mmultiscripts)
+- [Mixed fonts](#mixed-fonts)
+- [License](#license)
+
 ## JavaScript
 
 ```sh
@@ -80,6 +108,1126 @@ by your stylesheet.
 Without optional features, `formel` exposes `formel::host` so you can embed math layout into your own
 text or CSS engine and draw the positioned glyphs yourself. See [docs.rs/formel](https://docs.rs/formel)
 and [`examples/render_svg.rs`](examples/render_svg.rs).
+
+## Supported features
+
+### `mi`
+
+Letters from the math alphanumeric blocks: bold, double-struck, script, fraktur, sans-serif, bold-italic.
+
+`\mathbf{v},\quad \mathbb{R},\quad \mathcal{L},\quad \mathfrak{g},\quad \mathsf{A},\quad \boldsymbol{\alpha}`
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-variants-dark.svg"><img alt="variants example" src="docs/img/feature-variants-light.svg" height="63"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=%5Cmathbf%7Bv%7D%2C%5Cquad+%5Cmathbb%7BR%7D%2C%5Cquad+%5Cmathcal%7BL%7D%2C%5Cquad+%5Cmathfrak%7Bg%7D%2C%5Cquad+%5Cmathsf%7BA%7D%2C%5Cquad+%5Cboldsymbol%7B%5Calpha%7D)
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <semantics>
+    <mrow>
+      <mi>𝐯</mi>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mi>ℝ</mi>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mrow>
+        <mspace></mspace>
+        <mi>ℒ︀</mi>
+      </mrow>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mi>𝔤</mi>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mi>𝖠</mi>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mi>𝜶</mi>
+    </mrow>
+    <annotation encoding="application/x-tex">\mathbf{v},\quad \mathbb{R},\quad \mathcal{L},\quad \mathfrak{g},\quad \mathsf{A},\quad \boldsymbol{\alpha}</annotation>
+  </semantics>
+</math>
+```
+
+</details>
+
+---
+
+### `msub, msup, msubsup`
+
+Sub- and superscripts, also as side scripts on a large operator.
+
+`x_i,\quad x^2,\quad x_i^2,\quad f'(x),\quad \int_a^b f(x)\,dx`
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-scripts-dark.svg"><img alt="scripts example" src="docs/img/feature-scripts-light.svg" height="110"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=x_i%2C%5Cquad+x%5E2%2C%5Cquad+x_i%5E2%2C%5Cquad+f%27%28x%29%2C%5Cquad+%5Cint_a%5Eb+f%28x%29%5C%2Cdx)
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <semantics>
+    <mrow>
+      <msub>
+        <mi>x</mi>
+        <mi>i</mi>
+      </msub>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <msup>
+        <mi>x</mi>
+        <mn>2</mn>
+      </msup>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <msubsup>
+        <mi>x</mi>
+        <mi>i</mi>
+        <mn>2</mn>
+      </msubsup>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <msup>
+        <mi>f</mi>
+        <mo>′</mo>
+      </msup>
+      <mo stretchy="false">(</mo>
+      <mi>x</mi>
+      <mo stretchy="false">)</mo>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <msubsup>
+        <mo lspace="0">∫</mo>
+        <mi>a</mi>
+        <mi>b</mi>
+      </msubsup>
+      <mi>f</mi>
+      <mo stretchy="false">(</mo>
+      <mi>x</mi>
+      <mo stretchy="false">)</mo>
+      <mspace width="0.16666667em"></mspace>
+      <mi>d</mi>
+      <mspace></mspace>
+      <mi>x</mi>
+    </mrow>
+    <annotation encoding="application/x-tex">x_i,\quad x^2,\quad x_i^2,\quad f'(x),\quad \int_a^b f(x)\,dx</annotation>
+  </semantics>
+</math>
+```
+
+</details>
+
+---
+
+### `mfrac`
+
+Display and compact styles, binomials, nesting.
+
+`\frac{a+b}{c+d},\quad \tfrac{1}{2},\quad \binom{n}{k},\quad \frac{1}{1+\frac{1}{1+\frac{1}{x}}}`
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-fractions-dark.svg"><img alt="fractions example" src="docs/img/feature-fractions-light.svg" height="110"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=%5Cfrac%7Ba%2Bb%7D%7Bc%2Bd%7D%2C%5Cquad+%5Ctfrac%7B1%7D%7B2%7D%2C%5Cquad+%5Cbinom%7Bn%7D%7Bk%7D%2C%5Cquad+x+%3D+%5Cfrac%7B-b+%5Cpm+%5Csqrt%7Bb%5E2-4ac%7D%7D%7B2a%7D)
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <semantics>
+    <mrow>
+      <mfrac>
+        <mrow>
+          <mi>a</mi>
+          <mo>+</mo>
+          <mi>b</mi>
+        </mrow>
+        <mrow>
+          <mi>c</mi>
+          <mo>+</mo>
+          <mi>d</mi>
+        </mrow>
+      </mfrac>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mfrac displaystyle="false">
+        <mn>1</mn>
+        <mn>2</mn>
+      </mfrac>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mrow>
+        <mo>(</mo>
+        <mfrac linethickness="0">
+          <mi>n</mi>
+          <mi>k</mi>
+        </mfrac>
+        <mo>)</mo>
+      </mrow>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mfrac>
+        <mn>1</mn>
+        <mrow>
+          <mn>1</mn>
+          <mo>+</mo>
+          <mfrac>
+            <mn>1</mn>
+            <mrow>
+              <mn>1</mn>
+              <mo lspace="0" rspace="0">+</mo>
+              <mfrac>
+                <mn>1</mn>
+                <mi>x</mi>
+              </mfrac>
+            </mrow>
+          </mfrac>
+        </mrow>
+      </mfrac>
+    </mrow>
+    <annotation encoding="application/x-tex">\frac{a+b}{c+d},\quad \tfrac{1}{2},\quad \binom{n}{k},\quad \frac{1}{1+\frac{1}{1+\frac{1}{x}}}</annotation>
+  </semantics>
+</math>
+```
+
+</details>
+
+---
+
+### `msqrt, mroot`
+
+Square roots and indexed roots, stretched to their content.
+
+`\sqrt{x},\quad \sqrt[3]{x^2+y^2},\quad \sqrt{1+\sqrt{1+\sqrt{1+\cdots}}}`
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-radicals-dark.svg"><img alt="radicals example" src="docs/img/feature-radicals-light.svg" height="78"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=%5Csqrt%7Bx%7D%2C%5Cquad+%5Csqrt%5B3%5D%7Bx%5E2%2By%5E2%7D%2C%5Cquad+%5Csqrt%7B1%2B%5Csqrt%7B1%2B%5Csqrt%7B1%2B%5Ccdots%7D%7D%7D)
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <semantics>
+    <mrow>
+      <msqrt>
+        <mi>x</mi>
+      </msqrt>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mroot>
+        <mrow>
+          <msup>
+            <mi>x</mi>
+            <mn>2</mn>
+          </msup>
+          <mo>+</mo>
+          <msup>
+            <mi>y</mi>
+            <mn>2</mn>
+          </msup>
+        </mrow>
+        <mn>3</mn>
+      </mroot>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <msqrt>
+        <mrow>
+          <mn>1</mn>
+          <mo>+</mo>
+          <msqrt>
+            <mrow>
+              <mn>1</mn>
+              <mo>+</mo>
+              <msqrt>
+                <mrow>
+                  <mn>1</mn>
+                  <mo>+</mo>
+                  <mo lspace="0" rspace="0">⋯</mo>
+                </mrow>
+              </msqrt>
+            </mrow>
+          </msqrt>
+        </mrow>
+      </msqrt>
+    </mrow>
+    <annotation encoding="application/x-tex">\sqrt{x},\quad \sqrt[3]{x^2+y^2},\quad \sqrt{1+\sqrt{1+\sqrt{1+\cdots}}}</annotation>
+  </semantics>
+</math>
+```
+
+</details>
+
+---
+
+### `mover, munder, munderover`
+
+Accents over and under a base, and limits over and under a large operator.
+
+`\hat{x},\quad \bar{x},\quad \vec{v},\quad \widehat{ABC},\quad \overbrace{a+b}^{n},\quad \underbrace{a+b}_{m}`
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-accents-dark.svg"><img alt="accents example" src="docs/img/feature-accents-light.svg" height="110"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=%5Chat%7Bx%7D%2C%5Cquad+%5Cbar%7Bx%7D%2C%5Cquad+%5Cvec%7Bv%7D%2C%5Cquad+%5Cwidehat%7BABC%7D%2C%5Cquad+%5Coverbrace%7Ba%2Bb%7D%5E%7Bn%7D%2C%5Cquad+%5Cunderbrace%7Ba%2Bb%7D_%7Bm%7D)
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <semantics>
+    <mrow>
+      <mover accent="true">
+        <mi>x</mi>
+        <mo stretchy="false">ˆ</mo>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mover accent="true">
+        <mi>x</mi>
+        <mo stretchy="false">¯</mo>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mover accent="true">
+        <mi>v</mi>
+        <mo stretchy="false">⃗</mo>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mover accent="true">
+        <mrow>
+          <mi>A</mi>
+          <mspace></mspace>
+          <mi>B</mi>
+          <mspace></mspace>
+          <mi>C</mi>
+        </mrow>
+        <mo stretchy="true">̂</mo>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mover>
+        <mover accent="true">
+          <mrow>
+            <mi>a</mi>
+            <mo>+</mo>
+            <mi>b</mi>
+          </mrow>
+          <mo>⏞</mo>
+        </mover>
+        <mi>n</mi>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <munder>
+        <munder accentunder="true">
+          <mrow>
+            <mi>a</mi>
+            <mo>+</mo>
+            <mi>b</mi>
+          </mrow>
+          <mo>⏟</mo>
+        </munder>
+        <mi>m</mi>
+      </munder>
+    </mrow>
+    <annotation encoding="application/x-tex">\hat{x},\quad \bar{x},\quad \vec{v},\quad \widehat{ABC},\quad \overbrace{a+b}^{n},\quad \underbrace{a+b}_{m}</annotation>
+  </semantics>
+</math>
+```
+
+</details>
+
+
+Display-size operators with limits above and below.
+
+`\prod_{k=1}^{n} k = n!,\quad \bigcup_{i\in I} A_i,\quad \sum_{i=1}^{n} a_i b_i`
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-big-operators-dark.svg"><img alt="big-operators example" src="docs/img/feature-big-operators-light.svg" height="110"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=%5Cprod_%7Bk%3D1%7D%5E%7Bn%7D+k+%3D+n%21%2C%5Cquad+%5Cbigcup_%7Bi%5Cin+I%7D+A_i%2C%5Cquad+%5Csum_%7Bi%3D1%7D%5E%7Bn%7D+a_i+b_i)
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <semantics>
+    <mrow>
+      <munderover>
+        <mo lspace="0">∏</mo>
+        <mrow>
+          <mi>k</mi>
+          <mo lspace="0" rspace="0">=</mo>
+          <mn>1</mn>
+        </mrow>
+        <mi>n</mi>
+      </munderover>
+      <mi>k</mi>
+      <mo>=</mo>
+      <mi>n</mi>
+      <mo form="postfix">!</mo>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <munder>
+        <mo lspace="0">⋃</mo>
+        <mrow>
+          <mi>i</mi>
+          <mo lspace="0" rspace="0">∈</mo>
+          <mi>I</mi>
+        </mrow>
+      </munder>
+      <msub>
+        <mi>A</mi>
+        <mi>i</mi>
+      </msub>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <munderover>
+        <mo lspace="0">∑</mo>
+        <mrow>
+          <mi>i</mi>
+          <mo lspace="0" rspace="0">=</mo>
+          <mn>1</mn>
+        </mrow>
+        <mi>n</mi>
+      </munderover>
+      <msub>
+        <mi>a</mi>
+        <mi>i</mi>
+      </msub>
+      <msub>
+        <mi>b</mi>
+        <mi>i</mi>
+      </msub>
+    </mrow>
+    <annotation encoding="application/x-tex">\prod_{k=1}^{n} k = n!,\quad \bigcup_{i\in I} A_i,\quad \sum_{i=1}^{n} a_i b_i</annotation>
+  </semantics>
+</math>
+```
+
+</details>
+
+Horizontal stretch: the shaft of an arrow grows to fit the label above it.
+
+`\begin{array}{l} A \xrightarrow{n\to\infty} B,\quad C \xleftarrow{f} D\\ E \xleftrightarrow{g} F,\quad G \xRightarrow{h} H \end{array}`
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-stretch-dark.svg"><img alt="four arrows stretched to fit their labels" src="docs/img/feature-stretch-light.svg" height="110"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=%5Cbegin%7Barray%7D%7Bl%7D+A+%5Cxrightarrow%7Bn%5Cto%5Cinfty%7D+B%2C%5Cquad+C+%5Cxleftarrow%7Bf%7D+D%5C%5C+E+%5Cxleftrightarrow%7Bg%7D+F%2C%5Cquad+G+%5CxRightarrow%7Bh%7D+H+%5Cend%7Barray%7D)
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <semantics>
+    <mrow>
+      <mtable displaystyle="false" scriptlevel="0" columnalign="left">
+        <mtr>
+          <mtd style="text-align: left;justify-items: start;">
+            <mi>A</mi>
+            <mrow>
+              <mspace width="0.2777778em"></mspace>
+              <mover>
+                <mo>→</mo>
+                <mover>
+                  <mrow>
+                    <mspace width="0.4286em"></mspace>
+                    <mrow>
+                      <mi>n</mi>
+                      <mo stretchy="false" lspace="0" rspace="0">→</mo>
+                      <mi>∞</mi>
+                    </mrow>
+                    <mspace width="0.4286em"></mspace>
+                  </mrow>
+                  <mspace width="3.5em"></mspace>
+                </mover>
+              </mover>
+              <mspace width="0.2777778em"></mspace>
+            </mrow>
+            <mi>B</mi>
+            <mo>,</mo>
+            <mspace width="1em"></mspace>
+            <mi>C</mi>
+            <mrow>
+              <mspace width="0.2777778em"></mspace>
+              <mover>
+                <mo>←</mo>
+                <mover>
+                  <mrow>
+                    <mspace width="0.4286em"></mspace>
+                    <mi>f</mi>
+                    <mspace width="0.4286em"></mspace>
+                  </mrow>
+                  <mspace width="3.5em"></mspace>
+                </mover>
+              </mover>
+              <mspace width="0.2777778em"></mspace>
+            </mrow>
+            <mi>D</mi>
+          </mtd>
+        </mtr>
+        <mtr>
+          <mtd style="text-align: left;justify-items: start;">
+            <mi>E</mi>
+            <mrow>
+              <mspace width="0.2777778em"></mspace>
+              <mover>
+                <mo>↔</mo>
+                <mover>
+                  <mrow>
+                    <mspace width="0.4286em"></mspace>
+                    <mi>g</mi>
+                    <mspace width="0.4286em"></mspace>
+                  </mrow>
+                  <mspace width="3.5em"></mspace>
+                </mover>
+              </mover>
+              <mspace width="0.2777778em"></mspace>
+            </mrow>
+            <mi>F</mi>
+            <mo>,</mo>
+            <mspace width="1em"></mspace>
+            <mi>G</mi>
+            <mrow>
+              <mspace width="0.2777778em"></mspace>
+              <mover>
+                <mo>⇒</mo>
+                <mover>
+                  <mrow>
+                    <mspace width="0.4286em"></mspace>
+                    <mi>h</mi>
+                    <mspace width="0.4286em"></mspace>
+                  </mrow>
+                  <mspace width="3.5em"></mspace>
+                </mover>
+              </mover>
+              <mspace width="0.2777778em"></mspace>
+            </mrow>
+            <mi>H</mi>
+          </mtd>
+        </mtr>
+      </mtable>
+    </mrow>
+    <annotation encoding="application/x-tex">\begin{array}{l} A \xrightarrow{n\to\infty} B,\quad C \xleftarrow{f} D\\ E \xleftrightarrow{g} F,\quad G \xRightarrow{h} H \end{array}</annotation>
+  </semantics>
+</math>
+```
+
+</details>
+
+---
+
+### `mo`
+
+Fences grown from the font's variants and assemblies.
+
+`\left(\frac{a}{b}\right),\quad \left[\frac{a}{b}\right],\quad \left\{\frac{a}{b}\right\},\quad \left\langle\frac{a}{b}\right\rangle,\quad \left|\frac{a}{b}\right|`
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-delimiters-dark.svg"><img alt="delimiters example" src="docs/img/feature-delimiters-light.svg" height="86"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=%5Cleft%28%5Cfrac%7Ba%7D%7Bb%7D%5Cright%29%2C%5Cquad+%5Cleft%5B%5Cfrac%7Ba%7D%7Bb%7D%5Cright%5D%2C%5Cquad+%5Cleft%5C%7B%5Cfrac%7Ba%7D%7Bb%7D%5Cright%5C%7D%2C%5Cquad+%5Cleft%5Clangle%5Cfrac%7Ba%7D%7Bb%7D%5Cright%5Crangle%2C%5Cquad+%5Cleft%7C%5Cfrac%7Ba%7D%7Bb%7D%5Cright%7C)
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <semantics>
+    <mrow>
+      <mrow>
+        <mo>(</mo>
+        <mfrac>
+          <mi>a</mi>
+          <mi>b</mi>
+        </mfrac>
+        <mo rspace="0.1667em">)</mo>
+      </mrow>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mrow>
+        <mo>[</mo>
+        <mfrac>
+          <mi>a</mi>
+          <mi>b</mi>
+        </mfrac>
+        <mo rspace="0.1667em">]</mo>
+      </mrow>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mrow>
+        <mo>{</mo>
+        <mfrac>
+          <mi>a</mi>
+          <mi>b</mi>
+        </mfrac>
+        <mo rspace="0.1667em">}</mo>
+      </mrow>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mrow>
+        <mo>⟨</mo>
+        <mfrac>
+          <mi>a</mi>
+          <mi>b</mi>
+        </mfrac>
+        <mo rspace="0.1667em">⟩</mo>
+      </mrow>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mrow>
+        <mo>|</mo>
+        <mfrac>
+          <mi>a</mi>
+          <mi>b</mi>
+        </mfrac>
+        <mo>|</mo>
+      </mrow>
+    </mrow>
+    <annotation encoding="application/x-tex">\left(\frac{a}{b}\right),\quad \left[\frac{a}{b}\right],\quad \left\{\frac{a}{b}\right\},\quad \left\langle\frac{a}{b}\right\rangle,\quad \left|\frac{a}{b}\right|</annotation>
+  </semantics>
+</math>
+```
+
+</details>
+
+---
+
+### `mspace`
+
+Explicit spaces: thin, medium, thick, quad and double quad.
+
+`\begin{array}{l} a\,b,\quad a\:b,\quad a\;b\\ a\quad b,\quad a\qquad b \end{array}`
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-mspace-dark.svg"><img alt="mspace example" src="docs/img/feature-mspace-light.svg" height="110"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=%5Cbegin%7Barray%7D%7Bl%7D+a%5C%2Cb%2C%5Cquad+a%5C%3Ab%2C%5Cquad+a%5C%3Bb%5C%5C+a%5Cquad+b%2C%5Cquad+a%5Cqquad+b+%5Cend%7Barray%7D)
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <semantics>
+    <mrow>
+      <mtable displaystyle="false" scriptlevel="0" columnalign="left">
+        <mtr>
+          <mtd style="text-align: left;justify-items: start;">
+            <mi>a</mi>
+            <mspace width="0.16666667em"></mspace>
+            <mi>b</mi>
+            <mo>,</mo>
+            <mspace width="1em"></mspace>
+            <mi>a</mi>
+            <mspace width="0.22222222em"></mspace>
+            <mi>b</mi>
+            <mo>,</mo>
+            <mspace width="1em"></mspace>
+            <mi>a</mi>
+            <mspace width="0.2777778em"></mspace>
+            <mi>b</mi>
+          </mtd>
+        </mtr>
+        <mtr>
+          <mtd style="text-align: left;justify-items: start;">
+            <mi>a</mi>
+            <mspace width="1em"></mspace>
+            <mi>b</mi>
+            <mo>,</mo>
+            <mspace width="1em"></mspace>
+            <mi>a</mi>
+            <mspace width="2em"></mspace>
+            <mi>b</mi>
+          </mtd>
+        </mtr>
+      </mtable>
+    </mrow>
+    <annotation encoding="application/x-tex">\begin{array}{l} a\,b,\quad a\:b,\quad a\;b\\ a\quad b,\quad a\qquad b \end{array}</annotation>
+  </semantics>
+</math>
+```
+
+</details>
+
+---
+
+### `mtable`
+
+Matrices and cases, with aligned columns.
+
+`A=\begin{pmatrix} a_{11} & a_{12} \\ a_{21} & a_{22} \end{pmatrix},\quad \begin{cases} x=1 \\ y=2 \end{cases}`
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-tables-dark.svg"><img alt="tables example" src="docs/img/feature-tables-light.svg" height="110"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=A%3D%5Cbegin%7Bpmatrix%7D+a_%7B11%7D+%26+a_%7B12%7D+%5C%5C+a_%7B21%7D+%26+a_%7B22%7D+%5Cend%7Bpmatrix%7D%2C%5Cquad+%5Cbegin%7Bcases%7D+x%3D1+%5C%5C+y%3D2+%5Cend%7Bcases%7D)
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <semantics>
+    <mrow>
+      <mi>A</mi>
+      <mo>=</mo>
+      <mrow>
+        <mo>(</mo>
+        <mtable displaystyle="false" scriptlevel="0">
+          <mtr>
+            <mtd>
+              <msub>
+                <mi>a</mi>
+                <mn>11</mn>
+              </msub>
+            </mtd>
+            <mtd>
+              <msub>
+                <mi>a</mi>
+                <mn>12</mn>
+              </msub>
+            </mtd>
+          </mtr>
+          <mtr>
+            <mtd>
+              <msub>
+                <mi>a</mi>
+                <mn>21</mn>
+              </msub>
+            </mtd>
+            <mtd>
+              <msub>
+                <mi>a</mi>
+                <mn>22</mn>
+              </msub>
+            </mtd>
+          </mtr>
+        </mtable>
+        <mo rspace="0.1667em">)</mo>
+      </mrow>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mrow>
+        <mo>{</mo>
+        <mtable displaystyle="false" scriptlevel="0">
+          <mtr>
+            <mtd style="text-align: left;justify-items: start;padding-right: 0;">
+              <mi>x</mi>
+              <mo>=</mo>
+              <mn>1</mn>
+            </mtd>
+          </mtr>
+          <mtr>
+            <mtd style="text-align: left;justify-items: start;padding-right: 0;">
+              <mi>y</mi>
+              <mo>=</mo>
+              <mn>2</mn>
+            </mtd>
+          </mtr>
+        </mtable>
+        <mo>⁣</mo>
+      </mrow>
+    </mrow>
+    <annotation encoding="application/x-tex">A=\begin{pmatrix} a_{11} &amp; a_{12} \\ a_{21} &amp; a_{22} \end{pmatrix},\quad \begin{cases} x=1 \\ y=2 \end{cases}</annotation>
+  </semantics>
+</math>
+```
+
+</details>
+
+
+Column and row lines, a frame, and a cell that spans both columns.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-table-lines-dark.svg"><img alt="a framed table with solid lines and a spanning cell" src="docs/img/feature-table-lines-light.svg" height="110"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=mathml&s=%3Cmath+display%3D%22block%22%3E%3Cmtable+columnlines%3D%22solid%22+rowlines%3D%22solid%22+frame%3D%22solid%22%3E%3Cmtr%3E%3Cmtd+columnspan%3D%222%22%3E%3Cmi%3Ex%3C%2Fmi%3E%3Cmo%3E%2B%3C%2Fmo%3E%3Cmi%3Ey%3C%2Fmi%3E%3Cmo%3E%2B%3C%2Fmo%3E%3Cmi%3Ez%3C%2Fmi%3E%3C%2Fmtd%3E%3C%2Fmtr%3E%3Cmtr%3E%3Cmtd%3E%3Cmi%3Ea%3C%2Fmi%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmi%3Eb%3C%2Fmi%3E%3C%2Fmtd%3E%3C%2Fmtr%3E%3C%2Fmtable%3E%3C%2Fmath%3E)
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <mtable columnlines="solid" rowlines="solid" frame="solid">
+    <mtr>
+      <mtd columnspan="2">
+        <mi>x</mi>
+        <mo>+</mo>
+        <mi>y</mi>
+        <mo>+</mo>
+        <mi>z</mi>
+      </mtd>
+    </mtr>
+    <mtr>
+      <mtd>
+        <mi>a</mi>
+      </mtd>
+      <mtd>
+        <mi>b</mi>
+      </mtd>
+    </mtr>
+  </mtable>
+</math>
+```
+
+</details>
+
+Rows labelled on the right, with `maligngroup` and `malignmark` aligning them at their `=`.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-table-labels-dark.svg"><img alt="two labelled rows aligned at their equals signs" src="docs/img/feature-table-labels-light.svg" height="110"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=mathml&s=%3Cmath+display%3D%22block%22%3E%3Cmtable+columnalign%3D%22left%22+side%3D%22right%22%3E%3Cmlabeledtr%3E%3Cmtd%3E%3Cmtext%3E%281%29%3C%2Fmtext%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmi%3Ea%3C%2Fmi%3E%3Cmaligngroup%2F%3E%3Cmalignmark%2F%3E%3Cmo%3E%3D%3C%2Fmo%3E%3Cmi%3Eb%3C%2Fmi%3E%3C%2Fmtd%3E%3C%2Fmlabeledtr%3E%3Cmlabeledtr%3E%3Cmtd%3E%3Cmtext%3E%282%29%3C%2Fmtext%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmi%3Eccc%3C%2Fmi%3E%3Cmaligngroup%2F%3E%3Cmalignmark%2F%3E%3Cmo%3E%3D%3C%2Fmo%3E%3Cmi%3Eb%3C%2Fmi%3E%3C%2Fmtd%3E%3C%2Fmlabeledtr%3E%3C%2Fmtable%3E%3C%2Fmath%3E)
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <mtable columnalign="left" side="right">
+    <mlabeledtr>
+      <mtd>
+        <mtext>(1)</mtext>
+      </mtd>
+      <mtd>
+        <mi>a</mi>
+        <maligngroup/>
+        <malignmark/>
+        <mo>=</mo>
+        <mi>b</mi>
+      </mtd>
+    </mlabeledtr>
+    <mlabeledtr>
+      <mtd>
+        <mtext>(2)</mtext>
+      </mtd>
+      <mtd>
+        <mi>ccc</mi>
+        <maligngroup/>
+        <malignmark/>
+        <mo>=</mo>
+        <mi>b</mi>
+      </mtd>
+    </mlabeledtr>
+  </mtable>
+</math>
+```
+
+</details>
+
+---
+
+### `mmultiscripts`
+
+Scripts on all four corners of a base.
+
+`\prescript{14}{6}{\mathrm{C}},\quad \prescript{\rho\sigma}{\mu\nu}{F},\quad \sideset{_a^b}{_c^d}\sum`
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-prescripts-dark.svg"><img alt="prescripts example" src="docs/img/feature-prescripts-light.svg" height="110"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=%5Cprescript%7B14%7D%7B6%7D%7B%5Cmathrm%7BC%7D%7D%2C%5Cquad+%5Cprescript%7B%5Crho%5Csigma%7D%7B%5Cmu%5Cnu%7D%7BF%7D%2C%5Cquad+%5Csideset%7B_a%5Eb%7D%7B_c%5Ed%7D%5Csum)
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <semantics>
+    <mrow>
+      <mmultiscripts>
+        <mrow>
+          <mspace></mspace>
+          <mi mathvariant="normal">C</mi>
+        </mrow>
+        <mprescripts></mprescripts>
+        <mn>6</mn>
+        <mn>14</mn>
+      </mmultiscripts>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mmultiscripts>
+        <mi>F</mi>
+        <mprescripts></mprescripts>
+        <mrow>
+          <mi>μ</mi>
+          <mspace></mspace>
+          <mi>ν</mi>
+        </mrow>
+        <mrow>
+          <mi>ρ</mi>
+          <mspace></mspace>
+          <mi>σ</mi>
+        </mrow>
+      </mmultiscripts>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mmultiscripts>
+        <mo movablelimits="false" lspace="0" rspace="0">∑</mo>
+        <mi>c</mi>
+        <mi>d</mi>
+        <mprescripts></mprescripts>
+        <mi>a</mi>
+        <mi>b</mi>
+      </mmultiscripts>
+    </mrow>
+    <annotation encoding="application/x-tex">\prescript{14}{6}{\mathrm{C}},\quad \prescript{\rho\sigma}{\mu\nu}{F},\quad \sideset{_a^b}{_c^d}\sum</annotation>
+  </semantics>
+</math>
+```
+
+</details>
+
+---
+
+### `menclose`
+
+Boxes and strikes.
+
+`\boxed{E=mc^2},\quad \cancel{x+y},\quad \xcancel{z}`
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-menclose-dark.svg"><img alt="menclose example" src="docs/img/feature-menclose-light.svg" height="98"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=%5Cboxed%7BE%3Dmc%5E2%7D%2C%5Cquad+%5Ccancel%7Bx%2By%7D%2C%5Cquad+%5Cxcancel%7Bz%7D)
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <semantics>
+    <mrow>
+      <menclose notation="box">
+        <mrow>
+          <mi>E</mi>
+          <mo>=</mo>
+          <mi>m</mi>
+          <msup>
+            <mi>c</mi>
+            <mn>2</mn>
+          </msup>
+        </mrow>
+      </menclose>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <menclose notation="updiagonalstrike">
+        <mrow>
+          <mi>x</mi>
+          <mo>+</mo>
+          <mi>y</mi>
+        </mrow>
+        <mrow class="menclose-updiagonalstrike"></mrow>
+      </menclose>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <menclose notation="updiagonalstrike downdiagonalstrike">
+        <mi>z</mi>
+        <mrow class="menclose-updiagonalstrike"></mrow>
+        <mrow class="menclose-downdiagonalstrike"></mrow>
+      </menclose>
+    </mrow>
+    <annotation encoding="application/x-tex">\boxed{E=mc^2},\quad \cancel{x+y},\quad \xcancel{z}</annotation>
+  </semantics>
+</math>
+```
+
+</details>
+
+### `flac`
+
+Flattened accent forms over a tall base: the same seven accents sit flatter on `f` than on `x`.
+These are the accents Cambria Math ships a flattened form for; New Computer Modern Math has none,
+so this example is set in Cambria Math.
+
+`\begin{array}{l} \hat{x},\;\tilde{x},\;\check{x},\;\breve{x},\;\acute{x},\;\grave{x},\;\mathring{x}\\ \hat{f},\;\tilde{f},\;\check{f},\;\breve{f},\;\acute{f},\;\grave{f},\;\mathring{f} \end{array}`
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-flat-accents-dark.svg"><img alt="seven accents over x and over f, flattened over the tall f" src="docs/img/feature-flat-accents-light.svg" height="110"></picture>
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <semantics>
+    <mrow>
+      <mtable displaystyle="false" scriptlevel="0" columnalign="left">
+        <mtr>
+          <mtd style="text-align: left;justify-items: start;">
+            <mover accent="true">
+              <mi>x</mi>
+              <mo stretchy="false">ˆ</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>x</mi>
+              <mo stretchy="false">˜</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>x</mi>
+              <mo stretchy="false">ˇ</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>x</mi>
+              <mo>˘</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>x</mi>
+              <mo>´</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>x</mi>
+              <mo>`</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>x</mi>
+              <mo>˚</mo>
+            </mover>
+          </mtd>
+        </mtr>
+        <mtr>
+          <mtd style="text-align: left;justify-items: start;">
+            <mover accent="true">
+              <mi>f</mi>
+              <mo stretchy="false">ˆ</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>f</mi>
+              <mo stretchy="false">˜</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>f</mi>
+              <mo stretchy="false">ˇ</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>f</mi>
+              <mo>˘</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>f</mi>
+              <mo>´</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>f</mi>
+              <mo>`</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>f</mi>
+              <mo>˚</mo>
+            </mover>
+          </mtd>
+        </mtr>
+      </mtable>
+    </mrow>
+    <annotation encoding="application/x-tex">\begin{array}{l} \hat{x},\;\tilde{x},\;\check{x},\;\breve{x},\;\acute{x},\;\grave{x},\;\mathring{x}\\ \hat{f},\;\tilde{f},\;\check{f},\;\breve{f},\;\acute{f},\;\grave{f},\;\mathring{f} \end{array}</annotation>
+  </semantics>
+</math>
+```
+
+</details>
+
+---
+
+### `font-feature-settings`
+
+OpenType features switch on with the CSS `font-feature-settings` property. With New Computer
+Modern Math, `ss03` selects its own double-struck letters instead of the AMS-style ones,
+which are based on Times and look mismatched next to the rest of the font.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-stylistic-sets-dark.svg"><img alt="stylistic-sets example" src="docs/img/feature-stylistic-sets-light.svg" height="101"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=mathml&s=%3Cmath+display%3D%22block%22%3E%3Cmtable+columnalign%3D%22left%22%3E%3Cmtr%3E%3Cmtd%3E%3Cmtext%3Edefault%3C%2Fmtext%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmrow%3E%3Cmi%3E%26%23x2115%3B%3C%2Fmi%3E%3Cmo%3E%26subset%3B%3C%2Fmo%3E%3Cmi%3E%26%23x2124%3B%3C%2Fmi%3E%3Cmo%3E%26subset%3B%3C%2Fmo%3E%3Cmi%3E%26%23x211A%3B%3C%2Fmi%3E%3Cmo%3E%26subset%3B%3C%2Fmo%3E%3Cmi%3E%26%23x211D%3B%3C%2Fmi%3E%3Cmo%3E%26subset%3B%3C%2Fmo%3E%3Cmi%3E%26%23x2102%3B%3C%2Fmi%3E%3Cmo%3E%2C%3C%2Fmo%3E%3Cmspace+width%3D%221em%22%2F%3E%3Cmi%3E%26%23x1D538%3B%3C%2Fmi%3E%3Cmo%3E%26times%3B%3C%2Fmo%3E%3Cmi%3E%26%23x1D539%3B%3C%2Fmi%3E%3C%2Fmrow%3E%3C%2Fmtd%3E%3C%2Fmtr%3E%3Cmtr%3E%3Cmtd%3E%3Cmtext%3Ess03%3C%2Fmtext%3E%3C%2Fmtd%3E%3Cmtd%3E%3Cmrow+style%3D%22font-feature-settings%3A+%27ss03%27%22%3E%3Cmi%3E%26%23x2115%3B%3C%2Fmi%3E%3Cmo%3E%26subset%3B%3C%2Fmo%3E%3Cmi%3E%26%23x2124%3B%3C%2Fmi%3E%3Cmo%3E%26subset%3B%3C%2Fmo%3E%3Cmi%3E%26%23x211A%3B%3C%2Fmi%3E%3Cmo%3E%26subset%3B%3C%2Fmo%3E%3Cmi%3E%26%23x211D%3B%3C%2Fmi%3E%3Cmo%3E%26subset%3B%3C%2Fmo%3E%3Cmi%3E%26%23x2102%3B%3C%2Fmi%3E%3Cmo%3E%2C%3C%2Fmo%3E%3Cmspace+width%3D%221em%22%2F%3E%3Cmi%3E%26%23x1D538%3B%3C%2Fmi%3E%3Cmo%3E%26times%3B%3C%2Fmo%3E%3Cmi%3E%26%23x1D539%3B%3C%2Fmi%3E%3C%2Fmrow%3E%3C%2Fmtd%3E%3C%2Fmtr%3E%3C%2Fmtable%3E%3C%2Fmath%3E)
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <mtable columnalign="left">
+    <mtr>
+      <mtd><mtext>default</mtext></mtd>
+      <mtd><mrow><mi>&#x2115;</mi><mo>&subset;</mo><mi>&#x2124;</mi><mo>&subset;</mo><mi>&#x211A;</mi><mo>&subset;</mo><mi>&#x211D;</mi><mo>&subset;</mo><mi>&#x2102;</mi><mo>,</mo><mspace width="1em"/><mi>&#x1D538;</mi><mo>&times;</mo><mi>&#x1D539;</mi></mrow></mtd>
+    </mtr>
+    <mtr>
+      <mtd><mtext>ss03</mtext></mtd>
+      <mtd><mrow style="font-feature-settings: 'ss03'"><mi>&#x2115;</mi><mo>&subset;</mo><mi>&#x2124;</mi><mo>&subset;</mo><mi>&#x211A;</mi><mo>&subset;</mo><mi>&#x211D;</mi><mo>&subset;</mo><mi>&#x2102;</mi><mo>,</mo><mspace width="1em"/><mi>&#x1D538;</mi><mo>&times;</mo><mi>&#x1D539;</mi></mrow></mtd>
+    </mtr>
+  </mtable>
+</math>
+```
+
+</details>
+
+The property is inherited, so it can be set on `<math>`, on `<mstyle>` or on a single token, and
+`normal` resets it. From Rust, set `StyleOptions::font_features` for the whole formula, or
+`MathComputedStyle::font_features` per node when you implement `MathTree` yourself. In JavaScript,
+call `renderer.set_font_features("'ss03'")`.
+
+---
+
+### `alttext`
+
+Support for automatic generation of English `alt` text for equations. The equation below gets the alt
+text
+`e to the power i pi, end exponent plus 1 equals 0`.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-alttext-dark.svg"><img alt="Euler's identity" src="docs/img/feature-alttext-light.svg" height="60"></picture>
+
+[Open in the playground →](https://manuel-rhdt.github.io/formel/#m=latex&s=e%5E%7Bi%5Cpi%7D+%2B+1+%3D+0)
+
+<details>
+<summary>MathML source</summary>
+
+```xml
+<math display="block">
+  <semantics>
+    <mrow>
+      <msup>
+        <mi>e</mi>
+        <mrow>
+          <mi>i</mi>
+          <mspace/>
+          <mi>π</mi>
+        </mrow>
+      </msup>
+      <mo>+</mo>
+      <mn>1</mn>
+      <mo>=</mo>
+      <mn>0</mn>
+    </mrow>
+    <annotation encoding="application/x-tex">e^{i\pi} + 1 = 0</annotation>
+  </semantics>
+</math>
+```
+
+</details>
 
 ## Gallery
 
@@ -337,28 +1485,6 @@ $$
 ```
 
 </details>
-
-## Stylistic sets and font features
-
-OpenType features such as stylistic sets can be switched on with CSS `font-feature-settings`. With
-New Computer Modern Math, `ss03` selects the NewCM-based doublestruck letters instead of the default
-AMS-style ones, which are based on Times and look mismatched next to the rest of the font:
-
-<table>
-<tr><td width="150"><sub>New Computer Modern Math</sub></td><td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/stylistic-sets-newcm-dark.svg"><img alt="doublestruck letters in New Computer Modern Math, default and with ss03" src="docs/img/stylistic-sets-newcm-light.svg" height="109"></picture></td></tr>
-</table>
-
-```xml
-<math display="block">
-  <mi>&#x211D;</mi>                                                      <!-- default -->
-  <mrow style="font-feature-settings: 'ss03'"><mi>&#x211D;</mi></mrow>   <!-- ss03 -->
-</math>
-```
-
-The property is inherited, so it can be set on `<math>`, on `<mstyle>` or on a single token, and
-`normal` resets it. From Rust, set `StyleOptions::font_features` for the whole formula, or
-`MathComputedStyle::font_features` per node when you implement `MathTree` yourself. In JavaScript,
-call `renderer.set_font_features("'ss03'")`.
 
 ## Mixed fonts
 

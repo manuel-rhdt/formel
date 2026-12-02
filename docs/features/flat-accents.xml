@@ -1,0 +1,97 @@
+<math display="block">
+  <semantics>
+    <mrow>
+      <mtable displaystyle="false" scriptlevel="0" columnalign="left">
+        <mtr>
+          <mtd style="text-align: left;justify-items: start;">
+            <mover accent="true">
+              <mi>x</mi>
+              <mo stretchy="false">ˆ</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>x</mi>
+              <mo stretchy="false">˜</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>x</mi>
+              <mo stretchy="false">ˇ</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>x</mi>
+              <mo>˘</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>x</mi>
+              <mo>´</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>x</mi>
+              <mo>`</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>x</mi>
+              <mo>˚</mo>
+            </mover>
+          </mtd>
+        </mtr>
+        <mtr>
+          <mtd style="text-align: left;justify-items: start;">
+            <mover accent="true">
+              <mi>f</mi>
+              <mo stretchy="false">ˆ</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>f</mi>
+              <mo stretchy="false">˜</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>f</mi>
+              <mo stretchy="false">ˇ</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>f</mi>
+              <mo>˘</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>f</mi>
+              <mo>´</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>f</mi>
+              <mo>`</mo>
+            </mover>
+            <mo>,</mo>
+            <mspace width="0.2777778em"></mspace>
+            <mover accent="true">
+              <mi>f</mi>
+              <mo>˚</mo>
+            </mover>
+          </mtd>
+        </mtr>
+      </mtable>
+    </mrow>
+    <annotation encoding="application/x-tex">\begin{array}{l} \hat{x},\;\tilde{x},\;\check{x},\;\breve{x},\;\acute{x},\;\grave{x},\;\mathring{x}\\ \hat{f},\;\tilde{f},\;\check{f},\;\breve{f},\;\acute{f},\;\grave{f},\;\mathring{f} \end{array}</annotation>
+  </semantics>
+</math>

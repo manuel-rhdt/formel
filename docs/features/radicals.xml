@@ -1,0 +1,47 @@
+<math display="block">
+  <semantics>
+    <mrow>
+      <msqrt>
+        <mi>x</mi>
+      </msqrt>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mroot>
+        <mrow>
+          <msup>
+            <mi>x</mi>
+            <mn>2</mn>
+          </msup>
+          <mo>+</mo>
+          <msup>
+            <mi>y</mi>
+            <mn>2</mn>
+          </msup>
+        </mrow>
+        <mn>3</mn>
+      </mroot>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <msqrt>
+        <mrow>
+          <mn>1</mn>
+          <mo>+</mo>
+          <msqrt>
+            <mrow>
+              <mn>1</mn>
+              <mo>+</mo>
+              <msqrt>
+                <mrow>
+                  <mn>1</mn>
+                  <mo>+</mo>
+                  <mo lspace="0" rspace="0">⋯</mo>
+                </mrow>
+              </msqrt>
+            </mrow>
+          </msqrt>
+        </mrow>
+      </msqrt>
+    </mrow>
+    <annotation encoding="application/x-tex">\sqrt{x},\quad \sqrt[3]{x^2+y^2},\quad \sqrt{1+\sqrt{1+\sqrt{1+\cdots}}}</annotation>
+  </semantics>
+</math>

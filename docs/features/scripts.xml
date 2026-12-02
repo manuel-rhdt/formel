@@ -1,0 +1,48 @@
+<math display="block">
+  <semantics>
+    <mrow>
+      <msub>
+        <mi>x</mi>
+        <mi>i</mi>
+      </msub>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <msup>
+        <mi>x</mi>
+        <mn>2</mn>
+      </msup>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <msubsup>
+        <mi>x</mi>
+        <mi>i</mi>
+        <mn>2</mn>
+      </msubsup>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <msup>
+        <mi>f</mi>
+        <mo>′</mo>
+      </msup>
+      <mo stretchy="false">(</mo>
+      <mi>x</mi>
+      <mo stretchy="false">)</mo>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <msubsup>
+        <mo lspace="0">∫</mo>
+        <mi>a</mi>
+        <mi>b</mi>
+      </msubsup>
+      <mi>f</mi>
+      <mo stretchy="false">(</mo>
+      <mi>x</mi>
+      <mo stretchy="false">)</mo>
+      <mspace width="0.16666667em"></mspace>
+      <mi>d</mi>
+      <mspace></mspace>
+      <mi>x</mi>
+    </mrow>
+    <annotation encoding="application/x-tex">x_i,\quad x^2,\quad x_i^2,\quad f'(x),\quad \int_a^b f(x)\,dx</annotation>
+  </semantics>
+</math>

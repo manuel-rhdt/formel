@@ -1,0 +1,61 @@
+<math display="block">
+  <semantics>
+    <mrow>
+      <mover accent="true">
+        <mi>x</mi>
+        <mo stretchy="false">ˆ</mo>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mover accent="true">
+        <mi>x</mi>
+        <mo stretchy="false">¯</mo>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mover accent="true">
+        <mi>v</mi>
+        <mo stretchy="false">⃗</mo>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mover accent="true">
+        <mrow>
+          <mi>A</mi>
+          <mspace></mspace>
+          <mi>B</mi>
+          <mspace></mspace>
+          <mi>C</mi>
+        </mrow>
+        <mo stretchy="true">̂</mo>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mover>
+        <mover accent="true">
+          <mrow>
+            <mi>a</mi>
+            <mo>+</mo>
+            <mi>b</mi>
+          </mrow>
+          <mo>⏞</mo>
+        </mover>
+        <mi>n</mi>
+      </mover>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <munder>
+        <munder accentunder="true">
+          <mrow>
+            <mi>a</mi>
+            <mo>+</mo>
+            <mi>b</mi>
+          </mrow>
+          <mo>⏟</mo>
+        </munder>
+        <mi>m</mi>
+      </munder>
+    </mrow>
+    <annotation encoding="application/x-tex">\hat{x},\quad \bar{x},\quad \vec{v},\quad \widehat{ABC},\quad \overbrace{a+b}^{n},\quad \underbrace{a+b}_{m}</annotation>
+  </semantics>
+</math>
