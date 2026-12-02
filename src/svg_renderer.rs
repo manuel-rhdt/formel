@@ -87,15 +87,15 @@ impl Fit {
     }
 }
 
-#[derive(Debug, Default, Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub struct Flags {
     /// Fill the boxes of token elements.
     pub show_ink_bounds: bool,
     /// Outline the border box of every element.
     pub show_logical_bounds: bool,
     /// Overlay each token with transparent SVG `<text>`, so the formula can be selected, copied
-    /// and found by the browser, and its text survives in printed PDFs. Off by default: it adds
-    /// one element per token and copies come out one token per line.
+    /// and found by the browser, and its text survives in printed PDFs. On by default; it adds
+    /// one element per token, and copies come out one token per line.
     pub text_layer: bool,
     /// Space kept around the formula on every side, in the layout's unit (px) — not necessarily
     /// the font's. [`DEFAULT_MARGIN_EM`] times the font size is the usual choice; 0 keeps the box
@@ -107,6 +107,19 @@ pub struct Flags {
     pub font_size: Option<f32>,
     /// What the `viewBox` is fitted to.
     pub fit: Fit,
+}
+
+impl Default for Flags {
+    fn default() -> Self {
+        Flags {
+            show_ink_bounds: false,
+            show_logical_bounds: false,
+            text_layer: true,
+            margin: 0.0,
+            font_size: None,
+            fit: Fit::default(),
+        }
+    }
 }
 
 /// The `viewBox` of the rendered SVG: the root's border box, widened where the formula's ink
