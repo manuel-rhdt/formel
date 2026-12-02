@@ -29,6 +29,7 @@ converter to handle a subset of latex syntax.
   - [msqrt, mroot](#msqrt-mroot)
   - [munderover](#munderover)
   - [mo](#mo)
+  - [mspace](#mspace)
   - [mover, munder](#mover-munder)
   - [mtable](#mtable)
   - [mmultiscripts](#mmultiscripts)
@@ -150,7 +151,7 @@ Letters from the math alphanumeric blocks: bold, double-struck, script, fraktur,
 
 ### `msub, msup, msubsup`
 
-Sub- and superscripts, with TeX's italic correction on the base.
+Sub- and superscripts, also as side scripts on a large operator.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-scripts-dark.svg"><img alt="scripts example" src="docs/img/feature-scripts-light.svg" height="110"></picture>
 
@@ -160,12 +161,25 @@ Sub- and superscripts, with TeX's italic correction on the base.
 ```xml
 <math display="block">
   <mrow>
+    <msub>
+      <mi>x</mi>
+      <mi>i</mi>
+    </msub>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <msup>
+      <mi>x</mi>
+      <mn class="tml-sml-pad">2</mn>
+    </msup>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
     <msubsup>
       <mi>x</mi>
       <mi>i</mi>
       <mn class="tml-sml-pad">2</mn>
     </msubsup>
-    <mo>+</mo>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
     <msup>
       <mi>f</mi>
       <mo lspace="0em" rspace="0em" class="tml-prime tml-lrg-pad">′</mo>
@@ -175,50 +189,22 @@ Sub- and superscripts, with TeX's italic correction on the base.
       <mi>x</mi>
       <mo fence="true" form="postfix" stretchy="false">)</mo>
     </mrow>
-    <mo>+</mo>
-    <msub>
-      <mi>T</mi>
-      <mrow>
-        <mi>μ</mi>
-        <mi>ν</mi>
-      </mrow>
-    </msub>
     <mo separator="true">,</mo>
-    <mspace width="2em"></mspace>
-    <msup>
-      <mi>e</mi>
-      <mrow class="tml-sml-pad">
-        <mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo>
-        <mi>x</mi>
-      </mrow>
-    </msup>
-    <mo>=</mo>
+    <mspace width="1em"></mspace>
+    <msubsup>
+      <mo movablelimits="false">∫</mo>
+      <mi>a</mi>
+      <mi>b</mi>
+    </msubsup>
+    <mi>f</mi>
     <mrow>
-      <munderover>
-        <mo movablelimits="false">∑</mo>
-        <mrow>
-          <mi>k</mi>
-          <mo>=</mo>
-          <mn>0</mn>
-        </mrow>
-        <mi>∞</mi>
-      </munderover>
+      <mo fence="true" form="prefix" stretchy="false">(</mo>
+      <mi>x</mi>
+      <mo fence="true" form="postfix" stretchy="false">)</mo>
     </mrow>
-    <mfrac>
-      <msup>
-        <mrow>
-          <mo fence="true" form="prefix" stretchy="false">(</mo>
-          <mo form="prefix" stretchy="false">−</mo>
-          <mi>x</mi>
-          <mo fence="true" form="postfix" stretchy="false">)</mo>
-        </mrow>
-        <mi>k</mi>
-      </msup>
-      <mrow>
-        <mi>k</mi>
-        <mo form="postfix" stretchy="false" lspace="0em" rspace="0em">!</mo>
-      </mrow>
-    </mfrac>
+    <mspace width="0.1667em"></mspace>
+    <mi>d</mi>
+    <mi>x</mi>
   </mrow>
 </math>
 ```
@@ -497,36 +483,33 @@ Fences grown from the font's variants and assemblies.
 
 </details>
 
-Spacing around and between terms comes from the operator dictionary: `sin x` and `ab` need no markup.
+### `mspace`
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-spacing-dark.svg"><img alt="spacing example" src="docs/img/feature-spacing-light.svg" height="110"></picture>
+Explicit spaces: thin, medium, thick, quad and double quad.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/feature-mspace-dark.svg"><img alt="mspace example" src="docs/img/feature-mspace-light.svg" height="110"></picture>
 
 <details>
 <summary>MathML source</summary>
 
 ```xml
 <math display="block">
-  <mtable>
+  <mtable columnalign="left">
     <mtr>
       <mtd class="tml-left" style="padding-left:0pt;padding-right:0pt;">
         <mrow>
-          <mrow>
-            <mi>sin</mi>
-            <mo>⁡</mo>
-            <mspace width="0.1667em"></mspace>
-          </mrow>
-          <mi>x</mi>
-          <mo separator="true">,</mo>
-          <mspace width="1em"></mspace>
-          <mi>f</mi>
-          <mrow>
-            <mo fence="true" form="prefix" stretchy="false">(</mo>
-            <mi>x</mi>
-            <mo fence="true" form="postfix" stretchy="false">)</mo>
-          </mrow>
+          <mi>a</mi>
+          <mspace width="0.1667em"></mspace>
+          <mi>b</mi>
           <mo separator="true">,</mo>
           <mspace width="1em"></mspace>
           <mi>a</mi>
+          <mspace width="0.2222em"></mspace>
+          <mi>b</mi>
+          <mo separator="true">,</mo>
+          <mspace width="1em"></mspace>
+          <mi>a</mi>
+          <mspace width="0.2778em"></mspace>
           <mi>b</mi>
         </mrow>
       </mtd>
@@ -535,16 +518,13 @@ Spacing around and between terms comes from the operator dictionary: `sin x` and
       <mtd class="tml-left" style="padding-left:0pt;padding-right:0pt;">
         <mrow>
           <mi>a</mi>
-          <mrow>
-            <mo fence="true" form="prefix" stretchy="false">(</mo>
-            <mi>b</mi>
-            <mo fence="true" form="postfix" stretchy="false">)</mo>
-          </mrow>
+          <mspace width="1em"></mspace>
+          <mi>b</mi>
           <mo separator="true">,</mo>
           <mspace width="1em"></mspace>
-          <mi>A</mi>
-          <mo>→</mo>
-          <mi>B</mi>
+          <mi>a</mi>
+          <mspace width="2em"></mspace>
+          <mi>b</mi>
         </mrow>
       </mtd>
     </mtr>

@@ -1,11 +1,24 @@
 <math display="block">
   <mrow>
+    <msub>
+      <mi>x</mi>
+      <mi>i</mi>
+    </msub>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
+    <msup>
+      <mi>x</mi>
+      <mn class="tml-sml-pad">2</mn>
+    </msup>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
     <msubsup>
       <mi>x</mi>
       <mi>i</mi>
       <mn class="tml-sml-pad">2</mn>
     </msubsup>
-    <mo>+</mo>
+    <mo separator="true">,</mo>
+    <mspace width="1em"></mspace>
     <msup>
       <mi>f</mi>
       <mo lspace="0em" rspace="0em" class="tml-prime tml-lrg-pad">′</mo>
@@ -15,49 +28,21 @@
       <mi>x</mi>
       <mo fence="true" form="postfix" stretchy="false">)</mo>
     </mrow>
-    <mo>+</mo>
-    <msub>
-      <mi>T</mi>
-      <mrow>
-        <mi>μ</mi>
-        <mi>ν</mi>
-      </mrow>
-    </msub>
     <mo separator="true">,</mo>
-    <mspace width="2em"></mspace>
-    <msup>
-      <mi>e</mi>
-      <mrow class="tml-sml-pad">
-        <mo form="prefix" stretchy="false" lspace="0em" rspace="0em">−</mo>
-        <mi>x</mi>
-      </mrow>
-    </msup>
-    <mo>=</mo>
+    <mspace width="1em"></mspace>
+    <msubsup>
+      <mo movablelimits="false">∫</mo>
+      <mi>a</mi>
+      <mi>b</mi>
+    </msubsup>
+    <mi>f</mi>
     <mrow>
-      <munderover>
-        <mo movablelimits="false">∑</mo>
-        <mrow>
-          <mi>k</mi>
-          <mo>=</mo>
-          <mn>0</mn>
-        </mrow>
-        <mi>∞</mi>
-      </munderover>
+      <mo fence="true" form="prefix" stretchy="false">(</mo>
+      <mi>x</mi>
+      <mo fence="true" form="postfix" stretchy="false">)</mo>
     </mrow>
-    <mfrac>
-      <msup>
-        <mrow>
-          <mo fence="true" form="prefix" stretchy="false">(</mo>
-          <mo form="prefix" stretchy="false">−</mo>
-          <mi>x</mi>
-          <mo fence="true" form="postfix" stretchy="false">)</mo>
-        </mrow>
-        <mi>k</mi>
-      </msup>
-      <mrow>
-        <mi>k</mi>
-        <mo form="postfix" stretchy="false" lspace="0em" rspace="0em">!</mo>
-      </mrow>
-    </mfrac>
+    <mspace width="0.1667em"></mspace>
+    <mi>d</mi>
+    <mi>x</mi>
   </mrow>
 </math>
