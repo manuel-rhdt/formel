@@ -6,28 +6,37 @@
       <mfrac>
         <mrow>
           <mo lspace="0" rspace="0">−</mo>
-          <mi mathcolor="#539bf5">b</mi>
+          <mrow style="color:#48BBE8;">
+            <mi>b</mi>
+          </mrow>
           <mo>±</mo>
           <msqrt>
             <mrow>
               <msup>
-                <mi mathcolor="#539bf5">b</mi>
+                <mrow style="color:#48BBE8;">
+                  <mi>b</mi>
+                </mrow>
                 <mn>2</mn>
               </msup>
               <mo>−</mo>
               <mn>4</mn>
-              <mi mathcolor="#e5534b">a</mi>
-              <mspace/>
-              <mi mathcolor="#57ab5a">c</mi>
+              <mrow style="color:#FF5C31;">
+                <mi>a</mi>
+              </mrow>
+              <mrow style="color:#129F57;">
+                <mi>c</mi>
+              </mrow>
             </mrow>
           </msqrt>
         </mrow>
         <mrow>
           <mn>2</mn>
-          <mi mathcolor="#e5534b">a</mi>
+          <mrow style="color:#FF5C31;">
+            <mi>a</mi>
+          </mrow>
         </mrow>
       </mfrac>
     </mrow>
-    <annotation encoding="application/x-tex">x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}</annotation>
+    <annotation encoding="application/x-tex">x = \frac{-\textcolor{CornflowerBlue}{b} \pm \sqrt{\textcolor{CornflowerBlue}{b}^2 - 4\textcolor{RedOrange}{a}\textcolor{ForestGreen}{c}}}{2\textcolor{RedOrange}{a}}</annotation>
   </semantics>
 </math>
