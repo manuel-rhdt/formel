@@ -78,34 +78,39 @@ Without a bundler, load the ESM bundle from jsDelivr or unpkg:
 import init, { MathRenderer } from "https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@0.1/+esm";
 ```
 
-The shortest setup is one script tag — nothing to mark up in your content and no stylesheet:
+### One-script setup for static TeX pages
+
+If your MathJax page uses standard delimiters in ordinary page text and TeX commands that Formel
+supports, replace the MathJax script tag with the automatic build. Replace `VERSION` with a published
+package version that includes the browser builds.
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@0.4.0/formel-auto.min.js"
-        data-font="/fonts/latinmodern-math.otf"></script>
+<script src="https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@VERSION/formel-auto.min.js"></script>
 ```
 
-It renders the `\( … \)` inline and `\[ … \]` display formulas in the page's text, skips `code`,
-`pre`, `script`, `style` and anything already rendered, and leaves a formula that does not parse on
-the page as its own source. `$…$` is off by default because prose has prices; `data-dollar="true"`
-takes it. `data-root` narrows the search, and without `data-font` it loads Stix Two Math from this
-repository. In hand-written HTML, escape a formula's `&`, `<` and `>` (`&amp;`, `&lt;`,
-`&gt;`): the renderer reads the element's text, so the entities never reach it, but a raw `<` is what
-a parser is entitled to read as the start of a tag.
+Formel typesets the page on load and fetches STIX Two Math by default. It shares MathJax’s default
+TeX delimiters. Use `\( … \)` for inline math and `\[ … \]` or `$$ … $$` for display math.
+Add `data-dollar="true"` to also recognize inline `$ … $`, `data-font="/fonts/latinmodern-math.otf"`
+to use your own OpenType MATH font, or `data-root` to limit scanning to a CSS selector.
 
-While the module and the font download, each formula shows its own source, dimmed, and the page
-carries `data-formel="pending"` until everything is typeset — no unstyled flash and nothing jumps
-afterwards. `data-placeholder="skeleton"` shows a grey bar instead of the source, for pages where raw
-LaTeX would confuse readers; `data-css="false"` leaves the styling to you, with `.formel-pending` as
-the hook. Everything below — `MathRenderer`, `inlineHtml`, … — is on the same `formel` object, and
-`formel.renderAll()` renders content added later.
+Keep each formula and its delimiters in a single text node. The scan skips elements such as `code`,
+`pre`, `script`, and `style`. In handwritten HTML, escape `&`, `<`, and `>` as `&amp;`, `&lt;`,
+and `&gt;`. Formulas that fail to render remain visible as source.
 
-For a page without a bundler and without module support, `formel.min.js` is a classic script that
-puts the same API on `window.formel`. It fetches the module from the directory it was loaded from,
-so keep it next to `formel_wasm_bg.wasm`:
+Pages that depend on MathJax configuration, extensions, or JavaScript APIs need migration. For
+content added after startup, call `formel.renderAll()` after inserting it into the page.
+
+Formulas show dimmed source while the renderer loads. Set `data-placeholder="skeleton"` to show a
+placeholder instead, or `data-css="false"` to supply your own styles for `.formel-pending`.
+
+### Manual setup with a classic script
+
+`formel.min.js` exposes the JavaScript API on `window.formel` and requires an explicit call to
+`formel.init()`. The jsDelivr and unpkg package-root URLs serve this build. If you self-host it,
+keep it next to `formel_wasm_bg.wasm`.
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@0.3.0/formel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@VERSION/formel.min.js"></script>
 <script>
   formel.init().then(async (formel) => {
     const font = await fetch("/fonts/latinmodern-math.otf").then((r) => r.arrayBuffer());

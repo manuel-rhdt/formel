@@ -161,8 +161,6 @@ test("the <script> bundle instantiates from the script's own directory", async (
   assert.match(root.formel.inlineHtml(rendering, { size: "1em" }), /^<svg /);
 });
 
-// The automatic build: one script tag, delimiters in the page's own text. The DOM pass needs a
-// browser, so what CI owns is the delimiter splitting, which is the part with the escapes in it.
 test("the automatic build splits text into maths the way the page expects", async () => {
   const code = await readFile(at("formel-auto.min.js"), "utf8");
   assert.doesNotMatch(code, /^\s*(import|export)\s/m, "an IIFE must contain no module syntax");
@@ -194,7 +192,7 @@ test("the automatic build splits text into maths the way the page expects", asyn
   // objects made inside the vm have that realm's prototypes, so compare plain data
   const split = (text, options) => JSON.parse(JSON.stringify(formel.splitText(text, options)));
 
-  // the delimiters KaTeX's auto-render uses by default
+  // The delimiters MathJax's TeX input uses by default.
   assert.deepEqual(split("a \\(x^2\\) b"), [
     { text: "a " },
     { tex: "x^2", display: false, whole: "\\(x^2\\)" },
@@ -203,6 +201,12 @@ test("the automatic build splits text into maths the way the page expects", asyn
   assert.deepEqual(split("\\[\\frac{a}{b}\\]"), [
     { tex: "\\frac{a}{b}", display: true, whole: "\\[\\frac{a}{b}\\]" },
   ]);
+
+  for (const options of [undefined, { dollar: true }]) {
+    assert.deepEqual(split("$$x^2$$", options), [
+      { tex: "x^2", display: true, whole: "$$x^2$$" },
+    ]);
+  }
 
   // a lone $ is prose unless asked for, and then it still skips an escaped one
   assert.deepEqual(split("costs $5 and $6"), [{ text: "costs $5 and $6" }]);
@@ -214,6 +218,75 @@ test("the automatic build splits text into maths the way the page expects", asyn
   // an unclosed delimiter is text, not a formula
   assert.deepEqual(split("a \\(\\frac{1}{ b"), [{ text: "a \\(\\frac{1}{ b" }]);
 });
+
+for (const assetsFirst of [true, false]) {
+  const order = assetsFirst ? "assets load before" : "assets load after";
+  test("the automatic build typesets when " + order + " DOMContentLoaded", async () => {
+    const code = await readFile(at("formel-auto.min.js"), "utf8");
+    const documentElement = { dataset: {} };
+    const placeholders = [];
+    const rendered = [];
+    const text = {
+      nodeValue: assetsFirst ? "\\(x^2\\)" : "$$x^2$$",
+      replaceWith(fragment) { placeholders.push(...fragment.children); },
+    };
+    const root = { querySelectorAll: () => placeholders };
+    let onDOMContentLoaded;
+    let releaseAssets;
+    const assets = new Promise((resolve) => { releaseAssets = resolve; });
+    const sandbox = {
+      URL,
+      Response,
+      TextDecoder,
+      TextEncoder,
+      console,
+      fetch: async (url) => {
+        await assets;
+        return String(url).endsWith(".wasm")
+          ? new Response(wasm, { headers: { "content-type": "application/wasm" } })
+          : new Response(font);
+      },
+      NodeFilter: { SHOW_TEXT: 4, FILTER_ACCEPT: 1 },
+      document: {
+        readyState: "loading",
+        documentElement,
+        currentScript: {
+          src: "https://cdn.example/lib/formel-auto.min.js",
+          getAttribute: (name) => name === "data-css" ? "false" : null,
+        },
+        querySelector: () => root,
+        addEventListener: (name, callback) => {
+          assert.equal(name, "DOMContentLoaded");
+          onDOMContentLoaded = callback;
+        },
+        createTreeWalker: (_root, _filter, { acceptNode }) => {
+          const nodes = [text].filter((node) => acceptNode(node) === 1);
+          return { nextNode() { return (this.currentNode = nodes.shift()); } };
+        },
+        createDocumentFragment: () => ({
+          children: [],
+          append(child) { this.children.push(child); },
+        }),
+        createElement: () => ({
+          dataset: {},
+          replaceWith(element) { rendered.push(element); },
+        }),
+      },
+    };
+    vm.runInNewContext(code, sandbox);
+    if (assetsFirst) {
+      releaseAssets();
+      await sandbox.formel.pending;
+    }
+    onDOMContentLoaded();
+    if (!assetsFirst) releaseAssets();
+    await sandbox.formel.pending;
+
+    assert.equal(documentElement.dataset.formel, "ready");
+    assert.equal(rendered.length, 1);
+    assert.match(rendered[0].innerHTML, /^<svg /);
+  });
+}
 
 test("the tarball contains what the export map points at", async () => {
   const output = execFileSync("npm", ["pack", "--dry-run", "--json"], {

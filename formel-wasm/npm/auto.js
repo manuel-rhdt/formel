@@ -6,7 +6,7 @@
 // Data attributes:
 //   data-font     URL of an OpenType MATH font (default: Stix Two Math from the repository)
 //   data-root     CSS selector to search (default: "body")
-//   data-dollar   "true" to take $…$ and $$…$$ as well — off by default, because prose has prices
+//   data-dollar   "true" to also take inline $…$ — off by default, because prose has prices
 //   data-placeholder  "skeleton" shows a grey bar instead of the formula's source while loading
 //   data-css      "false" to leave the pending styling to the page's own stylesheet
 //
@@ -21,7 +21,7 @@ const SKIP = new Set(["CODE", "PRE", "SCRIPT", "STYLE", "TEXTAREA", "KBD", "SAMP
 /**
  * Splits text into literal pieces and formulas.
  *
- * The delimiters are KaTeX's auto-render defaults: `$$…$$` and `\[…\]` display, `\(…\)` inline.
+ * The delimiters match MathJax's TeX defaults: `$$…$$` and `\[…\]` display, `\(…\)` inline.
  * A lone `$` is only recognized when asked for, since "costs $5 and $6" is prose.
  *
  * @param {string} text
@@ -30,11 +30,12 @@ const SKIP = new Set(["CODE", "PRE", "SCRIPT", "STYLE", "TEXTAREA", "KBD", "SAMP
  */
 export function splitText(text, { dollar = false } = {}) {
   const pairs = [
+    { open: "$$", close: "$$", display: true },
     { open: "\\[", close: "\\]", display: true },
     { open: "\\(", close: "\\)", display: false },
   ];
   if (dollar) {
-    pairs.push({ open: "$$", close: "$$", display: true }, { open: "$", close: "$", display: false });
+    pairs.push({ open: "$", close: "$", display: false });
   }
   // longest opener first, so $$ is not eaten by $
   pairs.sort((a, b) => b.open.length - a.open.length);
@@ -78,7 +79,7 @@ function wrapPending(root) {
   const walker = document.createTreeWalker(start, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
       const value = node.nodeValue;
-      if (value.indexOf("\\") < 0 && !(formel.dollar && value.indexOf("$") >= 0)) return NodeFilter.FILTER_REJECT;
+      if (value.indexOf("\\") < 0 && !value.includes(formel.dollar ? "$" : "$$")) return NodeFilter.FILTER_REJECT;
       for (let p = node.parentElement; p; p = p.parentElement) {
         if (SKIP.has(p.tagName) || p.classList.contains("formel") || p.classList.contains("formel-pending")) {
           return NodeFilter.FILTER_REJECT;
@@ -184,8 +185,8 @@ function load(wasmUrl, font) {
  * @param {string} [options.font] the font's URL; defaults to `data-font` or Stix Two Math
  */
 formel.init = function (options) {
-  if (formel.ready) return Promise.resolve(formel);
   formel.pending = formel.pending || load(options && options.wasmUrl, options && options.font);
+  // The assets may already be ready when DOMContentLoaded wraps the page.
   return formel.pending.then((self) => {
     renderPending();
     document.documentElement.dataset.formel = "ready";
