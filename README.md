@@ -155,6 +155,8 @@ Letters from the math alphanumeric blocks: bold, double-struck, script, fraktur,
 
 </details>
 
+---
+
 ### `msub, msup, msubsup`
 
 Sub- and superscripts, also as side scripts on a large operator.
@@ -220,6 +222,8 @@ Sub- and superscripts, also as side scripts on a large operator.
 ```
 
 </details>
+
+---
 
 ### `mfrac`
 
@@ -294,6 +298,8 @@ Display and compact styles, binomials, nesting.
 
 </details>
 
+---
+
 ### `msqrt, mroot`
 
 Square roots and indexed roots, stretched to their content.
@@ -358,6 +364,8 @@ Square roots and indexed roots, stretched to their content.
 ```
 
 </details>
+
+---
 
 ### `mover, munder, munderover`
 
@@ -437,6 +445,7 @@ Accents over and under a base, and limits over and under a large operator.
 ```
 
 </details>
+
 
 Display-size operators with limits above and below.
 
@@ -616,6 +625,8 @@ Horizontal stretch: the shaft of an arrow grows to fit the label above it.
 
 </details>
 
+---
+
 ### `mo`
 
 Fences grown from the font's variants and assemblies.
@@ -689,6 +700,8 @@ Fences grown from the font's variants and assemblies.
 
 </details>
 
+---
+
 ### `mspace`
 
 Explicit spaces: thin, medium, thick, quad and double quad.
@@ -744,6 +757,8 @@ Explicit spaces: thin, medium, thick, quad and double quad.
 ```
 
 </details>
+
+---
 
 ### `mtable`
 
@@ -906,6 +921,8 @@ Rows labelled on the right, with `maligngroup` and `malignmark` aligning them at
 
 </details>
 
+---
+
 ### `mmultiscripts`
 
 Scripts on all four corners of a base.
@@ -965,6 +982,8 @@ Scripts on all four corners of a base.
 ```
 
 </details>
+
+---
 
 ### `menclose`
 
@@ -1134,6 +1153,8 @@ so this example is set in Cambria Math.
 
 </details>
 
+---
+
 ### `font-feature-settings`
 
 OpenType features switch on with the CSS `font-feature-settings` property. With New Computer
@@ -1168,6 +1189,8 @@ The property is inherited, so it can be set on `<math>`, on `<mstyle>` or on a s
 `normal` resets it. From Rust, set `StyleOptions::font_features` for the whole formula, or
 `MathComputedStyle::font_features` per node when you implement `MathTree` yourself. In JavaScript,
 call `renderer.set_font_features("'ss03'")`.
+
+---
 
 ### `alttext`
 
