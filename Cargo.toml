@@ -14,6 +14,11 @@ rust-version = "1.85"
 # The web demo (with its fonts), the README images and the CI configuration are not part of the library.
 exclude = ["web/", "docs/", ".github/"]
 
+# Document the whole crate: the `mathml_parser` and `svg` modules are feature-gated and would
+# otherwise be missing from the docs.
+[package.metadata.docs.rs]
+all-features = true
+
 [dependencies]
 quick-xml = { version = "0.42", optional = true }
 harfrust = "0.16"
