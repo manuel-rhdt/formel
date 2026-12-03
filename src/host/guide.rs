@@ -34,9 +34,8 @@
 //!
 //! ## 2. Styles
 //!
-//! Every MathML element needs the style that the [MathML Core user agent
-//! stylesheet](https://w3c.github.io/mathml-core/#user-agent-stylesheet) and the MathML
-//! attributes give it. How the host gets there depends on whether it has a CSS engine.
+//! Every MathML element needs a style. How the host gets there depends on whether it
+//! has a fully featured CSS engine.
 //!
 //! ### Hosts without a CSS engine
 //!
@@ -84,7 +83,7 @@
 //!
 //! ### Hosts with a CSS engine
 //!
-//! A CSS engine includes the rules of the MathML Core user agent stylesheet in its own user agent
+//! A CSS engine includes the rules of the MathML user agent stylesheet in its own user agent
 //! stylesheet. These rules matter most:
 //!
 //! ```css
