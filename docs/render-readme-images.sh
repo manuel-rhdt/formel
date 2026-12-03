@@ -37,8 +37,6 @@ for eq in docs/equations/*.xml; do
       echo "skipping $font: ${FONTS[$font]} not found" >&2
       continue
     fi
-    # stylistic sets are font specific: ss03 selects the NewCM doublestruck letters
-    [[ $name == stylistic-sets && $font != newcm ]] && continue
     # known layout glitch: overlapping subscript on the stacked integral in DejaVu
     [[ $name == stokes && $font == dejavu ]] && continue
     # Fira Math has no vertical or diagonal ellipsis glyphs
@@ -47,5 +45,21 @@ for eq in docs/equations/*.xml; do
     sed 's/"black"/"#1f2328"/g' "$tmp/out.svg" > "docs/img/$name-$font-light.svg"
     sed 's/"black"/"#e6edf3"/g' "$tmp/out.svg" > "docs/img/$name-$font-dark.svg"
   done
+done
+
+# The feature overview shows one example per feature, in New Computer Modern Math — except the
+# flat-accent example, which needs a font with the `flac` feature (Cambria Math has it, NewCM not).
+for eq in docs/features/*.xml; do
+  name=$(basename "$eq" .xml)
+  font=newcm
+  [[ $name == flat-accents ]] && font=cambria
+  [[ -n $ONLY && $ONLY != "$font" ]] && continue
+  if [[ ! -f ${FONTS[$font]} ]]; then
+    echo "skipping feature $name: ${FONTS[$font]} not found" >&2
+    continue
+  fi
+  "$MATHIMG" -f "${FONTS[$font]}" "$eq" "$tmp/out.svg"
+  sed 's/"black"/"#1f2328"/g' "$tmp/out.svg" > "docs/img/feature-$name-light.svg"
+  sed 's/"black"/"#e6edf3"/g' "$tmp/out.svg" > "docs/img/feature-$name-dark.svg"
 done
 rm -r "$tmp"

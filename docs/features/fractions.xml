@@ -1,0 +1,55 @@
+<math display="block">
+  <semantics>
+    <mrow>
+      <mfrac>
+        <mrow>
+          <mi>a</mi>
+          <mo>+</mo>
+          <mi>b</mi>
+        </mrow>
+        <mrow>
+          <mi>c</mi>
+          <mo>+</mo>
+          <mi>d</mi>
+        </mrow>
+      </mfrac>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mfrac displaystyle="false">
+        <mn>1</mn>
+        <mn>2</mn>
+      </mfrac>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mrow>
+        <mo>(</mo>
+        <mfrac linethickness="0">
+          <mi>n</mi>
+          <mi>k</mi>
+        </mfrac>
+        <mo>)</mo>
+      </mrow>
+      <mo>,</mo>
+      <mspace width="1em"></mspace>
+      <mfrac>
+        <mn>1</mn>
+        <mrow>
+          <mn>1</mn>
+          <mo>+</mo>
+          <mfrac>
+            <mn>1</mn>
+            <mrow>
+              <mn>1</mn>
+              <mo lspace="0" rspace="0">+</mo>
+              <mfrac>
+                <mn>1</mn>
+                <mi>x</mi>
+              </mfrac>
+            </mrow>
+          </mfrac>
+        </mrow>
+      </mfrac>
+    </mrow>
+    <annotation encoding="application/x-tex">\frac{a+b}{c+d},\quad \tfrac{1}{2},\quad \binom{n}{k},\quad \frac{1}{1+\frac{1}{1+\frac{1}{x}}}</annotation>
+  </semantics>
+</math>

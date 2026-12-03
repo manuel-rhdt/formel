@@ -1,6 +1,6 @@
 [package]
 name = "formel"
-version = "0.3.0"
+version = "0.3.3"
 authors = ["Manuel Reinhardt <manuel.jr16@gmail.com>"]
 description = "Lay out mathematical formulas from MathML with a font's OpenType MATH table"
 license = "MIT"
@@ -14,12 +14,19 @@ rust-version = "1.85"
 # The web demo (with its fonts), the README images and the CI configuration are not part of the library.
 exclude = ["web/", "docs/", ".github/"]
 
+# Document the whole crate: the `mathml_parser` and `svg` modules are feature-gated and would
+# otherwise be missing from the docs.
+[package.metadata.docs.rs]
+all-features = true
+
 [dependencies]
 quick-xml = { version = "0.42", optional = true }
 harfrust = "0.16"
 read-fonts = "0.47"
 bitflags = "2"
 svg = { version = "0.18", optional = true }
+cssparser = { version = "0.38", optional = true }
+cssparser-color = { version = "0.6", optional = true }
 
 [dev-dependencies]
 quickcheck = { version = "1", default-features = false }
@@ -39,7 +46,7 @@ required-features = ["mathml_parser", "svg"]
 [features]
 mathml_parser = ["quick-xml"]
 # SVG output of laid-out documents (`svg_renderer`)
-svg = ["dep:svg"]
+svg = ["dep:svg", "dep:cssparser", "dep:cssparser-color"]
 
 # Size over speed: the module is what the demo downloads. `panic = "abort"` also needs no unwinding
 # tables; `strip` drops the `name` section (keep a debug build if you need symbolised panics).

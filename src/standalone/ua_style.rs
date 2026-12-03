@@ -6,7 +6,8 @@
 //! [`css`](super::css) understands.
 
 use super::css::{
-    apply_inline_padding, inline_style_property, parse_font_feature_settings, parse_math_depth,
+    apply_inline_padding, inline_style_property, inline_style_values, parse_font_feature_settings,
+    parse_font_size, parse_math_depth,
 };
 use super::{MathDocument, NodeId, StyleOptions};
 use crate::host::{MathComputedStyle, MathElement, MathFont, UaStyleHost, resolve_ua_styles};
@@ -64,6 +65,24 @@ impl UaStyleHost<NodeId> for InlineStyles<'_> {
             .and_then(parse_font_feature_settings)
         {
             style.font_features = settings;
+        }
+    }
+
+    fn adjust_font_size(
+        &mut self,
+        node: NodeId,
+        parent: &MathComputedStyle,
+        math_size: f32,
+        style: &mut MathComputedStyle,
+    ) {
+        // A specified font size replaces automatic script scaling for this node. Relative
+        // units use the parent's computed size, and descendants inherit the result.
+        if let Some(size) = self.document.attribute(node, "style").and_then(|inline| {
+            inline_style_values(inline, "font-size")
+                .filter_map(|value| parse_font_size(value, parent, math_size))
+                .last()
+        }) {
+            style.font_size = size;
         }
     }
 

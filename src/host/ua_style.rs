@@ -5,7 +5,7 @@
 //! depend on the position in the parent (scripts, fractions, roots, accents), `display`,
 //! `displaystyle`, `scriptlevel`, `font-size: math`, `mathsize`, the default table cell padding
 //! (see [the guide](super::guide), section 5) and the token text after `mathvariant`. The host
-//! adjusts the result through the two hooks of [`UaStyleHost`].
+//! adjusts the result through the hooks of [`UaStyleHost`].
 
 use super::font::MathFont;
 use super::geometry::Edges;
@@ -17,8 +17,9 @@ use crate::unicode_math::Family;
 
 /// Receives the styles from [`resolve_ua_styles`] and may change them.
 ///
-/// The hooks run at two points because `font-size: math` sits between them: the font size of an
-/// element follows its `math-depth`, and the padding of a table cell follows its font size.
+/// The hooks run at three points because of what depends on what: the font size of an element
+/// follows its `math-depth` (`font-size: math`), and the padding of a table cell follows its
+/// font size.
 pub trait UaStyleHost<N> {
     /// Called when inheritance, the user agent rules and the MathML attributes have set the
     /// math properties of `node`, before `font-size: math`. Changes to `math_depth`,
@@ -32,9 +33,21 @@ pub trait UaStyleHost<N> {
     ) {
     }
 
-    /// Called when the font size (`font-size: math`, then `mathsize`) and the default table cell
-    /// padding are set. Changes to `font_size`, `padding`, `border` and `margin` belong here.
-    /// The default cell padding is relative to the font size before this hook.
+    /// Called when `font-size: math` and then `mathsize` have set `style.font_size`, before the
+    /// default table cell padding (which is relative to the font size). A host's own font size
+    /// belongs here. `math_size` is the size that `font-size: math` gives, before `mathsize`;
+    /// `parent` is the computed style of the parent.
+    fn adjust_font_size(
+        &mut self,
+        _node: N,
+        _parent: &MathComputedStyle,
+        _math_size: f32,
+        _style: &mut MathComputedStyle,
+    ) {
+    }
+
+    /// Called when the font size and the default table cell padding are set. Changes to
+    /// `padding`, `border` and `margin` belong here.
     fn adjust_box_properties(&mut self, _node: N, _style: &mut MathComputedStyle) {}
 
     /// The computed style of `node`, and for a token element its text after `mathvariant` (see
@@ -148,6 +161,7 @@ where
         // font-size: math
         style.font_size *=
             script_scale_factor(self.font, parent_style.math_depth, style.math_depth);
+        let math_size = style.font_size;
         if let Some(size) = attribute("mathsize") {
             let size = size.trim();
             if let Some(percent) = size.strip_suffix('%') {
@@ -158,6 +172,8 @@ where
                 style.font_size = px;
             }
         }
+        self.host
+            .adjust_font_size(node, parent_style, math_size, &mut style);
 
         if element == MathElement::Mtd {
             self.apply_cell_padding(&mut style, position);

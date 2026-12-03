@@ -8,12 +8,44 @@ pub(super) fn inline_style_property<'a>(
     style_attribute: &'a str,
     property: &str,
 ) -> Option<&'a str> {
+    inline_style_values(style_attribute, property).last()
+}
+
+/// Every value of `property` in an inline `style` attribute, in order. A caller that ignores
+/// invalid values takes the last valid one, as CSS does.
+pub(super) fn inline_style_values<'a>(
+    style_attribute: &'a str,
+    property: &str,
+) -> impl Iterator<Item = &'a str> {
     style_attribute
         .split(';')
         .filter_map(|declaration| declaration.split_once(':'))
         .filter(|(name, _)| name.trim().eq_ignore_ascii_case(property))
         .map(|(_, value)| value.trim())
-        .last()
+}
+
+/// The computed value of a CSS `font-size` declaration in px; `None` if it is invalid.
+/// Percentages and `em` are relative to the parent's font size; `math` is `math_size`, the size
+/// that `font-size: math` gives.
+pub(super) fn parse_font_size(
+    value: &str,
+    parent_style: &MathComputedStyle,
+    math_size: f32,
+) -> Option<f32> {
+    let value = value.to_ascii_lowercase();
+    if value == "math" {
+        return Some(math_size);
+    }
+    let size = if let Some(percent) = value.strip_suffix('%') {
+        percent.parse::<f32>().ok()? / 100.0 * parent_style.font_size
+    } else {
+        // CSS dimensions have no whitespace between the number and its unit.
+        if value.bytes().any(|b| b.is_ascii_whitespace()) {
+            return None;
+        }
+        parse_length(&value, parent_style)?
+    };
+    (size.is_finite() && size >= 0.0).then_some(size)
 }
 
 /// The computed value of a CSS `math-depth` declaration; `None` if it is invalid.

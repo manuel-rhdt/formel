@@ -1,20 +1,23 @@
 {
   "name": "@manuel-rhdt/formel-wasm",
-  "version": "0.3.0",
+  "version": "0.3.3",
   "description": "Typeset MathML and LaTeX to SVG in the browser with an OpenType MATH font",
   "license": "MIT",
   "author": "Manuel Reinhardt <manuel.jr16@gmail.com>",
   "type": "module",
   "main": "formel_wasm.js",
   "module": "formel_wasm.js",
+  "browser": "formel.min.js",
   "types": "formel_wasm.d.ts",
-  "jsdelivr": "formel_wasm.js",
-  "unpkg": "formel_wasm.js",
+  "jsdelivr": "formel.min.js",
+  "unpkg": "formel.min.js",
   "exports": {
     ".": {
       "types": "./formel_wasm.d.ts",
       "default": "./formel_wasm.js"
     },
+    "./global": "./formel.min.js",
+    "./auto": "./formel-auto.min.js",
     "./dom": {
       "types": "./dom.d.ts",
       "default": "./dom.js"
@@ -27,6 +30,8 @@
     "formel_wasm.d.ts",
     "formel_wasm_bg.wasm",
     "formel_wasm_bg.wasm.d.ts",
+    "formel.min.js",
+    "formel-auto.min.js",
     "README.md",
     "dom.js",
     "dom.d.ts",

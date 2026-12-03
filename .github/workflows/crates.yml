@@ -58,6 +58,14 @@ jobs:
           echo "testing $crate"
           cargo test --manifest-path "${crate}Cargo.toml" --all-features
 
+      # docs.rs builds the published tarball with `all-features` (see `[package.metadata.docs.rs]`);
+      # building the same thing here catches a broken intra-doc link or a feature-gated module that
+      # does not compile before a release is tagged.
+      - name: Build the docs as docs.rs does
+        run: |
+          crate=$(ls -d target/package/formel-*/ | head -1)
+          cargo doc --manifest-path "${crate}Cargo.toml" --all-features --no-deps
+
       - name: Publish
         if: startsWith(github.ref, 'refs/tags/v')
         env:

@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
 const dist = new URL("../dist/", import.meta.url);
 const at = (name) => new URL(name, dist);
@@ -107,6 +108,206 @@ test("the ./dom helpers work on a real rendering", async () => {
   assert.ok(snippets.img.startsWith('<img src="data:image/svg+xml,'));
 });
 
+// The `<script>` build: one classic script that puts the same API on a global and fetches the
+// module from its own directory. Evaluated the way a browser would run it, with a stubbed DOM, so
+// the test also covers the URL resolution that a typo in the entry would break.
+test("the <script> bundle instantiates from the script's own directory", async () => {
+  const code = await readFile(at("formel.min.js"), "utf8");
+  // A classic script: module syntax here and the browser refuses to run the file at all. (The glue's
+  // own default-URL path still mentions import.meta, but `init()` always passes a URL, so it cannot
+  // be reached; the fetch below is what proves the resolution works.)
+  assert.doesNotMatch(code, /^\s*(import|export)\s/m, "an IIFE must contain no module syntax");
+
+  // Runs the bundle the way a page does, from a chosen script URL, and returns what it fetched.
+  const boot = async (scriptUrl) => {
+    const requested = [];
+    const sandbox = {
+      URL,
+      Response,
+      TextDecoder,
+      TextEncoder,
+      console,
+      fetch: async (input) => {
+        const url = typeof input === "string" ? input : (input && input.url) || String(input);
+        requested.push(url);
+        return new Response(wasm, { headers: { "content-type": "application/wasm" } });
+      },
+      document: { currentScript: { src: scriptUrl }, querySelector: () => null, baseURI: "https://cdn.example/" },
+    };
+    vm.runInNewContext(code, sandbox);
+    const formel = sandbox.formel;
+    assert.ok(formel, "the bundle must define a global `formel`");
+    assert.equal(formel.ready, false);
+    assert.equal(typeof formel.MathRenderer, "function");
+    assert.equal(typeof formel.inlineHtml, "function", "the dom helpers travel with it");
+    await formel.init();
+    assert.equal(formel.ready, true);
+    return { formel, requested };
+  };
+
+  // the module beside the script
+  const file = await boot("https://cdn.example/lib/formel.min.js");
+  assert.deepEqual(file.requested, ["https://cdn.example/lib/formel_wasm_bg.wasm"]);
+
+  // the package root URL, which is what `jsdelivr`/`unpkg` point at: there is no file name to strip
+  const root = await boot("https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@0.3.0");
+  assert.deepEqual(root.requested, [
+    "https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@0.3.0/formel_wasm_bg.wasm",
+  ]);
+
+  const renderer = new root.formel.MathRenderer(font);
+  const rendering = renderer.render_latex("\\frac{a}{b}", false);
+  assert.ok(rendering.svg.startsWith("<svg"), rendering.svg.slice(0, 40));
+  assert.match(root.formel.inlineHtml(rendering, { size: "1em" }), /^<svg /);
+});
+
+test("the automatic build splits text into maths the way the page expects", async () => {
+  const code = await readFile(at("formel-auto.min.js"), "utf8");
+  assert.doesNotMatch(code, /^\s*(import|export)\s/m, "an IIFE must contain no module syntax");
+
+  const documentElement = { dataset: {} };
+  const sandbox = {
+    URL,
+    console,
+    // nothing ever settles: this test exercises splitText, not the loading
+    fetch: () => new Promise(() => {}),
+    document: {
+      readyState: "loading", // so init() waits for a DOMContentLoaded that never comes
+      documentElement,
+      head: { append: () => {} },
+      createElement: () => ({ setAttribute: () => {}, textContent: "" }),
+      addEventListener: () => {},
+      currentScript: { src: "https://cdn.example/lib/formel-auto.min.js", getAttribute: () => null },
+      querySelector: () => null,
+      baseURI: "https://cdn.example/",
+    },
+  };
+  vm.runInNewContext(code, sandbox);
+  const formel = sandbox.formel;
+  assert.equal(typeof formel.renderAll, "function");
+  assert.equal(typeof formel.splitText, "function");
+  // the page is marked as pending from the first moment, which is what the placeholder CSS keys on
+  assert.equal(documentElement.dataset.formel, "pending");
+
+  // objects made inside the vm have that realm's prototypes, so compare plain data
+  const split = (text, options) => JSON.parse(JSON.stringify(formel.splitText(text, options)));
+
+  // The delimiters MathJax's TeX input uses by default.
+  assert.deepEqual(split("a \\(x^2\\) b"), [
+    { text: "a " },
+    { tex: "x^2", display: false, whole: "\\(x^2\\)" },
+    { text: " b" },
+  ]);
+  assert.deepEqual(split("\\[\\frac{a}{b}\\]"), [
+    { tex: "\\frac{a}{b}", display: true, whole: "\\[\\frac{a}{b}\\]" },
+  ]);
+
+  for (const options of [undefined, { dollar: true }]) {
+    assert.deepEqual(split("$$x^2$$", options), [
+      { tex: "x^2", display: true, whole: "$$x^2$$" },
+    ]);
+  }
+
+  // a lone $ is prose unless asked for, and then it still skips an escaped one
+  assert.deepEqual(split("costs $5 and $6"), [{ text: "costs $5 and $6" }]);
+  assert.equal(split("$x$", { dollar: true }).length, 1);
+  assert.deepEqual(split("\\$5 and $6", { dollar: true }).map((p) => p.text ?? p.tex), [
+    "\\$5 and $6",
+  ]);
+
+  // an unclosed delimiter is text, not a formula
+  assert.deepEqual(split("a \\(\\frac{1}{ b"), [{ text: "a \\(\\frac{1}{ b" }]);
+});
+
+/// Just enough of a `<template>` to see what the automatic build does to the renderer's HTML.
+function fakeTemplate() {
+  const part = () => ({
+    style: {},
+    set: {},
+    removed: [],
+    setAttribute(name, value) { this.set[name] = value; },
+    removeAttribute(name) { this.removed.push(name); },
+  });
+  const element = { svg: part(), source: part() };
+  element.querySelector = (selector) => (selector === "svg" ? element.svg : element.source);
+  return {
+    set innerHTML(html) { element.html = html; },
+    content: { firstElementChild: element },
+  };
+}
+
+for (const assetsFirst of [true, false]) {
+  const order = assetsFirst ? "assets load before" : "assets load after";
+  test("the automatic build typesets when " + order + " DOMContentLoaded", async () => {
+    const code = await readFile(at("formel-auto.min.js"), "utf8");
+    const documentElement = { dataset: {} };
+    const placeholders = [];
+    const rendered = [];
+    const text = {
+      nodeValue: assetsFirst ? "\\(x^2\\)" : "$$x^2$$",
+      replaceWith(fragment) { placeholders.push(...fragment.children); },
+    };
+    const root = { querySelectorAll: () => placeholders };
+    let onDOMContentLoaded;
+    let releaseAssets;
+    const assets = new Promise((resolve) => { releaseAssets = resolve; });
+    const sandbox = {
+      URL,
+      Response,
+      TextDecoder,
+      TextEncoder,
+      console,
+      fetch: async (url) => {
+        await assets;
+        return String(url).endsWith(".wasm")
+          ? new Response(wasm, { headers: { "content-type": "application/wasm" } })
+          : new Response(font);
+      },
+      NodeFilter: { SHOW_TEXT: 4, FILTER_ACCEPT: 1 },
+      document: {
+        readyState: "loading",
+        documentElement,
+        currentScript: {
+          src: "https://cdn.example/lib/formel-auto.min.js",
+          getAttribute: (name) => name === "data-css" ? "false" : null,
+        },
+        querySelector: () => root,
+        addEventListener: (name, callback) => {
+          assert.equal(name, "DOMContentLoaded");
+          onDOMContentLoaded = callback;
+        },
+        createTreeWalker: (_root, _filter, { acceptNode }) => {
+          const nodes = [text].filter((node) => acceptNode(node) === 1);
+          return { nextNode() { return (this.currentNode = nodes.shift()); } };
+        },
+        createDocumentFragment: () => ({
+          children: [],
+          append(child) { this.children.push(child); },
+        }),
+        createElement: (tag) => tag === "template" ? fakeTemplate() : {
+          dataset: {},
+          replaceWith(element) { rendered.push(element); },
+        },
+      },
+    };
+    vm.runInNewContext(code, sandbox);
+    if (assetsFirst) {
+      releaseAssets();
+      await sandbox.formel.pending;
+    }
+    onDOMContentLoaded();
+    if (!assetsFirst) releaseAssets();
+    await sandbox.formel.pending;
+
+    assert.equal(documentElement.dataset.formel, "ready");
+    assert.equal(rendered.length, 1);
+    assert.match(rendered[0].html, /^<span class="formel"><svg /);
+    // by default the MathML is what assistive technology reads, and only that
+    assert.deepEqual(rendered[0].source.removed, ["aria-hidden"]);
+    assert.deepEqual(rendered[0].svg.set, { "aria-hidden": "true" });
+  });
+}
+
 test("the tarball contains what the export map points at", async () => {
   const output = execFileSync("npm", ["pack", "--dry-run", "--json"], {
     cwd: fileURLToPath(dist),
@@ -129,6 +330,8 @@ test("the tarball contains what the export map points at", async () => {
     "formel_wasm_bg.wasm.d.ts",
     "dom.js",
     "dom.d.ts",
+    "formel.min.js",
+    "formel-auto.min.js",
   ]) {
     assert.ok(packed.has(required), `${required} is missing from the published files`);
   }

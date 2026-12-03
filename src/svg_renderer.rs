@@ -1,12 +1,17 @@
+mod paint;
+
 use std::collections::HashMap;
 use std::path::Path as FsPath;
 
 use crate::host::{Fragment, NodeLayout, Point, Rect};
 use crate::standalone::{MathDocument, NodeId};
+use cssparser::ToCss;
+use cssparser_color::Color;
+use paint::Paint;
 
 use ::svg::Document;
 use ::svg::node::Node;
-use ::svg::node::element::{Group, Line, Path, Rectangle, Title};
+use ::svg::node::element::{Group, Line, Path, Rectangle, Text as SvgText, Title};
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -87,12 +92,16 @@ impl Fit {
     }
 }
 
-#[derive(Debug, Default, Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub struct Flags {
     /// Fill the boxes of token elements.
     pub show_ink_bounds: bool,
     /// Outline the border box of every element.
     pub show_logical_bounds: bool,
+    /// Overlay each token with transparent SVG `<text>`, so the formula can be selected, copied
+    /// and found by the browser, and its text survives in printed PDFs. On by default; it adds
+    /// one element per token, and copies come out one token per line.
+    pub text_layer: bool,
     /// Space kept around the formula on every side, in the layout's unit (px) — not necessarily
     /// the font's. [`DEFAULT_MARGIN_EM`] times the font size is the usual choice; 0 keeps the box
     /// to the ink.
@@ -103,6 +112,19 @@ pub struct Flags {
     pub font_size: Option<f32>,
     /// What the `viewBox` is fitted to.
     pub fit: Fit,
+}
+
+impl Default for Flags {
+    fn default() -> Self {
+        Flags {
+            show_ink_bounds: false,
+            show_logical_bounds: false,
+            text_layer: true,
+            margin: 0.0,
+            font_size: None,
+            fit: Fit::default(),
+        }
+    }
 }
 
 /// The `viewBox` of the rendered SVG: the root's border box, widened where the formula's ink
@@ -220,8 +242,7 @@ pub fn render_to_string_with<F: GlyphOutlines + ?Sized>(
 pub struct Inline<'a> {
     /// The root's `font-size`, in the layout's unit. Lengths in CSS are em of it.
     pub font_size: f32,
-    /// What everything is painted with, as a CSS colour. `currentColor` (the default) follows the
-    /// colour of the surrounding text.
+    /// The default foreground as a CSS colour. `currentColor` follows the surrounding text.
     pub color: &'a str,
     /// A display formula rather than one on the text baseline. Its `<svg>` gets
     /// `class="formel-display"` and no style of its own: how it is placed (usually
@@ -233,6 +254,8 @@ pub struct Inline<'a> {
     /// from assistive technology (which reads the SVG's title instead). The markup goes in as it
     /// is, so it has to be a trusted `<math>` element.
     pub source: Option<&'a str>,
+    /// Overlay the tokens with transparent text, as [`Flags::text_layer`] does. On by default.
+    pub text_layer: bool,
 }
 
 impl Inline<'static> {
@@ -243,6 +266,7 @@ impl Inline<'static> {
             color: "currentColor",
             display: false,
             source: None,
+            text_layer: true,
         }
     }
 }
@@ -276,6 +300,7 @@ pub fn render_inline_to_string<F: GlyphOutlines + ?Sized>(
 ) -> String {
     let flags = Flags {
         font_size: Some(inline.font_size),
+        text_layer: inline.text_layer,
         fit: Fit::Box,
         ..Default::default()
     };
@@ -409,10 +434,16 @@ fn draw<F: GlyphOutlines + ?Sized>(
         .set("stroke", "#FF0000")
         .set("stroke-width", 2)
         .set("fill", "none");
-    let mut black_group = Group::new().set("fill", paint).set("stroke", "none");
+    // Keep backgrounds behind all math ink, including strokes across child boxes.
+    let mut backgrounds = Group::new().set("stroke", "none");
+    let mut foreground = Group::new().set("fill", paint).set("stroke", "none");
+    let mut text_group = Group::new()
+        .set("fill", "transparent")
+        .set("stroke", "none")
+        .set("font-family", "serif");
 
-    let mut stack = vec![(root, Point::ZERO)];
-    while let Some((node, parent_origin)) = stack.pop() {
+    let mut stack = vec![(root, Point::ZERO, None, false)];
+    while let Some((node, parent_origin, inherited_color, hidden)) = stack.pop() {
         let Some(layout) = layouts.get(&node) else {
             continue;
         };
@@ -429,6 +460,55 @@ fn draw<F: GlyphOutlines + ?Sized>(
         }
         logical_group.append(rect(Rectangle::new()));
 
+        let hidden = hidden || document.node(node).element == crate::host::MathElement::Mphantom;
+        let node_paint = if hidden {
+            Paint::default()
+        } else {
+            Paint::for_node(document, node)
+        };
+        let color = match node_paint.color {
+            None | Some(Color::CurrentColor) => inherited_color,
+            color => color,
+        };
+        let css_color = color.as_ref().map(ToCss::to_css_string);
+        let text_paint = css_color.as_deref().unwrap_or(paint);
+        if let Some(background) = node_paint.background {
+            let fill = match background {
+                Color::CurrentColor => text_paint.to_owned(),
+                color => color.to_css_string(),
+            };
+            backgrounds.append(rect(Rectangle::new()).set("fill", fill));
+        }
+
+        if let Some(text) = document
+            .node(node)
+            .text
+            .as_deref()
+            .filter(|_| flags.text_layer)
+        {
+            let run = layout.fragments.iter().find_map(|f| match f {
+                Fragment::Glyphs {
+                    origin, font_size, ..
+                } => Some((*origin, *font_size)),
+                _ => None,
+            });
+            if let (Some((run_origin, font_size)), false) = (run, text.trim().is_empty()) {
+                text_group.append(
+                    SvgText::new(text.trim())
+                        .set("x", origin.x + run_origin.x)
+                        .set("y", origin.y + run_origin.y)
+                        .set("font-size", font_size)
+                        .set("textLength", layout.size.width)
+                        .set("lengthAdjust", "spacingAndGlyphs"),
+                );
+            }
+        }
+
+        let mut colored_fragments = css_color
+            .as_deref()
+            .filter(|_| !layout.fragments.is_empty())
+            .map(|color| Group::new().set("fill", color));
+        let fragments = colored_fragments.as_mut().unwrap_or(&mut foreground);
         for fragment in &layout.fragments {
             match fragment {
                 Fragment::Glyphs {
@@ -440,10 +520,10 @@ fn draw<F: GlyphOutlines + ?Sized>(
                     for glyph in glyphs {
                         let x = origin.x + run_origin.x + glyph.offset.x;
                         let y = origin.y + run_origin.y + glyph.offset.y;
-                        black_group.append(draw_glyph(font, glyph.glyph, x, y, scale));
+                        fragments.append(draw_glyph(font, glyph.glyph, x, y, scale));
                     }
                 }
-                Fragment::Rule(r) => black_group.append(
+                Fragment::Rule(r) => fragments.append(
                     Rectangle::new()
                         .set("x", origin.x + r.origin.x)
                         .set("y", origin.y + r.origin.y)
@@ -454,13 +534,13 @@ fn draw<F: GlyphOutlines + ?Sized>(
                     start,
                     end,
                     thickness,
-                } => black_group.append(
+                } => fragments.append(
                     Line::new()
                         .set("x1", origin.x + start.x)
                         .set("y1", origin.y + start.y)
                         .set("x2", origin.x + end.x)
                         .set("y2", origin.y + end.y)
-                        .set("stroke", paint)
+                        .set("stroke", text_paint)
                         .set("stroke-width", *thickness),
                 ),
                 Fragment::DashedRule(r) => {
@@ -473,13 +553,13 @@ fn draw<F: GlyphOutlines + ?Sized>(
                         let x = origin.x + r.origin.x + r.size.width / 2.0;
                         (x, origin.y + r.origin.y, x, origin.y + r.bottom())
                     };
-                    black_group.append(
+                    fragments.append(
                         Line::new()
                             .set("x1", x1)
                             .set("y1", y1)
                             .set("x2", x2)
                             .set("y2", y2)
-                            .set("stroke", paint)
+                            .set("stroke", text_paint)
                             .set("stroke-width", thickness)
                             .set(
                                 "stroke-dasharray",
@@ -490,18 +570,30 @@ fn draw<F: GlyphOutlines + ?Sized>(
             }
         }
 
-        for &child in &document.node(node).children {
-            stack.push((child, origin));
+        if let Some(colored_fragments) = colored_fragments {
+            foreground.append(colored_fragments);
+        }
+        for &child in document.node(node).children.iter().rev() {
+            stack.push((child, origin, color, hidden));
         }
     }
 
+    if backgrounds
+        .get_children()
+        .is_some_and(|children| !children.is_empty())
+    {
+        svg_document.append(backgrounds);
+    }
     if flags.show_ink_bounds {
         svg_document.append(ink_group);
     }
     if flags.show_logical_bounds {
         svg_document.append(logical_group);
     }
-    svg_document.append(black_group);
+    svg_document.append(foreground);
+    if flags.text_layer {
+        svg_document.append(text_group);
+    }
 }
 
 /// Draws a glyph from the font. Outlines are in font units with y pointing up, so
