@@ -105,8 +105,10 @@ let typeset = formel::layout(&doc, &font, StyleOptions {
 let svg = svg_renderer::render_to_string(&doc, &typeset.layouts, &font, upem, Default::default());
 ```
 
-See [docs.rs/formel](https://docs.rs/formel)
-and [`examples/render_svg.rs`](examples/render_svg.rs).
+This is only a minimal example. Many aspects of equation rendering, input, and output can be customized.
+It should be relatively easy to embed in your application (let me know if you find otherwise).
+Moreover, _formel_ can integrate deeply with a host engine that provides a DOM and styling. 
+See [docs.rs/formel](https://docs.rs/formel) for more information.
 
 ### JavaScript
 
