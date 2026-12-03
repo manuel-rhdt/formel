@@ -10,11 +10,12 @@
 [![docs.rs](https://docs.rs/formel/badge.svg)](https://docs.rs/formel)
 [![npm](https://img.shields.io/npm/v/@manuel-rhdt/formel-wasm.svg)](https://www.npmjs.com/package/@manuel-rhdt/formel-wasm)
 
-_formel_ is Rust library that lays out mathematical formulas specified in **MathML** using
+_formel_ is a Rust library that lays out mathematical formulas specified in **MathML** using
 OpenType MATH font files and a pure-Rust text stack.
 It implements a wide variety of mathematical typesetting features: script and fraction placement, stretchy operators,
 radicals, tables, accents, italic corrections, math kerning and more, comparable in quality to
 modern TeX engines like LuaTeX and XeTeX.
+_formel_ aims to be fast and lean without compromising on typesetting quality.
 
 **Formel is designed to be easy to embed.** Through [`formel::host`][host-api], a host application
 supplies its own DOM and computed styles, and Formel lays out the math for the host to draw.
