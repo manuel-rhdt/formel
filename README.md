@@ -2,7 +2,7 @@
 
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/hero-dark.svg"><img alt="The Rogers–Ramanujan continued fraction R(q) and its infinite product formula" src="docs/img/hero-light.svg" height="170"></picture></p>
 
-Equation above typeset with formel. [Edit the on the playground!](https://manuel-rhdt.github.io/formel/#m=latex&s=R%28q%29+%3D+%5Ccfrac%7Bq%5E%7B1%2F5%7D%7D%7B1+%2B+%5Ccfrac%7Bq%7D%7B1+%2B+%5Ccfrac%7Bq%5E2%7D%7B1+%2B+%5Ccfrac%7Bq%5E3%7D%7B1+%2B+%5Cddots%7D%7D%7D%7D%0A+++++%3D+q%5E%7B1%2F5%7D+%5Cunderbrace%7B%5Cprod_%7Bn%3D1%7D%5E%7B%5Cinfty%7D%0A+++++++++%5Cfrac%7B%281+-+q%5E%7B5n-1%7D%29%281+-+q%5E%7B5n-4%7D%29%7D%7B%281+-+q%5E%7B5n-2%7D%29%281+-+q%5E%7B5n-3%7D%29%7D%7D_%7B%0A+++++++++%5Cfrac%7B%5Cscriptstyle+%28q%3Bq%5E5%29_%5Cinfty+%28q%5E4%3Bq%5E5%29_%5Cinfty%7D%7B%5Cscriptstyle+%28q%5E2%3Bq%5E5%29_%5Cinfty+%28q%5E3%3Bq%5E5%29_%5Cinfty%7D%7D)
+The equation above was typeset with formel. [Edit the on the playground!](https://manuel-rhdt.github.io/formel/#m=latex&s=R%28q%29+%3D+%5Ccfrac%7Bq%5E%7B1%2F5%7D%7D%7B1+%2B+%5Ccfrac%7Bq%7D%7B1+%2B+%5Ccfrac%7Bq%5E2%7D%7B1+%2B+%5Ccfrac%7Bq%5E3%7D%7B1+%2B+%5Cddots%7D%7D%7D%7D%0A+++++%3D+q%5E%7B1%2F5%7D+%5Cunderbrace%7B%5Cprod_%7Bn%3D1%7D%5E%7B%5Cinfty%7D%0A+++++++++%5Cfrac%7B%281+-+q%5E%7B5n-1%7D%29%281+-+q%5E%7B5n-4%7D%29%7D%7B%281+-+q%5E%7B5n-2%7D%29%281+-+q%5E%7B5n-3%7D%29%7D%7D_%7B%0A+++++++++%5Cfrac%7B%5Cscriptstyle+%28q%3Bq%5E5%29_%5Cinfty+%28q%5E4%3Bq%5E5%29_%5Cinfty%7D%7B%5Cscriptstyle+%28q%5E2%3Bq%5E5%29_%5Cinfty+%28q%5E3%3Bq%5E5%29_%5Cinfty%7D%7D)
 
 ---
 
