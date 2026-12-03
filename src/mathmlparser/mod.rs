@@ -14,8 +14,8 @@ pub(crate) mod operator_dict;
 mod xml_reader;
 
 pub use self::error::{ErrorType, ParsingError, Result};
-pub(crate) use self::length::parse_length;
 pub use self::length::parse_math_length;
+pub(crate) use self::length::{parse_length, parse_math_length_with_ex, x_height_em};
 pub use self::operator::{Flags, Form};
 #[cfg(feature = "mathml_parser")]
 pub use self::xml_reader::parse;

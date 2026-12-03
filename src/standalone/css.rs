@@ -25,12 +25,13 @@ pub(super) fn inline_style_values<'a>(
 }
 
 /// The computed value of a CSS `font-size` declaration in px; `None` if it is invalid.
-/// Percentages and `em` are relative to the parent's font size; `math` is `math_size`, the size
+/// Percentages, `em` and `ex` use the parent's font metrics; `math` is `math_size`, the size
 /// that `font-size: math` gives.
 pub(super) fn parse_font_size(
     value: &str,
     parent_style: &MathComputedStyle,
     math_size: f32,
+    ex_in_em: f32,
 ) -> Option<f32> {
     let value = value.to_ascii_lowercase();
     if value == "math" {
@@ -43,7 +44,7 @@ pub(super) fn parse_font_size(
         if value.bytes().any(|b| b.is_ascii_whitespace()) {
             return None;
         }
-        parse_length(&value, parent_style)?
+        parse_length(&value, parent_style, || ex_in_em)?
     };
     (size.is_finite() && size >= 0.0).then_some(size)
 }
@@ -102,8 +103,8 @@ pub fn parse_font_feature_settings(value: &str) -> Option<FontFeatures> {
 }
 
 /// Applies the `padding` shorthand and the `padding-*` longhands of an inline style attribute.
-pub(super) fn apply_inline_padding(style: &mut MathComputedStyle, inline: &str) {
-    let length = |value: &str| parse_length(value, style);
+pub(super) fn apply_inline_padding(style: &mut MathComputedStyle, inline: &str, ex_in_em: f32) {
+    let length = |value: &str| parse_length(value, style, || ex_in_em);
     let mut padding = style.padding;
     // declarations apply in order, so a later longhand overrides an earlier shorthand
     for declaration in inline.split(';') {
@@ -180,7 +181,11 @@ mod tests {
             font_size: 18.0,
             ..Default::default()
         };
-        apply_inline_padding(&mut style, "padding: 0 1em; padding-left: thinmathspace");
+        apply_inline_padding(
+            &mut style,
+            "padding: 0 1em; padding-left: thinmathspace",
+            0.5,
+        );
         assert_eq!(
             style.padding,
             Edges {

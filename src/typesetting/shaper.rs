@@ -576,6 +576,10 @@ impl MathFont for Shaper {
         self.font.units_per_em() as u32
     }
 
+    fn x_height(&self) -> Option<i32> {
+        self.font.tables().os2().ok()?.sx_height().map(i32::from)
+    }
+
     fn constant(&self, c: MathConstant) -> i32 {
         self.math_constant(c)
     }

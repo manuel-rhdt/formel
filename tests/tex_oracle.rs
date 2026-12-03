@@ -454,6 +454,25 @@ fn glyph_positions_match_tex() {
 }
 
 #[test]
+fn explicit_matrix_struts_match_tex_row_positions() {
+    let tex = glyph_reference(NEWCM_GLYPHS);
+    let mathml: BTreeMap<&str, &str> = rows(MATHML).map(|r| (r[0], r[1])).collect();
+    // The matrix fixtures specify TeX's row strut. Their column widths differ, so
+    // compare vertical positions independently of horizontal placement.
+    let vertical = |glyphs: &[Glyph]| {
+        glyphs
+            .iter()
+            .map(|&(glyph, _, y)| (glyph, 0.0, y))
+            .collect::<Vec<_>>()
+    };
+    for name in ["matrix-bare", "matrix-2x2"] {
+        let ours = TEST_FONT.with(|font| layout_glyphs(mathml[name], font));
+        let difference = glyph_difference(&vertical(&tex[name]), &vertical(&ours));
+        assert!(difference.is_none(), "{name}: {difference:?}");
+    }
+}
+
+#[test]
 fn every_case_has_a_measurement_and_mathml() {
     let names = |text| rows(text).map(|r| r[0]).collect::<Vec<_>>();
     let cases = names(CASES);

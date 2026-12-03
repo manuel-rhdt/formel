@@ -238,12 +238,6 @@ impl<'d, F: MathFont + Clone> MathTree for StyledDocument<'d, F> {
         self.styles[node]
     }
 
-    fn table_row_strut(&self, table: NodeId) -> Option<(f32, f32)> {
-        // A standard 10 pt LaTeX array has a 12 pt strut, split 70/30 at the baseline.
-        let em = self.styles[table].font_size;
-        Some((0.84 * em, 0.36 * em))
-    }
-
     fn font(&self, _node: NodeId) -> F {
         self.font.clone()
     }

@@ -11,6 +11,7 @@ use super::css::{
 };
 use super::{MathDocument, NodeId, StyleOptions};
 use crate::host::{MathComputedStyle, MathElement, MathFont, UaStyleHost, resolve_ua_styles};
+use crate::mathmlparser::x_height_em;
 
 pub(super) fn resolve<F: MathFont>(
     document: &MathDocument,
@@ -27,6 +28,7 @@ pub(super) fn resolve<F: MathFont>(
         document,
         styles: vec![root_style; document.len()],
         texts: vec![None; document.len()],
+        ex_in_em: x_height_em(font),
     };
     if let Some(root) = document.root() {
         resolve_ua_styles(document, root, font, &root_style, &mut styles);
@@ -39,6 +41,7 @@ struct InlineStyles<'a> {
     document: &'a MathDocument,
     styles: Vec<MathComputedStyle>,
     texts: Vec<Option<String>>,
+    ex_in_em: f32,
 }
 
 impl UaStyleHost<NodeId> for InlineStyles<'_> {
@@ -79,7 +82,7 @@ impl UaStyleHost<NodeId> for InlineStyles<'_> {
         // units use the parent's computed size, and descendants inherit the result.
         if let Some(size) = self.document.attribute(node, "style").and_then(|inline| {
             inline_style_values(inline, "font-size")
-                .filter_map(|value| parse_font_size(value, parent, math_size))
+                .filter_map(|value| parse_font_size(value, parent, math_size, self.ex_in_em))
                 .last()
         }) {
             style.font_size = size;
@@ -92,7 +95,7 @@ impl UaStyleHost<NodeId> for InlineStyles<'_> {
         if self.document.node(node).element == MathElement::Mtd
             && let Some(inline) = self.document.attribute(node, "style")
         {
-            apply_inline_padding(style, inline);
+            apply_inline_padding(style, inline, self.ex_in_em);
         }
     }
 

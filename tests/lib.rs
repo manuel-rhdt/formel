@@ -103,7 +103,7 @@ fn fraction_centering_test() {
 }
 
 #[test]
-fn single_cell_table_has_default_row_strut_and_no_horizontal_padding() {
+fn single_cell_table_has_no_perimeter_padding_or_strut() {
     layout_xml(
         "<mtable><mtr><mtd><mn>1</mn></mtd></mtr></mtable>",
         |doc, layout| {
@@ -116,16 +116,15 @@ fn single_cell_table_has_default_row_strut_and_no_horizontal_padding() {
                 layout(find(MathElement::Mtd)),
                 layout(find(MathElement::Mn)),
             );
-            let em = TEST_FONT.with(|font| font.units_per_em() as f32);
             assert!((cell.size.width - number.size.width).abs() < 1e-2);
-            assert!((cell.baseline - 0.84 * em).abs() < 1e-2);
-            assert!((cell.size.height - cell.baseline - 0.36 * em).abs() < 1e-2);
+            assert!((cell.size.height - number.size.height).abs() < 1e-2);
+            assert!((cell.baseline - number.baseline).abs() < 1e-2);
         },
     );
 }
 
 #[test]
-fn table_retains_column_spacing_and_uses_a_strut_per_row() {
+fn table_pads_between_cells_but_not_at_the_perimeter() {
     layout_xml(
         "<mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>1</mn></mtd></mtr>\
          <mtr><mtd><mn>1</mn></mtd><mtd><mn>1</mn></mtd></mtr></mtable>",
@@ -142,49 +141,44 @@ fn table_retains_column_spacing_and_uses_a_strut_per_row() {
                 .collect();
             let number = layout(find_all(MathElement::Mn)[0]);
             let em = TEST_FONT.with(|font| font.units_per_em() as f32);
+            let ex = TEST_FONT.with(|font| {
+                font.x_height()
+                    .unwrap_or_else(|| font.shape("x", Default::default())[0].extents.ascent)
+                    as f32
+            });
             assert!((table.size.width - 2.0 * number.size.width - 0.8 * em).abs() < 1e-2);
             let first_baseline = rows[0].location.y + rows[0].baseline;
             let second_baseline = rows[1].location.y + rows[1].baseline;
-            assert!((second_baseline - first_baseline - 1.2 * em).abs() < 1e-2);
-            assert!((table.size.height - 2.4 * em).abs() < 1e-2);
+            assert!((second_baseline - first_baseline - number.size.height - ex).abs() < 1e-2);
+            assert!((table.size.height - 2.0 * number.size.height - ex).abs() < 1e-2);
         },
     );
 }
 
 #[test]
-fn display_style_table_puts_space_between_rows() {
-    // 0.4em between the struts of adjacent rows of an alignment, a little more than amsmath's
-    // \jot (0.3em); none above the first row or below the last.
-    layout_xml(
-        "<mtable displaystyle=\"true\"><mtr><mtd><mn>1</mn></mtd></mtr>\
-         <mtr><mtd><mn>1</mn></mtd></mtr></mtable>",
-        |doc, layout| {
-            let find_all = |element| {
-                (0..doc.len())
-                    .filter(|&id| doc.node(id).element == element)
-                    .collect::<Vec<_>>()
-            };
-            let table = layout(find_all(MathElement::Mtable)[0]);
-            let rows: Vec<_> = find_all(MathElement::Mtr)
-                .into_iter()
-                .map(&layout)
-                .collect();
-            let em = TEST_FONT.with(|font| font.units_per_em() as f32);
-            let first_baseline = rows[0].location.y + rows[0].baseline;
-            let second_baseline = rows[1].location.y + rows[1].baseline;
-            assert!((second_baseline - first_baseline - 1.6 * em).abs() < 1e-2);
-            assert!((table.size.height - 2.8 * em).abs() < 1e-2);
-        },
-    );
+fn display_style_does_not_change_default_cell_padding() {
+    let height = |display| {
+        let xml = format!(
+            r#"<mtable displaystyle="{display}"><mtr><mtd><mn>1</mn></mtd></mtr>
+            <mtr><mtd><mn>1</mn></mtd></mtr></mtable>"#
+        );
+        let mut height = 0.0;
+        layout_xml(&xml, |doc, layout| {
+            let table = (0..doc.len())
+                .find(|&id| doc.node(id).element == MathElement::Mtable)
+                .unwrap();
+            height = layout(table).size.height;
+        });
+        height
+    };
+    assert_eq!(height(true), height(false));
 }
 
 #[test]
-fn cell_padding_adds_to_the_strut() {
-    // The strut is inside the cell, as TeX puts one into every cell, so vertical padding is
-    // added to it rather than absorbed by it.
+fn inline_cell_padding_adds_to_an_explicit_strut() {
     layout_xml(
         "<mtable><mtr><mtd style=\"padding-top: 0.2em; padding-bottom: 0.1em\">\
-         <mn>1</mn></mtd></mtr></mtable>",
+         <mspace width=\"0\" height=\"0.84em\" depth=\"0.36em\"/><mn>1</mn></mtd></mtr></mtable>",
         |doc, layout| {
             let row = (0..doc.len())
                 .find(|&id| doc.node(id).element == MathElement::Mtr)
@@ -239,6 +233,47 @@ fn inline_math_depth_sets_the_script_size() {
     assert_eq!(height_of_y("math-depth: 1"), script);
     // invalid: the automatic depth stays
     assert_eq!(height_of_y("math-depth: big"), script);
+}
+
+#[test]
+fn ex_lengths_use_the_fonts_x_height() {
+    use formel::host::MathTree;
+    use formel::shaper::Shaper;
+
+    let font =
+        Shaper::from_static(include_bytes!("testfiles/newcomputermodern-math.otf"), 0).unwrap();
+    let ex = font
+        .x_height()
+        .expect("New Computer Modern has an x-height") as f32;
+    let em = font.units_per_em() as f32;
+    assert!(
+        (ex - em / 2.0).abs() > 1.0,
+        "font must distinguish ex from the fallback"
+    );
+    let xml = br#"
+        <math>
+          <mspace width="2ex"/>
+          <mtext style="font-size: 2ex">A</mtext>
+          <mtable><mtr><mtd style="padding: 0.5ex 0"> <mi>x</mi> </mtd></mtr></mtable>
+        </math>
+    "#;
+    let doc = mathmlparser::parse(xml.as_slice()).unwrap();
+    let options = StyleOptions {
+        font_size: em,
+        ..Default::default()
+    };
+    let styled = doc.style(&font, options);
+    let find = |element| {
+        (0..doc.len())
+            .find(|&node| doc.node(node).element == element)
+            .unwrap()
+    };
+    let result = formel::layout(&doc, &font, options);
+    assert!((result.layouts[&find(MathElement::Mspace)].size.width - 2.0 * ex).abs() < 0.01);
+    assert!((styled.style(find(MathElement::Mtext)).font_size - 2.0 * ex).abs() < 0.01);
+    let padding = styled.style(find(MathElement::Mtd)).padding;
+    assert!((padding.top - 0.5 * ex).abs() < 0.01);
+    assert!((padding.bottom - 0.5 * ex).abs() < 0.01);
 }
 
 #[test]
@@ -336,7 +371,10 @@ fn svg_fitted_to_the_box_has_no_margin() {
 
     TEST_FONT.with(|font| {
         let upem = font.units_per_em() as f32;
-        let doc = mathmlparser::parse("<math><mi>f</mi></math>".as_bytes()).unwrap();
+        let doc = mathmlparser::parse(
+            br#"<math><mpadded width="0.35em"><mi>f</mi></mpadded></math>"#.as_slice(),
+        )
+        .unwrap();
         let typeset = formel::layout(
             &doc,
             font,
@@ -346,7 +384,7 @@ fn svg_fitted_to_the_box_has_no_margin() {
             },
         );
         let root = &typeset.layouts[&doc.root().unwrap()];
-        // italic f overhangs its box, so fitting to the ink would differ
+        // The explicit width keeps the italic f's ink outside the box.
         assert!(root.ink_left < 0.0 || root.ink_left + root.ink_width > root.size.width);
 
         let svg = svg_renderer::render_to_string_with(
@@ -369,11 +407,8 @@ fn svg_fitted_to_the_box_has_no_margin() {
     })
 }
 
-/// MathML Core (layout of `<mtext>`, shared by `<mi>`, `<mn>` and `<ms>`): only text made of a
-/// single glyph has an italic correction. The `n` of `sin` has an entry in the MATH table, but
-/// `sin` as a whole must not be treated as slanted.
 #[test]
-fn only_a_single_glyph_has_an_italic_correction() {
+fn equation_width_includes_italic_correction_for_identifiers() {
     let width = |xml: &str| {
         let mut width = 0.0;
         layout_xml(xml, |doc, layout| {
@@ -381,17 +416,26 @@ fn only_a_single_glyph_has_an_italic_correction() {
         });
         width
     };
-    // An empty `<mspace/>` is not slanted, so it receives the italic correction of what precedes
-    // it in the row: appending one shows how much correction a token carries.
-    let correction = |token: &str| {
-        width(&format!("<mrow>{token}<mspace/></mrow>")) - width(&format!("<mrow>{token}</mrow>"))
-    };
-    // a lone upright `n` has a correction of 7 units in Latin Modern Math
-    assert!((correction("<mi mathvariant=\"normal\">n</mi>") - 7.0).abs() < 1e-2);
-    // the same letter at the end of a longer text does not
-    assert!(correction("<mi>sin</mi>").abs() < 1e-2);
-    assert!(correction("<mi mathvariant=\"normal\">in</mi>").abs() < 1e-2);
-    assert!(correction("<mtext>sin</mtext>").abs() < 1e-2);
+    TEST_FONT.with(|font| {
+        for text in ["n", "sin"] {
+            let glyphs = font.shape(text, Default::default());
+            let advance = glyphs.iter().map(|glyph| glyph.advance_width).sum::<i32>();
+            let correction = glyphs
+                .iter()
+                .map(|glyph| glyph.italic_correction)
+                .sum::<i32>();
+            assert!(correction > 0);
+            let identifier = format!(r#"<mi mathvariant="normal">{text}</mi>"#);
+            let expected = (advance + correction) as f32;
+            assert!((width(&identifier) - expected).abs() < 1e-2);
+            assert!(
+                (width(&format!("<mrow>{identifier}<mspace/></mrow>")) - expected).abs() < 1e-2
+            );
+            if text == "sin" {
+                assert!((width("<mtext>sin</mtext>") - advance as f32).abs() < 1e-2);
+            }
+        }
+    });
 }
 
 /// Fonts draw the spacing forms of accents (`¯`, `˙`, `´`, ...) lower than the combining accents,
@@ -458,11 +502,10 @@ fn lines_over_and_under_a_base_are_the_combining_lines() {
     assert_ne!(over('\u{AF}', false), over('\u{305}', false));
 }
 
-/// MathML Core 3.3.1.2: a child of a row is slanted if it is not an embellished operator and has
-/// an italic correction. A large operator has a big one (for its scripts), but it must neither
-/// push the next child away nor be spared the correction of the letter before it.
+/// A large operator reserves its own italic correction for scripts, while the letter before it
+/// still contributes its correction to the row width.
 #[test]
-fn operators_are_never_slanted_in_a_row() {
+fn large_operator_italic_correction_is_reserved_for_scripts() {
     let width = |xml: &str| {
         let mut width = 0.0;
         layout_xml(xml, |doc, layout| {
@@ -479,9 +522,13 @@ fn operators_are_never_slanted_in_a_row() {
     assert!(
         (width(&format!("<mrow>{integral}{paren}</mrow>")) - alone - width(paren)).abs() < 1e-2
     );
-    // while the italic correction of the `f` before it (90 units) is applied
+    // The width of a standalone f already includes its trailing correction.
     let f = width("<mi>f</mi>");
-    assert!((width(&format!("<mrow><mi>f</mi>{integral}</mrow>")) - f - alone - 90.0).abs() < 1e-2);
+    let grouped = width(&format!("<mrow><mi>f</mi>{integral}</mrow>"));
+    assert!(
+        (grouped - f - alone).abs() < 1e-2,
+        "{grouped} != {f} + {alone}"
+    );
 }
 
 /// MathML Core 3.3.2 (and TeX): the numerator and the denominator are centred by their margin

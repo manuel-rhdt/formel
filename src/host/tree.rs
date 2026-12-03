@@ -7,7 +7,7 @@ use std::hash::Hash;
 use super::font::MathFont;
 use super::output::{ForeignMetrics, NodeLayout};
 use super::style::{Form, MathComputedStyle, OperatorOverrides};
-use crate::mathmlparser::parse_math_length;
+use crate::mathmlparser::{parse_math_length_with_ex, x_height_em};
 
 /// The MathML elements mlayout knows how to lay out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -203,8 +203,9 @@ pub fn default_operator_overrides<T: MathTree + ?Sized>(
     };
     let style = tree.style(node);
     let length = |name| {
-        tree.attribute(node, name)
-            .and_then(|value| parse_math_length(&value, &style))
+        tree.attribute(node, name).and_then(|value| {
+            parse_math_length_with_ex(&value, &style, || x_height_em(&tree.font(node)))
+        })
     };
     let fraction = |name| {
         let value = tree.attribute(node, name)?;

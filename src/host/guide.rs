@@ -200,39 +200,26 @@
 //!
 //! ## 4. Tables
 //!
-//! MathML Core spaces tables with cell padding only: `mtd { padding: 0.5ex 0.4em; }`. formel
-//! follows LaTeX's `array` instead, which takes two parts.
-//!
-//! The first part is a strut. The content of every cell is at least 0.84em high above its
-//! baseline and 0.36em deep below it, as TeX does with its `array` strut. Rows without cells are as
-//! tall as the strut. The strut is the hook [`MathTree::table_row_strut`]. By default it is `None`,
-//! which gives Core's behaviour:
-//!
-//! ```rust,ignore
-//! fn table_row_strut(&self, table: Self::NodeId) -> Option<(f32, f32)> {
-//!     let em = self.style(table).font_size;
-//!     Some((0.84 * em, 0.36 * em))
-//! }
-//! ```
-//!
-//! The second part is the cell padding, which replaces Core's:
+//! Like Gecko, formel applies MathML Core's cell padding between cells and trims it at the
+//! perimeter. Table frames reserve their own spacing. Inline padding on an individual cell
+//! overrides the defaults.
 //!
 //! ```css
-//! mtd { padding: 0 0.4em; }
-//! mtr > mtd:first-child, mlabeledtr > mtd:first-child { padding-left: 0; }
-//! mtr > mtd:last-child, mlabeledtr > mtd:last-child { padding-right: 0; }
-//! mtable[displaystyle="true" i] > :is(mtr, mlabeledtr):not(:first-child) > mtd { padding-top: 0.2em; }
-//! mtable[displaystyle="true" i] > :is(mtr, mlabeledtr):not(:last-child) > mtd { padding-bottom: 0.2em; }
+//! mtd { padding: 0.5ex 0.4em; }
+//! :is(mtr, mlabeledtr) > mtd:first-child { padding-left: 0; }
+//! :is(mtr, mlabeledtr) > mtd:last-child { padding-right: 0; }
+//! mtable > :is(mtr, mlabeledtr):first-child > mtd { padding-top: 0; }
+//! mtable > :is(mtr, mlabeledtr):last-child > mtd { padding-bottom: 0; }
 //! ```
 //!
-//! Cells have no vertical padding, and the table has no horizontal padding at its edges, as in
-//! Gecko. Display-style tables are an exception. LaTeX converters write amsmath alignments
-//! (`align`, `gather`, ...) this way, and their rows get 0.4em of extra space between them.
-//! Ordinary rows are then 1.6em apart. amsmath itself adds only 0.3em (`\jot`), but with that,
-//! rows with tall content such as display integrals looked cramped. Padding from an inline
-//! `style` on an `mtd` still wins, which LaTeX converters rely on.
+//! The standalone renderer deliberately leaves LaTeX's environment-specific spacing to the
+//! MathML producer. For example, [amsmath's `cases`] sets `\arraystretch` to `1.2`. A producer
+//! can preserve that kind of spacing by setting cell padding and adding a zero-width space,
+//! such as `<mspace width="0" height="0.84em" depth="0.36em"/>` for an ordinary matrix.
+//! A host can also supply its own minimum cell ascent and descent with
+//! [`MathTree::table_row_strut`].
 //!
-//! `resolve_ua_styles` applies this padding already. The host only implements the strut.
+//! [amsmath's `cases`]: https://github.com/latex3/latex2e/blob/main/required/amsmath/amsmath.dtx#L2565-L2579
 //!
 //! ## 5. What formel does itself
 //!

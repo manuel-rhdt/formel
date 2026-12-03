@@ -19,6 +19,7 @@ use crate::host::{
 };
 
 use self::lbox::{Content, LBox, Metrics, ScaledFont};
+use crate::mathmlparser::{parse_math_length_with_ex, x_height_em};
 
 /// Lays out the MathML subtree rooted at `root`, usually a `<math>` element.
 ///
@@ -123,6 +124,10 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
 
     pub(crate) fn font(&self, node: T::NodeId, style: &MathComputedStyle) -> ScaledFont<T::Font> {
         ScaledFont::new(self.tree.font(node), style.font_size)
+    }
+
+    fn math_length(&self, node: T::NodeId, value: &str, style: &MathComputedStyle) -> Option<f32> {
+        parse_math_length_with_ex(value, style, || x_height_em(&self.tree.font(node)))
     }
 
     pub(crate) fn shape_options(style: &MathComputedStyle, ctx: Ctx) -> ShapeOptions {

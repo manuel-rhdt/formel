@@ -316,6 +316,11 @@ impl ShapeOptions {
 pub trait MathFont {
     fn units_per_em(&self) -> u32;
 
+    /// The font's nominal x-height in design units, if it supplies one.
+    fn x_height(&self) -> Option<i32> {
+        None
+    }
+
     /// The value of a MATH table constant. Most are lengths in font units; the `*Percent*`
     /// constants are percentages.
     fn constant(&self, c: MathConstant) -> i32;
@@ -394,6 +399,9 @@ macro_rules! forward_math_font {
         impl<F: MathFont + ?Sized> MathFont for $ptr {
             fn units_per_em(&self) -> u32 {
                 (**self).units_per_em()
+            }
+            fn x_height(&self) -> Option<i32> {
+                (**self).x_height()
             }
             fn constant(&self, c: MathConstant) -> i32 {
                 (**self).constant(c)

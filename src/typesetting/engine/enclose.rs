@@ -3,7 +3,6 @@
 use super::lbox::LBox;
 use super::{Box_, Ctx, Engine};
 use crate::host::{Form, MathComputedStyle, MathConstant, MathLayoutHost, Point};
-use crate::mathmlparser::parse_math_length;
 
 /// The size of an `<mpadded>`'s content, which relative values refer to.
 #[derive(Clone, Copy)]
@@ -28,7 +27,7 @@ fn parse_padded_length(
     value: &str,
     reference: f32,
     dims: Dimensions,
-    style: &MathComputedStyle,
+    length: impl FnOnce(&str) -> Option<f32>,
 ) -> Option<PaddedLength> {
     let value = value.trim();
     let (sign, unsigned) = match value.as_bytes().first()? {
@@ -46,7 +45,7 @@ fn parse_padded_length(
         "width" => number.parse::<f32>().ok()? * dims.width,
         "height" => number.parse::<f32>().ok()? * dims.height,
         "depth" => number.parse::<f32>().ok()? * dims.depth,
-        _ => parse_math_length(unsigned, style)?,
+        _ => length(unsigned)?,
     };
     Some(PaddedLength {
         value: sign * magnitude,
@@ -121,10 +120,11 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             depth: content.metrics.descent,
         };
         let attribute = |engine: &Self, name: &str, reference: f32| {
-            engine
-                .tree
-                .attribute(node, name)
-                .and_then(|value| parse_padded_length(&value, reference, dims, style))
+            engine.tree.attribute(node, name).and_then(|value| {
+                parse_padded_length(&value, reference, dims, |length| {
+                    self.math_length(node, length, style)
+                })
+            })
         };
         let resolve = |parsed: Option<PaddedLength>, original: f32| match parsed {
             Some(p) if p.relative => original + p.value,

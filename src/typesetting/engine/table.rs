@@ -16,7 +16,7 @@
 use super::lbox::{Content, LBox, Metrics};
 use super::{Box_, Ctx, Engine};
 use crate::host::{Form, MathComputedStyle, MathConstant, MathElement, MathLayoutHost, Point};
-use crate::mathmlparser::parse_math_length;
+use crate::mathmlparser::x_height_em;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum ColumnAlign {
@@ -114,7 +114,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
     }
 
     pub(crate) fn layout_table(&mut self, node: T::NodeId, style: &MathComputedStyle) -> Box_<T> {
-        let length = |value: &str| parse_math_length(value, style);
+        let length = |value: &str| self.math_length(node, value, style);
         // The strut goes into every cell, inside its padding, and also sets the height of rows
         // without cells.
         let strut = self.tree.table_row_strut(node);
@@ -137,7 +137,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         let label_spacing = self
             .tree
             .attribute(node, "minlabelspacing")
-            .and_then(|value| parse_math_length(&value, style))
+            .and_then(|value| length(&value))
             .unwrap_or(0.8 * style.font_size);
 
         let font = self.font(node, style);
@@ -332,7 +332,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 frame_spacing
                     .get(1)
                     .copied()
-                    .unwrap_or(0.25 * style.font_size),
+                    .unwrap_or_else(|| 0.5 * x_height_em(&self.tree.font(node)) * style.font_size),
             )
         } else {
             (0.0, 0.0)

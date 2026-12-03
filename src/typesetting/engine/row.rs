@@ -9,7 +9,6 @@ use crate::host::{
     Form, GlyphCode, MathComputedStyle, MathConstant, MathElement, MathFont, MathGlyph,
     MathLayoutHost, MathStyle, ShapeOptions, SizeVariants, Vector,
 };
-use crate::mathmlparser::parse_math_length;
 
 impl<'t, T: MathLayoutHost> Engine<'t, T> {
     /// Lays out `children` of `node` horizontally (MathML Core 3.3.1), with operator spacing and
@@ -120,6 +119,10 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             // Pack the final correction into the equation width at the math boundary.
             cursor += previous_italic_correction;
             row_box.metrics.italic_correction = 0.0;
+        } else if core_child.is_none() {
+            // A plain row propagates only correction available for spacing. An embellished
+            // operator can still pass its own correction through to attached scripts.
+            row_box.metrics.italic_correction = previous_italic_correction;
         }
         row_box.metrics.advance = row_box.metrics.advance.max(cursor);
         row_box
@@ -195,7 +198,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         let length = |name| {
             self.tree
                 .attribute(node, name)
-                .and_then(|value| parse_math_length(&value, style))
+                .and_then(|value| self.math_length(node, &value, style))
                 .unwrap_or(0.0)
         };
         LBox::empty(length("width"), length("height"), length("depth"))

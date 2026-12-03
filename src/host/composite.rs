@@ -361,6 +361,12 @@ impl<F: MathFont> MathFont for CompositeFont<F> {
         self.units_per_em
     }
 
+    fn x_height(&self) -> Option<i32> {
+        self.primary()
+            .x_height()
+            .map(|height| scaled(height, self.faces[self.primary].scale))
+    }
+
     fn constant(&self, c: MathConstant) -> i32 {
         let value = self.primary().constant(c);
         match c {

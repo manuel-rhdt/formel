@@ -4,15 +4,17 @@
 //! Core user agent stylesheet and the MathML attributes give it: inheritance, the rules that
 //! depend on the position in the parent (scripts, fractions, roots, accents), `display`,
 //! `displaystyle`, `scriptlevel`, `font-size: math`, `mathsize`, the default table cell padding
-//! (see [the guide](super::guide), section 5) and the token text after `mathvariant`. The host
+//! (see [the guide](super::guide), section 4) and the token text after `mathvariant`. The host
 //! adjusts the result through the hooks of [`UaStyleHost`].
+
+use std::cell::OnceCell;
 
 use super::font::MathFont;
 use super::geometry::Edges;
 use super::structure::{MathStructure, TokenText, script_is_accent, token_text};
 use super::style::{MathComputedStyle, MathShift, MathStyle, script_scale_factor};
 use super::tree::MathElement;
-use crate::mathmlparser::parse_math_length;
+use crate::mathmlparser::{parse_math_length_with_ex, x_height_em};
 use crate::unicode_math::Family;
 
 /// Receives the styles from [`resolve_ua_styles`] and may change them.
@@ -76,6 +78,7 @@ pub fn resolve_ua_styles<S, F>(
         structure,
         font,
         host,
+        ex_in_em: OnceCell::new(),
     };
     resolver.resolve(root, None, root_style);
 }
@@ -93,6 +96,7 @@ struct Resolver<'a, S: ?Sized, F: ?Sized, H> {
     structure: &'a S,
     font: &'a F,
     host: &'a mut H,
+    ex_in_em: OnceCell<f32>,
 }
 
 impl<S, F, H> Resolver<'_, S, F, H>
@@ -101,6 +105,10 @@ where
     F: MathFont + ?Sized,
     H: UaStyleHost<S::NodeId>,
 {
+    fn ex_in_em(&self) -> f32 {
+        *self.ex_in_em.get_or_init(|| x_height_em(self.font))
+    }
+
     fn resolve(
         &mut self,
         node: S::NodeId,
@@ -168,7 +176,7 @@ where
                 if let Ok(percent) = percent.trim().parse::<f32>() {
                     style.font_size *= percent / 100.0;
                 }
-            } else if let Some(px) = parse_math_length(size, &style) {
+            } else if let Some(px) = parse_math_length_with_ex(size, &style, || self.ex_in_em()) {
                 style.font_size = px;
             }
         }
@@ -288,18 +296,27 @@ where
         }
     }
 
-    /// Keeps Core's horizontal padding between cells and trims it at row edges as Gecko does.
-    /// The strut supplies the default vertical spacing. Frame spacing is separate.
+    /// Uses [Gecko's table padding defaults]: `0.5ex` vertically and `0.4em` horizontally
+    /// per cell side, trimmed at the perimeter. The layout engine handles frame spacing.
+    ///
+    /// This deliberately departs from LaTeX's environment-specific struts and gaps. A bare
+    /// `<mtable>` does not tell us whether it came from a matrix, `cases`, or an alignment.
+    /// Padding gives generic MathML an overridable default. Producers can set cell padding
+    /// and add explicit struts to preserve their source environment's spacing.
+    ///
+    /// [Gecko's table padding defaults]: https://searchfox.org/firefox-main/source/layout/mathml/mathml.css#293
     fn apply_cell_padding(
         &self,
         style: &mut MathComputedStyle,
         position: Option<Position<S::NodeId>>,
     ) {
         let structure = self.structure;
+        let half_row_gap = 0.5 * self.ex_in_em() * style.font_size;
         style.padding = Edges {
+            top: half_row_gap,
             right: 0.4 * style.font_size,
+            bottom: half_row_gap,
             left: 0.4 * style.font_size,
-            ..Edges::default()
         };
         let Some(Position {
             parent: row,
@@ -321,24 +338,14 @@ where
         if column + 1 == structure.children(row).count() {
             style.padding.right = 0.0;
         }
-        // A display-style table is an amsmath alignment (`align`, `gather`, `aligned`, ...).
-        // Its rows get 0.4em between them, half above and half below each boundary between
-        // rows: a little more than amsmath's `\jot` (0.3em), so rows of tall content such as
-        // display integrals don't look cramped (see the host guide, section 5):
-        //   mtable[displaystyle="true" i] > mtr:not(:first-child) > mtd { padding-top: 0.2em }
-        //   mtable[displaystyle="true" i] > mtr:not(:last-child) > mtd { padding-bottom: 0.2em }
         if let Some((table, row_index)) = grandparent
             && structure.element(table) == Some(MathElement::Mtable)
-            && structure
-                .attribute(table, "displaystyle")
-                .is_some_and(|value| value.trim().eq_ignore_ascii_case("true"))
         {
-            let half_jot = 0.2 * style.font_size;
-            if row_index > 0 {
-                style.padding.top = half_jot;
+            if row_index == 0 {
+                style.padding.top = 0.0;
             }
-            if row_index + 1 < structure.children(table).count() {
-                style.padding.bottom = half_jot;
+            if row_index + 1 == structure.children(table).count() {
+                style.padding.bottom = 0.0;
             }
         }
     }
