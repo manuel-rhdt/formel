@@ -17,18 +17,22 @@ The optional MathML parser and SVG renderer also work together for standalone re
 
 [host-api]: https://docs.rs/formel/latest/formel/host/
 
+## Playground
+
 **[Try it in the browser →](https://manuel-rhdt.github.io/formel/)** Type LaTeX or MathML, compare the
 bundled fonts (or drop in your own), and copy or download the result as SVG or PNG. The demo is this crate
 compiled to WebAssembly, resulting in a **small WebAssembly bundle of ~1 MB**.
 
 > [!NOTE]
-> The playground and the wasm package use [_math-core_](https://github.com/tmke8/math-core), a small Rust LaTeX-to-MathML 
+> The playground and the WebAssembly package use [_math-core_](https://github.com/tmke8/math-core), a small Rust LaTeX-to-MathML 
 > converter to handle a subset of latex syntax. _formel_ itself only accepts MathML input.
 
 ## Contents
 
-- [JavaScript](#javascript)
-- [Rust](#rust)
+- [Usage](#usage)
+  - [MathJax / KaTeX replacement](#mathjax--katex-replacement)
+  - [Rust](#rust)
+  - [JavaScript](#javascript)
 - [Supported features](#supported-features)
   - [`mi`](#mi)
   - [`msub, msup, msubsup`](#msub-msup-msubsup)
@@ -55,31 +59,26 @@ compiled to WebAssembly, resulting in a **small WebAssembly bundle of ~1 MB**.
 - [Mixed fonts](#mixed-fonts)
 - [License](#license)
 
-## JavaScript
+## Usage
 
-```sh
-npm install @manuel-rhdt/formel-wasm
+### MathJax / KaTeX replacement
+
+Use formel to typeset equations in any website. Just add this script tag:
+
+```
+<script src="https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@0.4.0/formel-auto.min.js"></script>
 ```
 
-Load an OpenType MATH font (`.otf` or `.ttf`) once, then render LaTeX or MathML:
+This works by loading formel as WebAssembly, as well as an OpenType math font, and typesetting all equations
+on the fly.
 
-```js
-import init, { MathRenderer } from "@manuel-rhdt/formel-wasm";
-import { inlineHtml } from "@manuel-rhdt/formel-wasm/dom";
+> [!NOTE]
+> Unless you want rendering with a custom math font, MathJax or KaTeX probably remain the better default choice as they have less
+> download size. The rendering quality of formel should be competitive, though.
+>
+> More information about this setup and how to choose math fonts can be found [in the formel-wasm docs](formel-wasm/npm/README.md#formel-as-a-replacement-for-mathjax).
 
-await init();
-const font = await fetch("/fonts/latinmodern-math.otf").then((r) => r.arrayBuffer());
-const renderer = new MathRenderer(new Uint8Array(font));
-
-// false = inline math, true = display math
-const eq = renderer.render_latex(String.raw`\frac{-b \pm \sqrt{b^2 - 4ac}}{2a}`, false);
-document.querySelector("#formula").innerHTML = inlineHtml(eq, { size: "1em" });
-```
-
-Full JavaScript docs are in
-[`formel-wasm/npm/README.md`](formel-wasm/npm/README.md).
-
-## Rust
+### Rust
 
 ```sh
 cargo add formel --features mathml_parser,svg
@@ -102,6 +101,30 @@ let svg = svg_renderer::render_to_string(&doc, &typeset.layouts, &font, upem, De
 
 See [docs.rs/formel](https://docs.rs/formel)
 and [`examples/render_svg.rs`](examples/render_svg.rs).
+
+### JavaScript
+
+```sh
+npm install @manuel-rhdt/formel-wasm
+```
+
+Load an OpenType MATH font (`.otf` or `.ttf`) once, then render LaTeX or MathML:
+
+```js
+import init, { MathRenderer } from "@manuel-rhdt/formel-wasm";
+import { inlineHtml } from "@manuel-rhdt/formel-wasm/dom";
+
+await init();
+const font = await fetch("/fonts/latinmodern-math.otf").then((r) => r.arrayBuffer());
+const renderer = new MathRenderer(new Uint8Array(font));
+
+// false = inline math, true = display math
+const eq = renderer.render_latex(String.raw`\frac{-b \pm \sqrt{b^2 - 4ac}}{2a}`, false);
+document.querySelector("#formula").innerHTML = inlineHtml(eq, { size: "1em" });
+```
+
+Full JavaScript docs are in
+[`formel-wasm/npm/README.md`](formel-wasm/npm/README.md).
 
 ## Supported features
 
