@@ -626,7 +626,7 @@ fn radical_kern_after_degree() {
 fn radical_degree_bottom_raise_percent() {
     use formel::host::MathConstant::RadicalDegreeBottomRaisePercent;
     let mut r = radical("10em", "3em", "1em");
-    // The bottom edge of the index, not its baseline, is raised: give it a depth.
+    // A depth distinguishes baseline placement from bottom-edge placement.
     r.doc.set_attr(r.index, "depth", "0.5em");
     r.doc.run(r.root);
     let radical_rect = r.rect(r.radical);
@@ -643,8 +643,21 @@ fn radical_degree_bottom_raise_percent() {
         .expect("the radical has a rule");
     let surd_height = radical_rect.bottom() - (radical_rect.origin.y + rule_top);
     let percent = r.doc.font.math_constant(RadicalDegreeBottomRaisePercent) as f32 / 100.0;
-    let raise = radical_rect.bottom() - r.rect(r.index).bottom();
+    let raise = radical_rect.bottom() - (r.rect(r.index).bottom() - 10.0);
     assert_close(raise, percent * surd_height);
+}
+
+#[test]
+fn radical_kern_after_degree_does_not_move_surd_before_origin() {
+    use formel::host::MathConstant::{RadicalKernAfterDegree, RadicalKernBeforeDegree};
+    let empty = radical("2em", "0em", "1em");
+    let narrow = radical("2em", "0.01em", "1em");
+    assert!(narrow.constant(RadicalKernAfterDegree) < -0.2);
+    assert!(narrow.constant(RadicalKernBeforeDegree) > 0.0);
+    assert_close(
+        empty.rect(empty.base).origin.x,
+        narrow.rect(narrow.base).origin.x,
+    );
 }
 
 use MathElement::{Menclose, Mpadded};
@@ -1506,6 +1519,30 @@ fn stretched_scripts_use_the_stretchable_combining_form() {
 }
 
 #[test]
+fn a_multi_letter_identifier_keeps_italic_correction_between_letters() {
+    use formel::host::MathFont;
+    let mut doc = Doc::new();
+    let identifier = doc.tok(Mi, "fV");
+    let root = doc.el(Math, &[identifier]);
+    doc.run(root);
+
+    let shaped = doc.font.shape("fV", Default::default());
+    assert_eq!(shaped.len(), 2);
+    assert!(shaped[0].italic_correction > 0);
+    let [
+        Fragment::Glyphs {
+            glyphs, font_size, ..
+        },
+    ] = doc.layout(identifier).fragments.as_slice()
+    else {
+        panic!("expected one glyph run for fV");
+    };
+    let scale = font_size / doc.font.units_per_em() as f32;
+    let v_position = shaped[0].advance_width + shaped[0].italic_correction + shaped[1].offset.x;
+    assert_close(glyphs[1].offset.x, v_position as f32 * scale);
+}
+
+#[test]
 fn wide_accents_stretch_to_the_width_of_the_base() {
     let mut doc = Doc::new();
     let letters: Vec<Id> = "abcdef"
@@ -1515,12 +1552,23 @@ fn wide_accents_stretch_to_the_width_of_the_base() {
     let base = doc.el(Mrow, &letters);
     let (mover, hat) = accent_over(&mut doc, base, "^", true);
     let (base_width, hat_width) = (doc.layout(base).size.width, doc.layout(hat).size.width);
-    // wider than for a single letter; the accent doesn't make the element wider
+    // The mark spans most of the base. The box adds only the final glyph's italic correction.
     assert!(
         hat_width > 0.6 * base_width,
         "{hat_width} is most of {base_width}"
     );
-    assert_close(doc.layout(mover).size.width, base_width);
+    use formel::host::MathFont;
+    let [
+        Fragment::Glyphs {
+            glyphs, font_size, ..
+        },
+    ] = doc.layout(*letters.last().unwrap()).fragments.as_slice()
+    else {
+        panic!("expected a glyph run for the final letter");
+    };
+    let f = doc.font.glyph(glyphs[0].glyph, Default::default());
+    let correction = f.italic_correction as f32 * font_size / doc.font.units_per_em() as f32;
+    assert_close(doc.layout(mover).size.width, base_width + correction);
 
     let mut narrow = Doc::new();
     let x = narrow.tok(Mi, "x");

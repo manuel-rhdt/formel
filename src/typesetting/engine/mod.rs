@@ -8,6 +8,7 @@ mod function;
 mod lbox;
 pub(crate) mod marks;
 mod operator;
+mod radical;
 mod row;
 mod scripts;
 mod table;

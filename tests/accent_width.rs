@@ -240,23 +240,28 @@ fn paired_harpoons_use_mathml_core_accent_placement() {
 }
 
 #[test]
-fn an_overbrace_uses_the_compound_bases_trailing_italic_correction() {
+fn braces_use_the_compound_bases_trailing_italic_correction() {
     let font = Shaper::from_static(NEW_CM, 0).unwrap();
     let base = "<mrow><mi>x</mi><mo>+</mo><mi>y</mi><mo>+</mo><mi>z</mi></mrow>";
-    let (base, brace) = accent_layouts(&font, base, "⏞", false);
 
     // The base advances about 4000 units. The trailing z adds 30 units to TeX's
     // stretch target, passing the 4007-unit variant and requiring an assembly.
-    assert!((base.size.width - 4000.0).abs() < 1.0);
-    assert!(matches!(
-        brace.fragments.as_slice(),
-        [Fragment::Glyphs { glyphs, .. }] if glyphs.len() == 5
-    ));
-    assert!(
-        (brace.ink_width - 4030.0).abs() < 3.0,
-        "{}",
-        brace.ink_width
-    );
+    for (mark, under) in [("⏞", false), ("⏟", true)] {
+        let (base, brace) = accent_layouts(&font, base, mark, under);
+        assert!((base.size.width - 4000.0).abs() < 1.0);
+        assert!(
+            matches!(
+                brace.fragments.as_slice(),
+                [Fragment::Glyphs { glyphs, .. }] if glyphs.len() == 5
+            ),
+            "{mark} should use an assembly"
+        );
+        assert!(
+            (brace.ink_width - 4030.0).abs() < 3.0,
+            "{mark}: {}",
+            brace.ink_width
+        );
+    }
 }
 
 #[test]

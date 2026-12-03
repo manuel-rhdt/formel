@@ -6,8 +6,8 @@ use super::marks::{self, Mark, MarkKind};
 use super::operator::OperatorProperties;
 use super::{Box_, Ctx, Engine, StretchSize};
 use crate::host::{
-    Form, GlyphCode, MathComputedStyle, MathConstant, MathFont, MathGlyph, MathLayoutHost,
-    MathStyle, ShapeOptions, SizeVariants, Vector,
+    Form, GlyphCode, MathComputedStyle, MathConstant, MathElement, MathFont, MathGlyph,
+    MathLayoutHost, MathStyle, ShapeOptions, SizeVariants, Vector,
 };
 use crate::mathmlparser::parse_math_length;
 
@@ -92,16 +92,21 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 None => (0.0, 0.0),
             };
             cursor += function_spaces[i] + lspace;
-            // MathML Core 3.3.1.2: a child is slanted if it is not an embellished operator and has
-            // an italic correction. The one before a slanted child is dropped, an operator is never
-            // slanted: the correction of a large operator (the integral sign has a big one) is
-            // for the scripts attached to it, not for what follows.
             let is_operator = properties[i].is_some();
-            if is_operator || child_box.metrics.italic_correction == 0.0 {
+            // Like TeX, keep the preceding correction even before a glyph with its own.
+            // A positive-width spacer supplies its own gap. Empty mspace placeholders
+            // used to control operator form still follow the normal rule.
+            let has_explicit_space = self.element(children[i]) == Some(MathElement::Mspace)
+                && child_box.metrics.advance > 0.0;
+            // Function application supplies its own spacing, even when that spacing is zero.
+            let is_apply_function =
+                is_operator && self.function_application(children[i]) == Some(children[i]);
+            if !has_explicit_space && !is_apply_function {
                 cursor += previous_italic_correction;
             }
             child_box.origin.x = cursor;
             cursor += child_box.metrics.advance + rspace;
+            // Operator correction is reserved for attached scripts.
             previous_italic_correction = if rspace == 0.0 && !is_operator {
                 child_box.metrics.italic_correction
             } else {
@@ -111,6 +116,11 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         }
 
         let mut row_box = LBox::boxes(row);
+        if self.element(node) == Some(MathElement::Math) {
+            // Pack the final correction into the equation width at the math boundary.
+            cursor += previous_italic_correction;
+            row_box.metrics.italic_correction = 0.0;
+        }
         row_box.metrics.advance = row_box.metrics.advance.max(cursor);
         row_box
     }
@@ -162,6 +172,20 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             }
         }
         give_leading_mark_width(&mut glyphs);
+        if self.element(node) == Some(MathElement::Mi) && glyphs.len() > 1 {
+            // Pack multi-glyph identifiers like TeX math letters, including the final
+            // correction. Add it after each cluster so attached marks move with their base.
+            for cluster in glyphs.chunk_by_mut(|a, b| a.cluster == b.cluster) {
+                let correction: i32 = cluster
+                    .iter()
+                    .filter(|glyph| glyph.advance_width > 0)
+                    .map(|glyph| glyph.italic_correction)
+                    .sum();
+                if let Some(last) = cluster.last_mut() {
+                    last.advance_width += correction;
+                }
+            }
+        }
         let mut layout = LBox::glyphs(font.run_from_shaped(node, glyphs));
         layout.tex_top_accent = ctx.accent_over && is_tex_top_accent(&text);
         layout
@@ -532,7 +556,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 return bar;
             }
             let tex_top_accent = ctx.accent_over && is_tex_top_accent(&text);
-            let target_width = if tex_top_accent {
+            let target_width = if tex_top_accent || ctx.under_script {
                 needed_width.max(ctx.tex_accent_width)
             } else {
                 needed_width

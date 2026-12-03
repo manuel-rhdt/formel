@@ -446,10 +446,10 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         if let Some(stretch) = ctx.stretch {
             max_width = max_width.max(stretch.width);
         }
-        // LuaTeX sizes a top accent to the packed width of its base. For a compound
+        // LuaTeX sizes a spanning mark to the packed width of its base. For a compound
         // base this includes the final glyph's italic correction, which can determine
         // whether the accent uses a prebuilt glyph or an assembly. Keep MathML row
-        // advances unchanged and pass the corrected width only to accent sizing.
+        // advances unchanged and pass the corrected width to accent sizing.
         let tex_accent_width = boxes[0]
             .as_ref()
             .filter(|base| !base.is_single_glyph())
@@ -472,7 +472,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             };
             stretch_ctxs[i] = Ctx {
                 stretch: Some(stretch),
-                tex_accent_width: if slot.1.accent_over {
+                tex_accent_width: if slot.1.accent_over || slot.1.under_script {
                     tex_accent_width
                 } else {
                     0.0
@@ -486,6 +486,14 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
 
         let [nucleus, over_box, under_box] = boxes;
         let mut nucleus = nucleus.expect("the base is always laid out");
+        // TeX packs a large operator with its italic correction before centering its limits.
+        // The limits still shift in opposite directions by half the correction.
+        if base_is_largeop
+            && ((over_box.is_some() && !over_is_accent)
+                || (under_box.is_some() && !under_is_accent))
+        {
+            nucleus.metrics.advance += nucleus.metrics.italic_correction;
+        }
         let mut base = BaseAnchor {
             center: nucleus.origin.x + nucleus.metrics.advance / 2.0,
             italic_correction: nucleus.metrics.italic_correction,
@@ -530,6 +538,10 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 base_is_stretchy,
             );
         }
+        // Pack an accented base with its trailing correction after placing the marks.
+        // The enclosing row must not add the same correction again.
+        nucleus.metrics.advance += nucleus.metrics.italic_correction;
+        nucleus.metrics.italic_correction = 0.0;
         nucleus
     }
 
@@ -617,12 +629,27 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
 
         // centering
         let center_difference = if placed_as_accent && as_over {
-            (nucleus.origin.x + nucleus.metrics.top_accent_attachment)
+            // Accent assemblies account for the corrected width during stretching.
+            let center_adjustment = if attachment.is_tex_top_accent()
+                && attachment.is_single_glyph()
+                && !nucleus.is_single_glyph()
+            {
+                base.italic_correction / 2.0
+            } else {
+                0.0
+            };
+            (nucleus.origin.x + nucleus.metrics.top_accent_attachment + center_adjustment)
                 - (attachment.origin.x + attachment.metrics.top_accent_attachment)
         } else {
             // by margin boxes (MathML Core 3.4.2, and TeX), on the base as it was before any script
             // was attached
-            base.center - (attachment.origin.x + attachment.metrics.advance / 2.0)
+            let center_adjustment = if placed_as_accent && !nucleus.is_single_glyph() {
+                base.italic_correction / 2.0
+            } else {
+                0.0
+            };
+            base.center + center_adjustment
+                - (attachment.origin.x + attachment.metrics.advance / 2.0)
         };
         if center_difference < 0.0 && !as_accent {
             nucleus.origin.x -= center_difference;
