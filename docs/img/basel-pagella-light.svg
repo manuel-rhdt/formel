@@ -1,4 +1,4 @@
-<svg height="2.795em" role="img" viewBox="-50 -50 14920.453 2795.08" width="14.920em" xmlns="http://www.w3.org/2000/svg">
+<svg height="2.795em" role="img" viewBox="-50 -50 14959.453 2795.08" width="14.959em" xmlns="http://www.w3.org/2000/svg">
 <title>the sum from n equals 1 to infinity of 1 over n squared equals pi squared over 6 comma the integral from negative infinity to infinity of e to the power negative x squared, end exponent d x equals the square root of pi</title>
 <g fill="#1f2328" stroke="none">
 <g transform="translate(265.53668, 1583.86) scale(1.0, -1.0)">
@@ -69,17 +69,17 @@
 <g transform="translate(11097.898, 1583.86) scale(1.0, -1.0)">
 <path d="M483 722 L471 733 C419 707 383 698 311 691 L307 670 L355 670 C379 670 389 663 389 646 C389 638 388 629 387 622 L359 468 C329 477 302 482 277 482 C208 482 114 410 68 323 C37 265 17 170 17 86 C17 21 32 -11 61 -11 C88 -11 125 6 159 33 C213 77 246 116 313 217 L290 126 C279 82 274 50 274 24 C274 3 283 -11 300 -11 C317 -11 341 3 375 28 L456 88 L446 107 L402 76 C388 66 372 59 363 59 C355 59 349 68 349 82 C349 90 351 99 357 128 Z M349 410 L337 351 C319 263 270 175 208 116 C173 83 133 59 114 59 C98 59 89 73 89 98 C89 224 135 380 184 418 C197 428 216 433 243 433 C287 433 316 427 349 410 Z"/>
 </g>
-<g transform="translate(11597.898, 1583.86) scale(1.0, -1.0)">
+<g transform="translate(11608.898, 1583.86) scale(1.0, -1.0)">
 <path d="M484 472 C472 479 463 482 454 482 C414 482 374 446 312 354 L275 299 L269 347 C257 446 230 482 171 482 C145 482 123 474 114 461 L56 378 L73 368 C103 402 123 416 142 416 C175 416 197 375 214 277 L225 215 L185 153 C142 86 108 54 80 54 C65 54 54 58 52 63 L41 91 L21 88 C21 68 19 55 13 23 C11 11 10 8 9 1 C24 -7 40 -11 52 -11 C85 -11 124 18 155 65 L231 182 L242 113 C256 28 278 -11 314 -11 C336 -11 368 6 400 35 L449 79 L440 98 C404 68 379 53 363 53 C348 53 335 63 325 83 C316 102 305 139 300 168 L282 269 L317 318 C364 383 391 406 422 406 C438 406 450 398 455 383 L469 387 Z"/>
 </g>
-<g transform="translate(12387.676, 1583.86) scale(1.0, -1.0)">
+<g transform="translate(12398.676, 1583.86) scale(1.0, -1.0)">
 <path d="M680 330 C678 340 677 350 677 360 C677 370 678 380 680 390 L80 390 C82 380 83 370 83 360 C83 350 82 340 80 330 Z M680 110 C678 120 677 130 677 140 C677 150 678 160 680 170 L80 170 C82 160 83 150 83 140 C83 130 82 120 80 110 Z"/>
 </g>
-<g transform="translate(13425.453, 1517.86) scale(1.0, -1.0)">
+<g transform="translate(13436.453, 1517.86) scale(1.0, -1.0)">
 <path d="M720 600 L720 660 L639 660 L376 -39 L266 158 L120 158 L120 98 L194 98 L321 -130 C335 -128 349 -127 363 -127 C377 -127 391 -128 405 -130 L681 600 Z"/>
 </g>
-<rect height="60" width="677" x="14115.453" y="857.86"/>
-<g transform="translate(14115.453, 1583.86) scale(1.0, -1.0)">
+<rect height="60" width="677" x="14126.453" y="857.86"/>
+<g transform="translate(14126.453, 1583.86) scale(1.0, -1.0)">
 <path d="M705 481 L698 493 C671 484 626 474 593 474 C581 473 555 472 530 472 L215 481 C140 481 112 448 83 361 L96 353 L106 360 C127 420 167 423 224 423 C236 423 254 422 275 422 C189 194 150 125 68 -2 L77 -11 L150 15 C187 93 250 245 307 421 L493 414 C475 352 415 171 415 107 C413 2 452 -11 483 -11 C534 -11 562 2 627 55 L619 74 L594 57 C597 59 568 36 551 36 C504 36 490 65 491 127 C491 152 493 179 499 208 L545 414 C568 414 591 415 614 418 C632 418 654 428 669 434 C682 455 686 457 705 481 Z"/>
 </g>
 </g>
@@ -150,13 +150,13 @@ x
 <text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="500" x="11097.898" y="1583.86">
 d
 </text>
-<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="500" x="11597.898" y="1583.86">
+<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="500" x="11608.898" y="1583.86">
 x
 </text>
-<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="760" x="12387.676" y="1583.86">
+<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="760" x="12398.676" y="1583.86">
 =
 </text>
-<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="677" x="14115.453" y="1583.86">
+<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="677" x="14126.453" y="1583.86">
 π
 </text>
 </g>

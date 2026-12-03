@@ -1,4 +1,4 @@
-<svg height="2.656em" role="img" viewBox="-50 -50 13872.043 2656.1" width="13.872em" xmlns="http://www.w3.org/2000/svg">
+<svg height="2.656em" role="img" viewBox="-50 -50 13930.043 2656.1" width="13.930em" xmlns="http://www.w3.org/2000/svg">
 <title>the sum from n equals 1 to infinity of 1 over n squared equals pi squared over 6 comma the integral from negative infinity to infinity of e to the power negative x squared, end exponent d x equals the square root of pi</title>
 <g fill="#e6edf3" stroke="none">
 <g transform="translate(166.66667, 1488.6) scale(1.0, -1.0)">
@@ -69,17 +69,17 @@
 <g transform="translate(10185.488, 1529.6) scale(1.0, -1.0)">
 <path d="M193 -10 Q129 -10 88.5 36 Q48 82 48 173 Q48 247 66 313.5 Q84 380 118.5 432.5 Q153 485 201.5 515 Q250 545 311 545 Q365 545 397.5 517.5 Q430 490 446 453 L451 453 Q456 487 461 518 Q466 549 473 585 L510 760 L597 760 L436 0 L364 0 L375 99 L371 99 Q335 54 292 22 Q249 -10 193 -10 Z M223 63 Q256 63 290 87.5 Q324 112 353 154 Q382 196 399.5 250 Q417 304 417 364 Q417 412 393.5 442 Q370 472 317 472 Q277 472 244.5 446.5 Q212 421 188 378 Q164 335 151 281 Q138 227 138 171 Q138 63 223 63 Z"/>
 </g>
-<g transform="translate(10764.488, 1529.6) scale(1.0, -1.0)">
+<g transform="translate(10802.488, 1529.6) scale(1.0, -1.0)">
 <path d="M0 0 L232 276 L116 536 L205 536 L288 338 L445 536 L547 536 L324 272 L447 0 L358 0 L267 208 L102 0 Z"/>
 </g>
-<g transform="translate(11609.266, 1529.6) scale(1.0, -1.0)">
+<g transform="translate(11647.266, 1529.6) scale(1.0, -1.0)">
 <path d="M51 342 L51 413 L521 413 L521 342 Z M51 143 L51 214 L521 214 L521 143 Z"/>
 </g>
-<g transform="translate(12459.043, 1664.6) scale(1.0, -1.0)">
+<g transform="translate(12497.043, 1664.6) scale(1.0, -1.0)">
 <path d="M274 0 L139 380 L51 380 L51 450 L194 450 L307 121 L639 1057 L710 1057 L339 0 Z"/>
 </g>
-<rect height="71" width="586" x="13138.043" y="607.6"/>
-<g transform="translate(13138.043, 1529.6) scale(1.0, -1.0)">
+<rect height="71" width="586" x="13176.043" y="607.6"/>
+<g transform="translate(13176.043, 1529.6) scale(1.0, -1.0)">
 <path d="M448 -10 Q402 -10 377.5 14 Q353 38 353 78 Q353 101 362 147 L427 461 L240 461 L140 0 L51 0 L151 461 L42 461 L58 536 L634 536 L619 461 L515 461 L449 140 Q446 127 444.5 114.5 Q443 102 443 94 Q443 62 475 62 Q487 62 498.5 64.5 Q510 67 518 70 L518 2 Q504 -2 486 -6 Q468 -10 448 -10 Z"/>
 </g>
 </g>
@@ -150,13 +150,13 @@ x
 <text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="579" x="10185.488" y="1529.6">
 d
 </text>
-<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="520" x="10764.488" y="1529.6">
+<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="520" x="10802.488" y="1529.6">
 x
 </text>
-<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="572" x="11609.266" y="1529.6">
+<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="572" x="11647.266" y="1529.6">
 =
 </text>
-<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="586" x="13138.043" y="1529.6">
+<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="586" x="13176.043" y="1529.6">
 π
 </text>
 </g>

@@ -1,4 +1,4 @@
-<svg height="2.774em" role="img" viewBox="-50 -50 14113.963 2773.7202" width="14.114em" xmlns="http://www.w3.org/2000/svg">
+<svg height="2.774em" role="img" viewBox="-50 -50 14190.963 2773.7202" width="14.191em" xmlns="http://www.w3.org/2000/svg">
 <title>the sum from n equals 1 to infinity of 1 over n squared equals pi squared over 6 comma the integral from negative infinity to infinity of e to the power negative x squared, end exponent d x equals the square root of pi</title>
 <g fill="#1f2328" stroke="none">
 <g transform="translate(166.66667, 1672.64) scale(1.0, -1.0)">
@@ -69,17 +69,17 @@
 <g transform="translate(10552.408, 1544.14) scale(1.0, -1.0)">
 <path d="M313 466 C362 466 395 443 422 402 L391 183 C344 109 301 61 236 61 C181 61 148 101 148 190 C148 295 185 466 313 466 Z M470 748 L431 473 C402 510 358 539 296 539 C116 539 51 333 51 197 C51 70 109 -12 218 -12 C286 -12 340 26 377 87 L376 0 L456 0 L560 738 Z"/>
 </g>
-<g transform="translate(11139.408, 1544.14) scale(1.0, -1.0)">
+<g transform="translate(11189.408, 1544.14) scale(1.0, -1.0)">
 <path d="M543 527 L437 527 L299 332 L215 527 L114 527 L239 283 L18 0 L125 0 L286 222 L386 0 L488 0 L347 275 Z"/>
 </g>
-<g transform="translate(11987.186, 1544.14) scale(1.0, -1.0)">
+<g transform="translate(12037.186, 1544.14) scale(1.0, -1.0)">
 <path d="M62 146 L438 146 L438 222 L62 222 Z M62 338 L438 338 L438 414 L62 414 Z"/>
 </g>
-<g transform="translate(12764.963, 1553.14) scale(1.0, -1.0)">
+<g transform="translate(12814.963, 1553.14) scale(1.0, -1.0)">
 <path d="M16 258 L31 182 L85 194 L229 -200 L333 -200 L637 875 L664 875 L664 952 L572 952 L278 -105 L143 284 Z"/>
 </g>
-<rect height="76" width="587" x="13413.963" y="601.14"/>
-<g transform="translate(13413.963, 1544.14) scale(1.0, -1.0)">
+<rect height="76" width="587" x="13463.963" y="601.14"/>
+<g transform="translate(13463.963, 1544.14) scale(1.0, -1.0)">
 <path d="M498 452 L590 452 L600 527 L175 527 C118 527 79 523 46 511 L58 441 C85 447 105 451 138 452 L75 0 L166 0 L229 452 L407 452 L362 134 C351 53 374 14 451 -11 L489 55 C455 70 446 86 453 138 Z"/>
 </g>
 </g>
@@ -150,13 +150,13 @@ x
 <text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="587" x="10552.408" y="1544.14">
 d
 </text>
-<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="530" x="11139.408" y="1544.14">
+<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="530" x="11189.408" y="1544.14">
 x
 </text>
-<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="500" x="11987.186" y="1544.14">
+<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="500" x="12037.186" y="1544.14">
 =
 </text>
-<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="587" x="13413.963" y="1544.14">
+<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="587" x="13463.963" y="1544.14">
 π
 </text>
 </g>

@@ -1,4 +1,4 @@
-<svg height="2.529em" role="img" viewBox="-50 -50 20323.71 2529.1" width="20.324em" xmlns="http://www.w3.org/2000/svg">
+<svg height="2.529em" role="img" viewBox="-50 -50 20342.91 2529.1" width="20.343em" xmlns="http://www.w3.org/2000/svg">
 <title>i h bar the partial derivative with respect to t of capital psi equals open bracket negative the fraction with numerator h bar squared and denominator 2 m nabla squared plus capital V close bracket capital psi comma capital Z equals open angle bracket psi the absolute value of e to the power negative beta capital H hat, end exponent psi close angle bracket</title>
 <g fill="#e6edf3" stroke="none">
 <g transform="translate(0.0, 1529.6) scale(1.0, -1.0)">
@@ -93,13 +93,13 @@
 <g transform="translate(17846.355, 1044.7999) scale(0.6, -0.6)">
 <path d="M0 606 L0 617 Q19 637 42.5 663 Q66 689 88 716.5 Q110 744 123 766 L213 766 Q225 744 247.5 716.5 Q270 689 294.5 662.5 Q319 636 338 617 L338 606 L276 606 Q250 622 222 645.5 Q194 669 167 696 Q140 669 113 646 Q86 623 60 606 Z"/>
 </g>
-<g transform="translate(18408.934, 1529.6) scale(1.0, -1.0)">
+<g transform="translate(18428.133, 1529.6) scale(1.0, -1.0)">
 <path d="M180 -158 L180 784 L253 784 L253 -158 Z"/>
 </g>
-<g transform="translate(19119.71, 1529.6) scale(1.0, -1.0)">
+<g transform="translate(19138.91, 1529.6) scale(1.0, -1.0)">
 <path d="M204 -240 L253 -9 Q188 -6 140.5 19.5 Q93 45 74.5 103 Q56 161 77 260 L136 536 L225 536 L165 257 Q149 182 161.5 141 Q174 100 203.5 84 Q233 68 268 64 L416 760 L501 760 L354 65 Q425 73 478.5 123.5 Q532 174 556 280 Q572 349 573 407.5 Q574 466 570 536 L657 536 Q662 469 661.5 409 Q661 349 646 283 Q623 181 575.5 118 Q528 55 466.5 25.5 Q405 -4 338 -9 L289 -240 Z"/>
 </g>
-<g transform="translate(19813.71, 1529.6) scale(1.0, -1.0)">
+<g transform="translate(19832.91, 1529.6) scale(1.0, -1.0)">
 <path d="M25 -158 L247 333 L36 784 L115 784 L330 333 L104 -158 Z"/>
 </g>
 </g>
@@ -194,13 +194,13 @@ H
 <text font-size="600" lengthAdjust="spacingAndGlyphs" textLength="202.8" x="17846.355" y="1044.7999">
 ̂
 </text>
-<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="433" x="18408.934" y="1529.6">
+<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="433" x="18428.133" y="1529.6">
 |
 </text>
-<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="694" x="19119.71" y="1529.6">
+<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="694" x="19138.91" y="1529.6">
 ψ
 </text>
-<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="410" x="19813.71" y="1529.6">
+<text font-size="1000" lengthAdjust="spacingAndGlyphs" textLength="410" x="19832.91" y="1529.6">
 ⟩
 </text>
 </g>
