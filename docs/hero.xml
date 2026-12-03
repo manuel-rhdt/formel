@@ -1,0 +1,60 @@
+<math display="block" alttext="Rogers–Ramanujan continued fraction: R of q equals q to the one fifth over one plus q over one plus q squared over one plus and so on, equals q to the one fifth times the product over n from 1 to infinity of (1 minus q to the 5n minus 1)(1 minus q to the 5n minus 4) over (1 minus q to the 5n minus 2)(1 minus q to the 5n minus 3)">
+  <mrow>
+    <mi>R</mi><mo stretchy="false">(</mo><mi>q</mi><mo stretchy="false">)</mo>
+    <mo>=</mo>
+    <mfrac>
+      <msup><mi>q</mi><mrow><mn>1</mn><mo>/</mo><mn>5</mn></mrow></msup>
+      <mstyle displaystyle="true" scriptlevel="0">
+        <mn>1</mn><mo>+</mo>
+        <mfrac>
+          <mi>q</mi>
+          <mstyle displaystyle="true" scriptlevel="0">
+            <mn>1</mn><mo>+</mo>
+            <mfrac>
+              <msup><mi>q</mi><mn>2</mn></msup>
+              <mstyle displaystyle="true" scriptlevel="0">
+                <mn>1</mn><mo>+</mo>
+                <mfrac>
+                  <msup><mi>q</mi><mn>3</mn></msup>
+                  <mstyle displaystyle="true" scriptlevel="0">
+                    <mn>1</mn><mo>+</mo><mo>&dtdot;</mo>
+                  </mstyle>
+                </mfrac>
+              </mstyle>
+            </mfrac>
+          </mstyle>
+        </mfrac>
+      </mstyle>
+    </mfrac>
+    <mo>=</mo>
+    <msup><mi>q</mi><mrow><mn>1</mn><mo>/</mo><mn>5</mn></mrow></msup>
+    <munder>
+      <munder>
+        <mrow>
+          <munderover>
+            <mo>&prod;</mo>
+            <mrow><mi>n</mi><mo>=</mo><mn>1</mn></mrow>
+            <mi>&infin;</mi>
+          </munderover>
+          <mfrac>
+            <mrow>
+              <mo stretchy="false">(</mo><mn>1</mn><mo>&minus;</mo><msup><mi>q</mi><mrow><mn>5</mn><mi>n</mi><mo>&minus;</mo><mn>1</mn></mrow></msup><mo stretchy="false">)</mo>
+              <mo stretchy="false">(</mo><mn>1</mn><mo>&minus;</mo><msup><mi>q</mi><mrow><mn>5</mn><mi>n</mi><mo>&minus;</mo><mn>4</mn></mrow></msup><mo stretchy="false">)</mo>
+            </mrow>
+            <mrow>
+              <mo stretchy="false">(</mo><mn>1</mn><mo>&minus;</mo><msup><mi>q</mi><mrow><mn>5</mn><mi>n</mi><mo>&minus;</mo><mn>2</mn></mrow></msup><mo stretchy="false">)</mo>
+              <mo stretchy="false">(</mo><mn>1</mn><mo>&minus;</mo><msup><mi>q</mi><mrow><mn>5</mn><mi>n</mi><mo>&minus;</mo><mn>3</mn></mrow></msup><mo stretchy="false">)</mo>
+            </mrow>
+          </mfrac>
+        </mrow>
+        <mo>&UnderBrace;</mo>
+      </munder>
+      <mstyle displaystyle="true">
+        <mfrac>
+          <mrow><msub><mrow><mo stretchy="false">(</mo><mi>q</mi><mo>;</mo><msup><mi>q</mi><mn>5</mn></msup><mo stretchy="false">)</mo></mrow><mi>&infin;</mi></msub><msub><mrow><mo stretchy="false">(</mo><msup><mi>q</mi><mn>4</mn></msup><mo>;</mo><msup><mi>q</mi><mn>5</mn></msup><mo stretchy="false">)</mo></mrow><mi>&infin;</mi></msub></mrow>
+          <mrow><msub><mrow><mo stretchy="false">(</mo><msup><mi>q</mi><mn>2</mn></msup><mo>;</mo><msup><mi>q</mi><mn>5</mn></msup><mo stretchy="false">)</mo></mrow><mi>&infin;</mi></msub><msub><mrow><mo stretchy="false">(</mo><msup><mi>q</mi><mn>3</mn></msup><mo>;</mo><msup><mi>q</mi><mn>5</mn></msup><mo stretchy="false">)</mo></mrow><mi>&infin;</mi></msub></mrow>
+        </mfrac>
+      </mstyle>
+    </munder>
+  </mrow>
+</math>

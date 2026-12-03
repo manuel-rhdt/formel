@@ -62,4 +62,11 @@ for eq in docs/features/*.xml; do
   sed 's/"black"/"#1f2328"/g' "$tmp/out.svg" > "docs/img/feature-$name-light.svg"
   sed 's/"black"/"#e6edf3"/g' "$tmp/out.svg" > "docs/img/feature-$name-dark.svg"
 done
+
+# The headline example at the top of the README, in New Computer Modern Math.
+if [[ -z $ONLY || $ONLY == newcm ]] && [[ -f ${FONTS[newcm]} ]]; then
+  "$MATHIMG" -f "${FONTS[newcm]}" docs/hero.xml "$tmp/out.svg"
+  sed 's/"black"/"#1f2328"/g' "$tmp/out.svg" > docs/img/hero-light.svg
+  sed 's/"black"/"#e6edf3"/g' "$tmp/out.svg" > docs/img/hero-dark.svg
+fi
 rm -r "$tmp"

@@ -95,6 +95,11 @@ try {
             Write-ReadmeImage $equation $font "feature-$($equation.BaseName)"
         }
     }
+
+    # The headline example at the top of the README, in New Computer Modern Math.
+    if ($fontPaths.ContainsKey('newcm')) {
+        Write-ReadmeImage (Get-Item 'docs/hero.xml') 'newcm' 'hero'
+    }
 } finally {
     if ($tempPath) { Remove-Item -LiteralPath $tempPath }
     Pop-Location

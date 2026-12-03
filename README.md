@@ -4,6 +4,8 @@
 [![docs.rs](https://docs.rs/formel/badge.svg)](https://docs.rs/formel)
 [![npm](https://img.shields.io/npm/v/@manuel-rhdt/formel-wasm.svg)](https://www.npmjs.com/package/@manuel-rhdt/formel-wasm)
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/hero-dark.svg"><img alt="The Rogers–Ramanujan continued fraction R(q) and its infinite product formula" src="docs/img/hero-light.svg" height="170"></picture></p>
+
 A Rust library that lays out mathematical formulas specified in **MathML** using
 OpenType MATH font technology and [harfrust](https://github.com/harfbuzz/harfrust) and
 [read-fonts](https://github.com/googlefonts/fontations) (the pure-Rust fontations stack).
