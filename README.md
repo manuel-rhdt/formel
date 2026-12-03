@@ -10,9 +10,8 @@
 [![docs.rs](https://docs.rs/formel/badge.svg)](https://docs.rs/formel)
 [![npm](https://img.shields.io/npm/v/@manuel-rhdt/formel-wasm.svg)](https://www.npmjs.com/package/@manuel-rhdt/formel-wasm)
 
-A Rust library that lays out mathematical formulas specified in **MathML** using
-OpenType MATH font technology and [harfrust](https://github.com/harfbuzz/harfrust) and
-[read-fonts](https://github.com/googlefonts/fontations) (the pure-Rust fontations stack).
+_formel_ is Rust library that lays out mathematical formulas specified in **MathML** using
+OpenType MATH font files and a pure-Rust text stack.
 It implements a wide variety of mathematical typesetting features: script and fraction placement, stretchy operators,
 radicals, tables, accents, italic corrections, math kerning and more, comparable in quality to
 modern TeX engines like LuaTeX and XeTeX.
