@@ -72,7 +72,7 @@ only requires a **small WebAssembly bundle of ~600 KB gzipped**.
 Use formel to typeset equations in any website. Just add this script tag:
 
 ```
-<script src="https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@0.4.0/formel-auto.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@0.4.1/formel-auto.min.js"></script>
 ```
 
 This works by loading formel as WebAssembly, as well as an OpenType math font, and typesetting all equations
