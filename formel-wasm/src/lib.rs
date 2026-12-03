@@ -556,12 +556,15 @@ mod tests {
         let r = renderer();
         let margin = svg_renderer::DEFAULT_MARGIN_EM * r.units_per_em() as f32;
         let f = r
-            .render("<math><mi>f</mi></math>", false)
+            .render(
+                r#"<math><mpadded width="0.5width"><mi>f</mi></mpadded></math>"#,
+                false,
+            )
             .unwrap_or_else(|_| panic!("render failed"));
         assert!((f.box_y() - margin).abs() < 1e-3);
         assert!((f.height() - f.box_height() - 2.0 * margin).abs() < 1e-3);
         assert!(f.box_x() >= margin - 1e-3);
-        // italic f overhangs its box, so the image is wider than box and margins
+        // The reduced layout width leaves some ink outside the box.
         assert!(f.width() - f.box_width() > 2.0 * margin + 1.0);
     }
 
