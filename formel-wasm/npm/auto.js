@@ -8,6 +8,8 @@
 //   data-root     CSS selector to search (default: "body")
 //   data-dollar   "true" to also take inline $…$ — off by default, because prose has prices
 //   data-placeholder  "skeleton" shows a grey bar instead of the formula's source while loading
+//   data-source   "false" to leave out the visually hidden MathML (with the LaTeX) after each formula
+//   data-a11y     "speech" to have screen readers read the <svg>'s spoken title rather than the MathML
 //   data-css      "false" to leave the pending styling to the page's own stylesheet
 //
 // Everything the manual build exposes is still there (`MathRenderer`, `inlineHtml`, …) plus
@@ -62,11 +64,28 @@ export function splitText(text, { dollar = false } = {}) {
 
 /// A formula for a page: sized in em of the surrounding text, on its baseline or as a block.
 function element(tex, display) {
+  if (formel.source) return withSource(tex, display);
   const rendering = formel.renderer.render_latex(tex, display);
   const span = document.createElement("span");
   span.className = "formel";
   span.innerHTML = formel.inlineHtml(rendering, { size: "1em", display });
   rendering.free();
+  return span;
+}
+
+/// The same with the MathML kept after the <svg>, hidden visually. Assistive technology reads the
+/// MathML, or with `data-a11y="speech"` the SVG's title.
+function withSource(tex, display) {
+  const template = document.createElement("template");
+  template.innerHTML = formel.renderer.render_latex_inline(tex, display);
+  const span = template.content.firstElementChild;
+  if (formel.a11y !== "speech") {
+    // exactly one of the two is exposed, so that nothing is read twice
+    span.querySelector(".formel-source").removeAttribute("aria-hidden");
+    span.querySelector("svg").setAttribute("aria-hidden", "true");
+  }
+  // the renderer leaves a display formula unplaced; place it as `inlineHtml` does
+  if (display) Object.assign(span.querySelector("svg").style, { display: "block", margin: "1em auto" });
   return span;
 }
 
@@ -163,6 +182,8 @@ const formel = {
   pending: null,
   root: attr("root", "body"),
   dollar: attr("dollar", "false") === "true",
+  source: attr("source", "true") !== "false",
+  a11y: attr("a11y", "mathml"),
 };
 // The invisible text over each formula that makes it selectable; `data-text-layer="false"` drops it.
 const textLayer = attr("text-layer", "true") !== "false";
@@ -206,6 +227,8 @@ if (attr("css", "true") !== "false" && !document.querySelector("style[data-forme
   const style = document.createElement("style");
   style.setAttribute("data-formel", "");
   style.textContent =
+    // a selection should not pick up the hidden MathML on top of the formula's own text layer
+    ".formel-source{-webkit-user-select:none;user-select:none}" +
     "[data-formel='pending'] .formel-pending{opacity:.45;transition:opacity .15s ease-out}" +
     "[data-placeholder='skeleton'] .formel-pending{color:transparent;background:currentColor;opacity:.12;border-radius:3px;padding:0 .1em}";
   (document.head || document.documentElement).append(style);

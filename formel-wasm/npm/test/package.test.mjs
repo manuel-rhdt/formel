@@ -219,6 +219,23 @@ test("the automatic build splits text into maths the way the page expects", asyn
   assert.deepEqual(split("a \\(\\frac{1}{ b"), [{ text: "a \\(\\frac{1}{ b" }]);
 });
 
+/// Just enough of a `<template>` to see what the automatic build does to the renderer's HTML.
+function fakeTemplate() {
+  const part = () => ({
+    style: {},
+    set: {},
+    removed: [],
+    setAttribute(name, value) { this.set[name] = value; },
+    removeAttribute(name) { this.removed.push(name); },
+  });
+  const element = { svg: part(), source: part() };
+  element.querySelector = (selector) => (selector === "svg" ? element.svg : element.source);
+  return {
+    set innerHTML(html) { element.html = html; },
+    content: { firstElementChild: element },
+  };
+}
+
 for (const assetsFirst of [true, false]) {
   const order = assetsFirst ? "assets load before" : "assets load after";
   test("the automatic build typesets when " + order + " DOMContentLoaded", async () => {
@@ -267,10 +284,10 @@ for (const assetsFirst of [true, false]) {
           children: [],
           append(child) { this.children.push(child); },
         }),
-        createElement: () => ({
+        createElement: (tag) => tag === "template" ? fakeTemplate() : {
           dataset: {},
           replaceWith(element) { rendered.push(element); },
-        }),
+        },
       },
     };
     vm.runInNewContext(code, sandbox);
@@ -284,7 +301,10 @@ for (const assetsFirst of [true, false]) {
 
     assert.equal(documentElement.dataset.formel, "ready");
     assert.equal(rendered.length, 1);
-    assert.match(rendered[0].innerHTML, /^<svg /);
+    assert.match(rendered[0].html, /^<span class="formel"><svg /);
+    // by default the MathML is what assistive technology reads, and only that
+    assert.deepEqual(rendered[0].source.removed, ["aria-hidden"]);
+    assert.deepEqual(rendered[0].svg.set, { "aria-hidden": "true" });
   });
 }
 
