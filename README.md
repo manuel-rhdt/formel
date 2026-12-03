@@ -26,8 +26,8 @@ The optional MathML parser and SVG renderer also work together for standalone re
 ## Playground
 
 **[Try it in the browser →](https://manuel-rhdt.github.io/formel/)** Type LaTeX or MathML, compare the
-bundled fonts (or drop in your own), and copy or download the result as SVG or PNG. The demo is this crate
-compiled to WebAssembly, resulting in a **small WebAssembly bundle of ~1 MB**.
+bundled fonts (or drop in your own), and copy or download the result as SVG or PNG. This functionality
+only requires a **small WebAssembly bundle of ~600 KB gzipped**.
 
 > [!NOTE]
 > The playground and the WebAssembly package use [_math-core_](https://github.com/tmke8/math-core), a small Rust LaTeX-to-MathML 
