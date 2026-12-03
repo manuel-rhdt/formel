@@ -4,8 +4,9 @@ use super::lbox::LBox;
 use super::{Box_, Ctx, Engine};
 use crate::host::{
     Form, MathComputedStyle, MathConstant, MathFont, MathLayoutHost, MathStyle, Point,
-    parse_math_length, script_scale_factor,
+    script_scale_factor,
 };
+use crate::mathmlparser::parse_math_length;
 
 /// TeX's `\nulldelimiterspace`, 1.2pt at 10pt, as a fraction of the font size.
 const NULL_DELIMITER_SPACE: f32 = 0.12;

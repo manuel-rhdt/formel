@@ -1,10 +1,9 @@
 //! MathML layout for HTML/CSS engines and standalone use.
 //!
-//! - [`host`]: lay out math on behalf of a host layout engine whose CSS is the source of truth.
-//! - [`standalone`]: a minimal MathML document with a built-in user agent stylesheet.
-//! - [`mathmlparser`]: the operator dictionary and (with the `mathml_parser` feature) an XML
-//!   parser that produces a [`standalone::MathDocument`].
-//! - `svg_renderer` (feature `svg`): draws a laid-out document as SVG.
+//! - [`host`]: For using formel embedded in another application that supplies the required DOM and styling information (i.e. not using the integrated mathml parser)
+//! - [`standalone`]: a minimal MathML DOM with a built-in user agent stylesheet.
+//! - [`mathmlparser`]: an XML parser that produces a [`standalone::MathDocument`] (requires Cargo feature `mathml_parser`)
+//! - [`svg_renderer`] : draws a finished math formula as SVG (requires Cargo feature `svg`).
 //! - [`speech`]: spoken text for screen readers, built from the MathML structure.
 //! - [`shaper`]: [`shaper::Shaper`], a [`host::MathFont`] on the fontations stack (harfrust and read-fonts).
 

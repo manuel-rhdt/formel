@@ -105,7 +105,7 @@ pub fn parse<R: BufRead>(input: R) -> Result<MathDocument> {
     }
     let root = match top_level.as_slice() {
         [single] if document.node(*single).element == MathElement::Math => *single,
-        _ => document.add_element("math", Vec::new(), top_level),
+        _ => document.add_element(MathElement::Math, Vec::new(), top_level),
     };
     document.set_root(root);
     Ok(document)
@@ -133,16 +133,17 @@ fn open_element(element: &BytesStart) -> Result<OpenElement> {
 }
 
 fn finish(document: &mut MathDocument, open: OpenElement) -> NodeId {
-    if MathElement::from_local_name(&open.name).is_token() {
+    let element = MathElement::from_local_name(&open.name);
+    if element.is_token() {
         // Only XML whitespace is trimmed; e.g. a no-break space is content.
         let text = open
             .text
             .trim_matches(|c| matches!(c, ' ' | '\t' | '\n' | '\r'));
-        document.add_token(&open.name, open.attributes, text)
+        document.add_token(element, open.attributes, text)
     } else if open.name == "mfenced" {
         expand_mfenced(document, open)
     } else {
-        document.add_element(&open.name, open.attributes, open.children)
+        document.add_element(element, open.attributes, open.children)
     }
 }
 
@@ -158,7 +159,7 @@ fn expand_mfenced(document: &mut MathDocument, open: OpenElement) -> NodeId {
     };
     let fence = |document: &mut MathDocument, text: &str, role: &str| {
         let attributes = vec![(role.to_owned(), "true".to_owned())];
-        document.add_token("mo", attributes, text)
+        document.add_token(MathElement::Mo, attributes, text)
     };
     let separators: Vec<char> = attribute("separators")
         .unwrap_or_else(|| ",".to_owned())
@@ -184,5 +185,5 @@ fn expand_mfenced(document: &mut MathDocument, open: OpenElement) -> NodeId {
     if !closing.is_empty() {
         children.push(fence(document, &closing, "fence"));
     }
-    document.add_element("mrow", Vec::new(), children)
+    document.add_element(MathElement::Mrow, Vec::new(), children)
 }

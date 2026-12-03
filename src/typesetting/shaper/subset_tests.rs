@@ -30,7 +30,7 @@ fn level(script_level: u8) -> ShapeOptions {
 
 fn features(settings: &str) -> ShapeOptions {
     ShapeOptions {
-        font_features: crate::host::parse_font_feature_settings(settings).unwrap(),
+        font_features: crate::standalone::parse_font_feature_settings(settings).unwrap(),
         ..Default::default()
     }
 }

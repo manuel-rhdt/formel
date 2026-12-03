@@ -37,7 +37,6 @@ name = "render_corpus"
 required-features = ["mathml_parser", "svg"]
 
 [features]
-# default = ["mathml_parser"]
 mathml_parser = ["quick-xml"]
 # SVG output of laid-out documents (`svg_renderer`)
 svg = ["dep:svg"]

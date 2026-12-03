@@ -6,7 +6,8 @@ use std::hash::Hash;
 
 use super::font::MathFont;
 use super::output::{ForeignMetrics, NodeLayout};
-use super::style::{Form, MathComputedStyle, OperatorOverrides, parse_math_length};
+use super::style::{Form, MathComputedStyle, OperatorOverrides};
+use crate::mathmlparser::parse_math_length;
 
 /// The MathML elements mlayout knows how to lay out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

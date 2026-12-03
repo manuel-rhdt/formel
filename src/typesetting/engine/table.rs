@@ -15,9 +15,8 @@
 
 use super::lbox::{Content, LBox, Metrics};
 use super::{Box_, Ctx, Engine};
-use crate::host::{
-    Form, MathComputedStyle, MathConstant, MathElement, MathLayoutHost, Point, parse_math_length,
-};
+use crate::host::{Form, MathComputedStyle, MathConstant, MathElement, MathLayoutHost, Point};
+use crate::mathmlparser::parse_math_length;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum ColumnAlign {

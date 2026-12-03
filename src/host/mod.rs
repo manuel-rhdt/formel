@@ -1,16 +1,17 @@
-//! Math layout on behalf of a host HTML/CSS layout engine.
+//! Helpers for using formel embedded in a host application which provides its own DOM representation of the MathML.
 //!
-//! The host exposes its document through [`MathTree`]: the structure, the computed CSS of each
-//! node ([`MathComputedStyle`]) and fonts ([`MathFont`]). [`layout_math`] then runs the MathML
-//! layout algorithms directly over that tree. Every node's result (border box, baseline, and
-//! the glyphs and rules it paints) goes back through [`MathLayoutHost::set_layout`].
+//! The host exposes its DOM structure through the [`MathTree`] trait. An implementor of that trait will
+//! have to supply the relevant subset of CSS values for MathML ([`MathComputedStyle`]) for every node.
 //!
-//! CSS is the source of truth: `font-size` (including `font-size: math`), `math-depth`,
-//! `math-style`, `math-shift`, padding, border and margin are all read from the host and never
-//! derived by mlayout. All lengths are CSS px.
+//! [`layout_math`] then runs the MathML layout algorithms directly over the host DOM tree.
 //!
-//! [`guide`] says what the host's stylesheet and token text must provide, and which helpers
-//! ([`accents`], [`token_text`]) keep them consistent with the layout.
+//! The results are communicated back via the [`MathLayoutHost`] trait. Hosts can either implement this
+//! trait themselves or use the provided [`LayoutCollector`] implementation which provides a HashMap
+//! mapping from a DOM node to its layout results.
+//!
+//! All lengths are CSS px.
+//!
+//! In the [`guide`] submodule there is more extensive documentation for the host integration.
 
 pub mod guide;
 
@@ -21,6 +22,7 @@ mod output;
 pub(crate) mod structure;
 mod style;
 mod tree;
+mod ua_style;
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -40,15 +42,15 @@ pub use self::structure::{
 };
 pub use self::style::{
     Direction, Form, MathComputedStyle, MathShift, MathStyle, OperatorOverrides,
-    parse_font_feature_settings, parse_math_length, script_scale_factor,
+    script_scale_factor,
 };
 pub use self::tree::{
     MathElement, MathLayoutHost, MathTree, NodeKind, TokenSegment, default_operator_overrides,
 };
+pub use self::ua_style::{UaStyleHost, resolve_ua_styles};
 pub use crate::typesetting::engine::{intrinsic_inline_size, layout_math};
 
-/// The height of the math axis above the baseline of `node`, in px: the font's `AxisHeight`
-/// at the node's `font-size`. Fractions, stretchy operators and tables are centered on it.
+/// The height of the math axis above the baseline of `node`.
 pub fn axis_height<T: MathTree + ?Sized>(tree: &T, node: T::NodeId) -> f32 {
     let font = tree.font(node);
     let scale = tree.style(node).font_size / font.units_per_em().max(1) as f32;

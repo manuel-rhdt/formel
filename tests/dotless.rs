@@ -163,7 +163,7 @@ fn font_feature_settings_can_turn_dtls_off() {
     let font = font();
     let options = ShapeOptions {
         dotless: true,
-        font_features: formel::host::parse_font_feature_settings("\"dtls\" 0").unwrap(),
+        font_features: formel::standalone::parse_font_feature_settings("\"dtls\" 0").unwrap(),
         ..Default::default()
     };
     assert_eq!(

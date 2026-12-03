@@ -1,29 +1,72 @@
-//! Standalone use without a host engine: a minimal MathML document with a built-in user agent
-//! stylesheet.
+//! Standalone MathML DOM structure for use without a host engine including a built-in simple styling engine.
 //!
-//! [`MathDocument`] is a plain element tree (the XML parser in
-//! [`mathmlparser`](crate::mathmlparser) produces one). [`MathDocument::style`] computes the
-//! CSS that a browser would compute from the MathML Core user agent stylesheet. The result,
-//! [`StyledDocument`], implements [`MathTree`], so it is laid out by the same engine as any
-//! host tree.
+//! - [`MathDocument`] is a plain element tree (produced e.g. by
+//! [`mathmlparser`](crate::mathmlparser)).
+//! - [`MathDocument::style`] computes the styling features following CSS rules.
+//!
+//! # Building a document in code
+//!
+//! Nodes are added bottom-up: children first, so that their ids can be passed to the parent.
+//! The last node added becomes the root. This builds and lays out `x² + 1 over 2`:
+//!
+//! ```
+//! use formel::host::{MathElement, MathTree};
+//! use formel::shaper::Shaper;
+//! use formel::standalone::{MathDocument, StyleOptions, layout};
+//!
+//! let mut doc = MathDocument::new();
+//!
+//! // x²
+//! let x = doc.add_token(MathElement::Mi, vec![], "x");
+//! let two = doc.add_token(MathElement::Mn, vec![], "2");
+//! let square = doc.add_element(MathElement::Msup, vec![], vec![x, two]);
+//!
+//! // x² + 1
+//! let plus = doc.add_token(MathElement::Mo, vec![], "+");
+//! let one = doc.add_token(MathElement::Mn, vec![], "1");
+//! let numerator = doc.add_element(MathElement::Mrow, vec![], vec![square, plus, one]);
+//!
+//! // (x² + 1) / 2, in display style
+//! let denominator = doc.add_token(MathElement::Mn, vec![], "2");
+//! let fraction = doc.add_element(MathElement::Mfrac, vec![], vec![numerator, denominator]);
+//! let display = vec![("display".to_owned(), "block".to_owned())];
+//! let math = doc.add_element(MathElement::Math, display, vec![fraction]);
+//! assert_eq!(doc.root(), Some(math));
+//!
+//! // Any OpenType font with a MATH table.
+//! # let font_data = include_bytes!(concat!(
+//! #     env!("CARGO_MANIFEST_DIR"),
+//! #     "/tests/testfiles/latinmodern-math.otf"
+//! # ));
+//! let font = Shaper::from_slice(font_data, 0).expect("font has a MATH table");
+//!
+//! let result = layout(&doc, &font, StyleOptions::default());
+//! let fraction_box = result.get(fraction).expect("every node is laid out");
+//! assert!(fraction_box.size.width > 0.0);
+//!
+//! // The superscript is set smaller than the base.
+//! assert!(result.style(two).font_size < result.style(x).font_size);
+//! ```
 
+mod css;
 mod ua_style;
 
 use std::borrow::Cow;
+
+pub use self::css::parse_font_feature_settings;
 
 use crate::host::{
     FontFeatures, LayoutCollector, MathComputedStyle, MathElement, MathFont, MathStyle, MathTree,
     NodeKind, layout_math,
 };
 
-/// Index of a node in a [`MathDocument`].
+/// ID of a node in a [`MathDocument`].
 pub type NodeId = usize;
 
 /// An element of a [`MathDocument`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct DocNode {
-    /// The local name, e.g. `"mfrac"`.
-    pub name: String,
+    /// Which MathML element this node represents
     pub element: MathElement,
     pub attributes: Vec<(String, String)>,
     /// The text content of a token element.
@@ -45,33 +88,34 @@ impl MathDocument {
 
     /// Adds an element with the given children. The last added node becomes the root unless
     /// [`set_root`](Self::set_root) is called.
+    ///
+    /// To add an element by its local name, use [`MathElement::from_local_name`].
     pub fn add_element(
         &mut self,
-        name: &str,
+        element: MathElement,
         attributes: Vec<(String, String)>,
         children: Vec<NodeId>,
     ) -> NodeId {
         self.push(DocNode {
-            name: name.to_owned(),
-            element: MathElement::from_local_name(name),
+            element,
             attributes,
             text: None,
             children,
         })
     }
 
-    /// Adds a token element (`mi`, `mo`, ...) with text content.
+    /// Adds a token element ([`Mi`](MathElement::Mi), [`Mo`](MathElement::Mo), ...) with text
+    /// content.
     pub fn add_token(
         &mut self,
-        name: &str,
+        element: MathElement,
         attributes: Vec<(String, String)>,
-        text: &str,
+        text: impl Into<String>,
     ) -> NodeId {
         self.push(DocNode {
-            name: name.to_owned(),
-            element: MathElement::from_local_name(name),
+            element,
             attributes,
-            text: Some(text.to_owned()),
+            text: Some(text.into()),
             children: Vec::new(),
         })
     }
@@ -142,13 +186,11 @@ impl MathDocument {
 /// Settings for the root of a [`MathDocument`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StyleOptions {
-    /// `font-size` of the root in px. Using the font's units per em gives results in font
-    /// units.
+    /// `font-size` of the root in px.
     pub font_size: f32,
-    /// `math-style` of the root, unless a `display` attribute on `<math>` says otherwise.
+    /// `math-style` of the root. Note this will be overriden by a `display` attribute on `<math>`.
     pub math_style: MathStyle,
-    /// `font-feature-settings` of the root, e.g. `ss03` for stylistic set 3. Elements can
-    /// change it with `style="font-feature-settings: ..."`.
+    /// `font-feature-settings` of the root.
     pub font_features: FontFeatures,
 }
 
@@ -162,7 +204,7 @@ impl Default for StyleOptions {
     }
 }
 
-/// A [`MathDocument`] with computed styles: a [`MathTree`] ready for layout.
+/// A [`MathDocument`] with computed styles. This tree can be passed to layout.
 pub struct StyledDocument<'d, F> {
     document: &'d MathDocument,
     font: F,
@@ -217,7 +259,7 @@ impl<'d, F: MathFont + Clone> MathTree for StyledDocument<'d, F> {
         // `style="text-align: ..."` on a cell stands in for a missing `columnalign`.
         if name == "columnalign" && self.document.node(node).element == MathElement::Mtd {
             let inline = self.document.attribute(node, "style")?;
-            let align = ua_style::inline_style_property(inline, "text-align")?;
+            let align = css::inline_style_property(inline, "text-align")?;
             return match align {
                 "left" | "start" => Some(Cow::Borrowed("left")),
                 "right" | "end" => Some(Cow::Borrowed("right")),

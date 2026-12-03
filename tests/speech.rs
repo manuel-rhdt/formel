@@ -1,5 +1,6 @@
 //! Speech: one golden test per construct, plus a property test that no element is silent.
 
+use formel::host::MathElement;
 use formel::speech::{speak, speak_document};
 use formel::standalone::{MathDocument, NodeId, StyleOptions};
 use quickcheck::{Arbitrary, Gen, QuickCheck};
@@ -717,10 +718,18 @@ impl Tree {
                 .collect()
         };
         match self {
-            Tree::Token(name, text, attribute) => doc.add_token(name, attributes(attribute), text),
+            Tree::Token(name, text, attribute) => doc.add_token(
+                MathElement::from_local_name(name),
+                attributes(attribute),
+                *text,
+            ),
             Tree::Element(name, attribute, children) => {
                 let children = children.iter().map(|c| c.add_to(doc)).collect();
-                doc.add_element(name, attributes(attribute), children)
+                doc.add_element(
+                    MathElement::from_local_name(name),
+                    attributes(attribute),
+                    children,
+                )
             }
         }
     }
@@ -751,10 +760,11 @@ fn no_element_speaks_an_empty_string() {
 fn every_element_kind_speaks_on_its_own() {
     for name in ELEMENTS.iter().chain(TOKENS) {
         let mut doc = MathDocument::new();
+        let element = MathElement::from_local_name(name);
         let node = if TOKENS.contains(name) {
-            doc.add_token(name, vec![], "")
+            doc.add_token(element, vec![], "")
         } else {
-            doc.add_element(name, vec![], vec![])
+            doc.add_element(element, vec![], vec![])
         };
         let element = doc.node(node).element;
         assert_well_formed(&speak_document(&doc, node), &(name, element));

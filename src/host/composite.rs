@@ -1,26 +1,23 @@
-//! Composite fonts: one [`MathFont`] made of several, each used for some codepoints.
+//! Composite fonts: one [`MathFont`] made of several subfonts, each used for a subset of codepoints.
 //!
-//! This is what CSS calls a composite font, made of `@font-face` rules of one family with
-//! different `unicode-range` descriptors (CSS Fonts 4, 4.5.1). formel does not read CSS: the host
-//! (or the caller of the wasm API) gives the faces in the order in which they are to be tried, and
-//! the codepoint ranges as numbers.
+//! This is what CSS calls a composite font, using `@font-face` rules of one family with
+//! different `unicode-range` descriptors (CSS Fonts 4, 4.5.1). formel does not read CSS. The host
+//! supplies the faces in the order in which they are to be tried, and the codepoint ranges as numbers.
 //!
 //! For each character the first face whose [range](FontFace::unicode_ranges) contains it and
-//! whose character map has a glyph for it is used. A character that no face can show is given to
-//! the *primary* face, which is the one that tells the units per em and all MATH constants (the
-//! "first available font" of MathML Core).
+//! whose character map has a glyph for it is used.
 //!
 //! # Glyph codes
 //!
 //! A glyph code of the primary face is that of the face itself. Those of the other faces carry the
-//! number of the face in the top 8 bits, so a composite of only a primary face is the same font as
-//! that face, and glyph 0 is `.notdef`. A face can therefore have glyph ids below 2²⁴ only (a glyph
-//! above that is `.notdef`), and a composite at most 256 faces. A host that draws glyphs itself
-//! finds the face and the scale with [`CompositeFont::decode_glyph`].
+//! number of the face in the top 8 bits, so a composite of only a primary face has the same cose as
+//! the bare face. Glyph 0 is `.notdef`. A face can therefore have glyph ids below `2<<24` only (a glyph
+//! above that is `.notdef`). A composite consists of at most 256 faces.
+//! Glyphs can be decoded with [`CompositeFont::decode_glyph`].
 //!
 //! # Scale
 //!
-//! The metrics of a glyph of another face are scaled to the units per em of the primary face, and by
+//! The metrics of a glyph are scaled to the units per em of the primary face, and by
 //! the face's [`size_adjust`](FontFace::size_adjust) (the `size-adjust` descriptor). The `size_adjust`
 //! of the primary face scales its glyphs and its MATH constants (but not the percentages among them) and
 //! not the em, so `units_per_em` stays that of the primary font. The values that
@@ -73,11 +70,10 @@ pub struct FontFace<F> {
     pub font: F,
     /// The codepoints the face may be used for (`unicode-range`). Default: all.
     pub unicode_ranges: UnicodeRanges,
-    /// Scales the glyphs and all other metrics of the face (`size-adjust` as a factor: 0.9 is 90%),
-    /// not the em. Default: 1.
+    /// Scales the glyphs and all other metrics of the face relative to the primary face.
+    /// Default: 1.
     pub size_adjust: f32,
-    /// Features to apply for this face (`font-feature-settings` of `@font-face`). Settings of the
-    /// shaping options override them.
+    /// OpenType features to apply by default for this face (CSS: `font-feature-settings` of `@font-face`).
     pub font_features: FontFeatures,
 }
 

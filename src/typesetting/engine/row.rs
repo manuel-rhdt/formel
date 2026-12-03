@@ -7,8 +7,9 @@ use super::operator::OperatorProperties;
 use super::{Box_, Ctx, Engine, StretchSize};
 use crate::host::{
     Form, GlyphCode, MathComputedStyle, MathConstant, MathFont, MathGlyph, MathLayoutHost,
-    MathStyle, ShapeOptions, SizeVariants, Vector, parse_math_length,
+    MathStyle, ShapeOptions, SizeVariants, Vector,
 };
+use crate::mathmlparser::parse_math_length;
 
 impl<'t, T: MathLayoutHost> Engine<'t, T> {
     /// Lays out `children` of `node` horizontally (MathML Core 3.3.1), with operator spacing and

@@ -191,7 +191,7 @@ impl MathRenderer {
         self.font_features = if settings.is_empty() {
             Default::default()
         } else {
-            formel::host::parse_font_feature_settings(settings)
+            formel::standalone::parse_font_feature_settings(settings)
                 .ok_or_else(|| JsError::new("invalid font-feature-settings value"))?
         };
         Ok(())
@@ -427,7 +427,7 @@ fn face_options(
     }
     let font_features = match font_features.map(str::trim) {
         None | Some("") | Some("normal") => FontFeatures::default(),
-        Some(settings) => formel::host::parse_font_feature_settings(settings)
+        Some(settings) => formel::standalone::parse_font_feature_settings(settings)
             .ok_or("invalid font-feature-settings value")?,
     };
     Ok((unicode_ranges, size_adjust, font_features))

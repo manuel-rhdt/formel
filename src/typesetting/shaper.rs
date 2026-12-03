@@ -936,7 +936,7 @@ mod test {
 
     fn with_features(settings: &str) -> ShapeOptions {
         ShapeOptions {
-            font_features: crate::host::parse_font_feature_settings(settings).unwrap(),
+            font_features: crate::standalone::parse_font_feature_settings(settings).unwrap(),
             ..Default::default()
         }
     }
@@ -965,7 +965,7 @@ mod test {
         let font = font();
         let options = ShapeOptions {
             script_level: 1,
-            font_features: crate::host::parse_font_feature_settings("\"ss01\"").unwrap(),
+            font_features: crate::standalone::parse_font_feature_settings("\"ss01\"").unwrap(),
             ..Default::default()
         };
         let plain = font.shape("\u{2032}", options)[0].glyph_code;
@@ -975,7 +975,7 @@ mod test {
         );
         // a user setting of ssty overrides the one derived from math-depth
         let off = ShapeOptions {
-            font_features: crate::host::parse_font_feature_settings("\"ssty\" 0").unwrap(),
+            font_features: crate::standalone::parse_font_feature_settings("\"ssty\" 0").unwrap(),
             ..options
         };
         assert_eq!(

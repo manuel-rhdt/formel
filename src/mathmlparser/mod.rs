@@ -1,4 +1,5 @@
-//! MathML parsing and the operator dictionary.
+//! MathML parsing: the operator dictionary, attribute values such as lengths and, with a
+//! feature, the markup itself.
 //!
 //! With the `mathml_parser` feature, [`parse`] reads MathML markup into a
 //! [`MathDocument`](crate::standalone::MathDocument).
@@ -6,12 +7,15 @@
 mod error;
 #[cfg(feature = "mathml_parser")]
 mod escape;
+mod length;
 mod operator;
 pub(crate) mod operator_dict;
 #[cfg(feature = "mathml_parser")]
 mod xml_reader;
 
 pub use self::error::{ErrorType, ParsingError, Result};
+pub(crate) use self::length::parse_length;
+pub use self::length::parse_math_length;
 pub use self::operator::{Flags, Form};
 #[cfg(feature = "mathml_parser")]
 pub use self::xml_reader::parse;

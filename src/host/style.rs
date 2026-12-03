@@ -32,33 +32,28 @@ pub enum Direction {
     Rtl,
 }
 
-/// Computed style of a node, as resolved by the host's CSS engine.
-///
-/// mlayout never derives these values itself: script levels, font sizes, display/inline style
-/// and cramping all come from here. That keeps the host's stylesheet the single source of
-/// truth.
+/// Computed style of a node, using CSS terminology.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MathComputedStyle {
     /// Computed `font-size` in px. It already includes any `font-size: math` scaling
     /// (see [`script_scale_factor`]).
     pub font_size: f32,
-    /// Computed `math-depth`. Only used to select script glyph variants (OpenType `ssty`). It
-    /// never scales anything by itself.
+    /// Computed `math-depth`. Used to select script glyph variants (OpenType `ssty`). It
+    /// does not scale the font size above.
     pub math_depth: i32,
-    /// Computed `font-feature-settings` (inherited). Applied when selecting glyphs, e.g. `ss03`
-    /// for the New Computer Modern doublestruck letters.
+    /// `font-feature-settings` (inherited).
     pub font_features: FontFeatures,
+    /// Display or inline style (`MathStyle::Normal` vs `MathStyle::Compact`)
     pub math_style: MathStyle,
+    /// Affects the positioning of superscripts and subscripts.
     pub math_shift: MathShift,
+    /// Writing direction
     pub direction: Direction,
-    /// Used padding in px. The host resolves percentages.
+    /// Used padding in px.
     pub padding: Edges<f32>,
     /// Used border widths in px (0 for `border-style: none`).
     pub border: Edges<f32>,
     /// Used margins in px. `auto` must be resolved to 0.
-    ///
-    /// The margins of the node passed to [`layout_math`](super::layout_math) are ignored; the
-    /// host places that box itself.
     pub margin: Edges<f32>,
 }
 
@@ -105,87 +100,6 @@ pub struct OperatorOverrides {
     pub maxsize_fraction: Option<f32>,
 }
 
-/// Parses a MathML/CSS length such as `"0.5em"`, `"3px"` or `"thinmathspace"` into px.
-///
-/// Percentages and unitless numbers return `None`: what they are relative to depends on the
-/// attribute.
-pub fn parse_math_length(value: &str, style: &MathComputedStyle) -> Option<f32> {
-    let value = value.trim();
-    let em = style.font_size;
-    let named = match value {
-        "veryverythinmathspace" => Some(1.0),
-        "verythinmathspace" => Some(2.0),
-        "thinmathspace" => Some(3.0),
-        "mediummathspace" => Some(4.0),
-        "thickmathspace" => Some(5.0),
-        "verythickmathspace" => Some(6.0),
-        "veryverythickmathspace" => Some(7.0),
-        "negativeveryverythinmathspace" => Some(-1.0),
-        "negativeverythinmathspace" => Some(-2.0),
-        "negativethinmathspace" => Some(-3.0),
-        "negativemediummathspace" => Some(-4.0),
-        "negativethickmathspace" => Some(-5.0),
-        "negativeverythickmathspace" => Some(-6.0),
-        "negativeveryverythickmathspace" => Some(-7.0),
-        _ => None,
-    };
-    if let Some(eighteenths) = named {
-        return Some(eighteenths / 18.0 * em);
-    }
-
-    let split = value
-        .find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-' || c == '+'))
-        .unwrap_or(value.len());
-    let (number, unit) = value.split_at(split);
-    let number: f32 = number.parse().ok()?;
-    let px = match unit.trim() {
-        "px" => number,
-        "em" => number * em,
-        // Without access to the font's x-height, approximate 1ex as 0.5em.
-        "ex" => number * em * 0.5,
-        "in" => number * 96.0,
-        "cm" => number * 96.0 / 2.54,
-        "mm" => number * 96.0 / 25.4,
-        "pt" => number * 96.0 / 72.0,
-        "pc" => number * 16.0,
-        "" if number == 0.0 => 0.0,
-        _ => return None,
-    };
-    Some(px)
-}
-
-/// Parses a CSS `font-feature-settings` value such as `"ss03"`, `"ss03" 1, "cv01" 2` or
-/// `normal`. Returns `None` if the value is invalid, in which case CSS ignores the declaration.
-///
-/// Settings beyond [`FontFeatures::CAPACITY`] are dropped.
-pub fn parse_font_feature_settings(value: &str) -> Option<FontFeatures> {
-    let value = value.trim();
-    let mut features = FontFeatures::new();
-    if value.eq_ignore_ascii_case("normal") {
-        return Some(features);
-    }
-    for setting in value.split(',') {
-        let setting = setting.trim();
-        let quote = setting.chars().next().filter(|&c| c == '"' || c == '\'')?;
-        let rest = &setting[1..];
-        let end = rest.find(quote)?;
-        let tag: [u8; 4] = rest[..end].as_bytes().try_into().ok()?;
-        if !tag.iter().all(|b| (0x20..=0x7e).contains(b)) {
-            return None;
-        }
-        let number = rest[end + 1..].trim();
-        let number = if number.is_empty() || number.eq_ignore_ascii_case("on") {
-            1
-        } else if number.eq_ignore_ascii_case("off") {
-            0
-        } else {
-            number.parse::<u32>().ok()?
-        };
-        features.set(tag, number);
-    }
-    Some(features)
-}
-
 /// The factor by which `font-size: math` scales the font size when `math-depth` changes from
 /// `parent_depth` to `depth` (CSS Fonts 4 / MathML Core).
 ///
@@ -213,42 +127,4 @@ pub fn script_scale_factor<F: MathFont + ?Sized>(font: &F, parent_depth: i32, de
         }
     };
     scale_at(depth) / scale_at(parent_depth)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn font_feature_settings() {
-        let parse = |s| parse_font_feature_settings(s).map(|f| f.iter().collect::<Vec<_>>());
-        assert_eq!(parse("normal"), Some(vec![]));
-        assert_eq!(parse("\"ss03\""), Some(vec![(*b"ss03", 1)]));
-        assert_eq!(parse("'ss03' on"), Some(vec![(*b"ss03", 1)]));
-        assert_eq!(
-            parse("\"ss03\" off, \"cv01\" 2"),
-            Some(vec![(*b"ss03", 0), (*b"cv01", 2)])
-        );
-        // a later setting of the same tag wins
-        assert_eq!(parse("\"ss03\" 0, \"ss03\""), Some(vec![(*b"ss03", 1)]));
-        assert_eq!(parse("ss03"), None);
-        assert_eq!(parse("\"ss3\""), None);
-        assert_eq!(parse("\"ss03\" -1"), None);
-        assert_eq!(parse(""), None);
-    }
-
-    #[test]
-    fn lengths() {
-        let style = MathComputedStyle {
-            font_size: 18.0,
-            ..Default::default()
-        };
-        assert_eq!(parse_math_length("2em", &style), Some(36.0));
-        assert_eq!(parse_math_length(" 3px ", &style), Some(3.0));
-        assert_eq!(parse_math_length("thinmathspace", &style), Some(3.0));
-        assert_eq!(parse_math_length("-1em", &style), Some(-18.0));
-        assert_eq!(parse_math_length("0", &style), Some(0.0));
-        assert_eq!(parse_math_length("50%", &style), None);
-        assert_eq!(parse_math_length("2", &style), None);
-    }
 }

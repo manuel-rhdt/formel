@@ -14,6 +14,11 @@
 //!
 //! ## 1. The user agent stylesheet
 //!
+//! A host without a CSS engine doesn't need to write these rules itself:
+//! [`resolve_ua_styles`] computes the user agent style of every element of a MathML tree,
+//! including the attribute mappings (section 2), the token text (section 3) and the table cell
+//! padding (section 5). The host adjusts the result through the hooks of [`UaStyleHost`].
+//!
 //! The host's user agent stylesheet must contain the rules of the [MathML Core user agent
 //! stylesheet](https://w3c.github.io/mathml-core/#user-agent-stylesheet) that set `math-depth`,
 //! `math-style` and `math-shift`, and `font-size: math` on every MathML element. These rules matter
@@ -320,6 +325,8 @@
 //! CSS tables, is `NodeKind::Foreign`. formel places it through [`MathLayoutHost::layout_foreign`].
 //!
 //! [`script_scale_factor`]: super::script_scale_factor
+//! [`resolve_ua_styles`]: super::resolve_ua_styles
+//! [`UaStyleHost`]: super::UaStyleHost
 //! [`accents(structure, element)`]: super::accents
 //! [`MathTree::operator_overrides`]: super::MathTree::operator_overrides
 //! [`token_text(element, raw, variant)`]: super::token_text

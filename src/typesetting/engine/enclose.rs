@@ -2,9 +2,8 @@
 
 use super::lbox::LBox;
 use super::{Box_, Ctx, Engine};
-use crate::host::{
-    Form, MathComputedStyle, MathConstant, MathLayoutHost, Point, parse_math_length,
-};
+use crate::host::{Form, MathComputedStyle, MathConstant, MathLayoutHost, Point};
+use crate::mathmlparser::parse_math_length;
 
 /// The size of an `<mpadded>`'s content, which relative values refer to.
 #[derive(Clone, Copy)]
