@@ -1,7 +1,8 @@
 # Fonts used by the demo
 
-All fonts listed here are free to use and redistribute. New Computer Modern is served locally;
-the other fonts are fetched on demand from the [MathFonts collection](https://github.com/MathFonts/MathFonts.github.io/tree/5e6e0e11dccc48e2e1f486a048ed98dcdd15b768) via jsDelivr.
+All fonts listed here are free to use and redistribute. New Computer Modern is served locally.
+Lisnoti is fetched via jsDelivr from its [upstream 2.006 release](https://github.com/Lisnoti/Lisnoti/releases/tag/lisnoti-v2.006).
+The other fonts are fetched on demand from the [MathFonts collection](https://github.com/MathFonts/MathFonts.github.io/tree/5e6e0e11dccc48e2e1f486a048ed98dcdd15b768) via jsDelivr.
 The filenames below are the playground's stable identifiers. Copyright lines were taken from the
 originally bundled fonts' `name` tables; see the pinned upstream collection for the CDN versions.
 

@@ -11,13 +11,15 @@ const paths = new Map(Object.entries({
   "xcharter-math.otf": "XCharter/XCharter-Math.woff2",
   "firamath-regular.otf": "FiraMath/FiraMath-Regular.woff2",
   "notosans-math.ttf": "NotoSans/NotoSansMath-Regular.woff2",
-  "lisnoti-regular.ttf": "lisnoti/Lisnoti-Regular.ttf",
   "euler-math.otf": "Euler/Euler-Math.woff2",
   "concrete-math.otf": "ConcMath/Concrete-Math.woff2",
 }));
 
 export function fontUrl(file) {
   if (file === "newcomputermodern-math.otf") return "./fonts/" + file;
+  if (file === "lisnoti-regular.ttf") {
+    return "https://cdn.jsdelivr.net/gh/Lisnoti/Lisnoti@lisnoti-v2.006/font-Lisnoti/Lisnoti-ttf/Lisnoti-Regular.ttf";
+  }
   const path = paths.get(file);
   if (!path) throw new Error("Unknown font: " + file);
   return CDN + path;
