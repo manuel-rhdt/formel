@@ -104,7 +104,10 @@ pub fn parse_font_feature_settings(value: &str) -> Option<FontFeatures> {
 
 /// Applies the `padding` shorthand and the `padding-*` longhands of an inline style attribute.
 pub(super) fn apply_inline_padding(style: &mut MathComputedStyle, inline: &str, ex_in_em: f32) {
-    let length = |value: &str| parse_length(value, style, || ex_in_em);
+    let length = |value: &str| {
+        parse_length(&value.to_ascii_lowercase(), style, || ex_in_em)
+            .filter(|length| length.is_finite() && *length >= 0.0)
+    };
     let mut padding = style.padding;
     // declarations apply in order, so a later longhand overrides an earlier shorthand
     for declaration in inline.split(';') {
@@ -114,8 +117,14 @@ pub(super) fn apply_inline_padding(style: &mut MathComputedStyle, inline: &str, 
         let value = value.trim();
         match name.trim().to_ascii_lowercase().as_str() {
             "padding" => {
-                let values: Vec<f32> = value.split_whitespace().filter_map(length).collect();
-                padding = expand_edges(&values).unwrap_or(padding);
+                if let Some(edges) = value
+                    .split_whitespace()
+                    .map(length)
+                    .collect::<Option<Vec<_>>>()
+                    .and_then(|values| expand_edges(&values))
+                {
+                    padding = edges;
+                }
             }
             "padding-top" => padding.top = length(value).unwrap_or(padding.top),
             "padding-right" => padding.right = length(value).unwrap_or(padding.right),
@@ -231,7 +240,7 @@ mod tests {
         };
         apply_inline_padding(
             &mut style,
-            "padding: 0 1em; padding-left: thinmathspace",
+            "padding: 0 1EM; padding: 2px invalid; padding-right: -1em; padding-left: thinmathspace",
             0.5,
         );
         assert_eq!(

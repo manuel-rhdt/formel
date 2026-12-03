@@ -10,7 +10,7 @@ use super::css::{
     parse_font_feature_settings, parse_font_size, parse_math_depth,
 };
 use super::{MathDocument, NodeId, StyleOptions};
-use crate::host::{MathComputedStyle, MathElement, MathFont, UaStyleHost, resolve_ua_styles};
+use crate::host::{MathComputedStyle, MathFont, UaStyleHost, resolve_ua_styles};
 use crate::mathmlparser::x_height_em;
 
 pub(super) fn resolve<F: MathFont>(
@@ -93,10 +93,7 @@ impl UaStyleHost<NodeId> for InlineStyles<'_> {
         let Some(inline) = self.document.attribute(node, "style") else {
             return;
         };
-        // LaTeX-to-MathML converters use inline padding on cells.
-        if self.document.node(node).element == MathElement::Mtd {
-            apply_inline_padding(style, inline, self.ex_in_em);
-        }
+        apply_inline_padding(style, inline, self.ex_in_em);
         apply_inline_margin(style, inline, self.ex_in_em);
     }
 

@@ -47,6 +47,27 @@ fn negative_mspace_margin_moves_the_following_glyph_left() {
 }
 
 #[test]
+fn inline_padding_applies_to_the_math_root_and_tokens() {
+    let mut unpadded_width = 0.0;
+    layout_xml(
+        r#"<math><mi mathvariant="normal">A</mi></math>"#,
+        |doc, layout| {
+            unpadded_width = layout(doc.root().unwrap()).size.width;
+        },
+    );
+    layout_xml(
+        r#"<math style="padding-left: 10px"><mi mathvariant="normal" style="padding: 0 4px">A</mi></math>"#,
+        |doc, layout| {
+            let root = doc.root().unwrap();
+            let token = doc.node(root).children[0];
+            assert!((layout(token).location.x - 10.0).abs() < 0.001);
+            assert!((layout(token).size.width - unpadded_width - 8.0).abs() < 0.001);
+            assert!((layout(root).size.width - unpadded_width - 18.0).abs() < 0.001);
+        },
+    );
+}
+
+#[test]
 fn mathml_test() {
     let bytes = include_bytes!("testfiles/simple.xml");
     mathmlparser::parse(&bytes[..]).expect("invalid parse");
