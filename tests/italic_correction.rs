@@ -8,8 +8,8 @@
 //!   advance, a subscript at the advance;
 //! - a large operator is the other way round: its superscript sits at the advance and its
 //!   subscript one italic correction to the *left* of it, so the two stay one correction apart;
-//! - in a row, the correction of a slanted child is added before the next child unless that one is
-//!   slanted too, and a large operator's correction is never added.
+//! - in a row, the correction of a slanted child is added before ordinary children, including
+//!   slanted ones, as in TeX. A large operator's correction is reserved for its scripts.
 #![cfg(feature = "mathml_parser")]
 
 use formel::host::{Fragment, MathFont};
@@ -175,14 +175,18 @@ fn a_row_adds_the_italic_correction_before_an_upright_child() {
     assert_eq!(laid.x(&[0, 1]) - laid.x(&[0, 0]), 577.0 + 20.0);
 }
 
-/// ... but not from another slanted one, which leans the same way.
+/// A following slanted glyph also gets the preceding glyph's correction.
 #[test]
-fn a_row_adds_nothing_between_two_slanted_children() {
-    for (first, advance) in [("f", 577.0), ("V", 640.0)] {
+fn a_row_adds_the_italic_correction_between_two_slanted_children() {
+    for (first, advance, correction) in [("f", 577.0, 20.0), ("V", 640.0, 100.0)] {
         let laid = lay_out(&format!(
             "<math><mrow><mi>{first}</mi><mi>T</mi></mrow></math>"
         ));
-        assert_eq!(laid.x(&[0, 1]) - laid.x(&[0, 0]), advance, "{first} then T");
+        assert_eq!(
+            laid.x(&[0, 1]) - laid.x(&[0, 0]),
+            advance + correction,
+            "{first} then T"
+        );
     }
 }
 
@@ -226,6 +230,14 @@ fn a_row_passes_on_the_correction_of_its_last_child() {
 
 const INTEGRAL: &str = "\u{222B}";
 
+fn assert_limit_shift(actual: f32, expected: f32, case: &str) {
+    // Computing centers from scaled widths can introduce rounding error in font units.
+    assert!(
+        (actual - expected).abs() < 0.001,
+        "{case}: expected shift {expected}, got {actual}"
+    );
+}
+
 /// The limits of a large operator follow its slant: the one above is centred half a correction to
 /// the right of the base's centre, the one below half a correction to the left (MathML Core 3.4.2,
 /// `LargeOpItalicCorrection`), the same in the cases where the script is narrower than the base
@@ -256,7 +268,7 @@ fn limits_of_large_operators_are_shifted_by_half_the_italic_correction() {
             } else {
                 unreachable!()
             };
-            assert_eq!(shift, want, "{display} {element} with {script}");
+            assert_limit_shift(shift, want, &format!("{display} {element} with {script}"));
         }
     }
 }
@@ -270,15 +282,15 @@ fn both_limits_are_shifted_in_opposite_directions() {
         );
         let laid = lay_out(&xml);
         let base = laid.center(&[0, 0]);
-        assert_eq!(
+        assert_limit_shift(
             laid.center(&[0, 1]) - base,
             -correction / 2.0,
-            "{display} under"
+            &format!("{display} under"),
         );
-        assert_eq!(
+        assert_limit_shift(
             laid.center(&[0, 2]) - base,
             correction / 2.0,
-            "{display} over"
+            &format!("{display} over"),
         );
     }
 }
