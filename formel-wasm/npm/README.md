@@ -113,6 +113,8 @@ Each formula carries an invisible text layer, so it can be selected, copied and 
 stays in printed PDFs. Set `data-text-layer="false"` to leave it out, or call
 `renderer.set_text_layer(false)` when using `MathRenderer` directly.
 
+Each formula keeps its MathML, with the LaTeX as an annotation, hidden after its `<svg>`, and screen readers read that MathML. Set `data-a11y="speech"` to have them read the SVG's spoken title instead, or `data-source="false"` to leave the MathML out (the title is then read).
+
 #### Choose a math font
 
 If you omit `data-font`, Formel fetches the official STIX Two Math v2.13 font via jsDelivr.
