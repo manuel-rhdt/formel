@@ -21,6 +21,32 @@ fn layout_xml(xml: &str, f: impl FnOnce(&MathDocument, &dyn Fn(usize) -> NodeLay
 }
 
 #[test]
+fn negative_mspace_margin_moves_the_following_glyph_left() {
+    let positions = |space_style: &str| {
+        let xml = format!(
+            r#"<math display="block"><semantics>
+                <mrow><mi>f</mi><mspace style="{space_style}"/><mi>x</mi></mrow>
+                <annotation encoding="application/x-tex">f\!x</annotation>
+            </semantics></math>"#
+        );
+        let mut positions = (0.0, 0.0);
+        layout_xml(&xml, |doc, layout| {
+            let root = doc.root().unwrap();
+            let semantics = doc.node(root).children[0];
+            let row = doc.node(semantics).children[0];
+            let x = doc.node(row).children[2];
+            positions = (layout(x).location.x, layout(root).size.width);
+        });
+        positions
+    };
+    let (normal_x, normal_width) = positions("");
+    let (tight_x, tight_width) = positions("margin-left:-0.16666667em;");
+    let expected = TEST_FONT.with(|font| font.units_per_em() as f32 / 6.0);
+    assert!((normal_x - tight_x - expected).abs() < 0.001);
+    assert!((normal_width - tight_width - expected).abs() < 0.001);
+}
+
+#[test]
 fn mathml_test() {
     let bytes = include_bytes!("testfiles/simple.xml");
     mathmlparser::parse(&bytes[..]).expect("invalid parse");

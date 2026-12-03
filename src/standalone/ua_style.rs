@@ -6,8 +6,8 @@
 //! [`css`](super::css) understands.
 
 use super::css::{
-    apply_inline_padding, inline_style_property, inline_style_values, parse_font_feature_settings,
-    parse_font_size, parse_math_depth,
+    apply_inline_margin, apply_inline_padding, inline_style_property, inline_style_values,
+    parse_font_feature_settings, parse_font_size, parse_math_depth,
 };
 use super::{MathDocument, NodeId, StyleOptions};
 use crate::host::{MathComputedStyle, MathElement, MathFont, UaStyleHost, resolve_ua_styles};
@@ -90,13 +90,14 @@ impl UaStyleHost<NodeId> for InlineStyles<'_> {
     }
 
     fn adjust_box_properties(&mut self, node: NodeId, style: &mut MathComputedStyle) {
-        // Inline `style="padding-left: 0; ..."` on cells, as produced by LaTeX-to-MathML
-        // converters.
-        if self.document.node(node).element == MathElement::Mtd
-            && let Some(inline) = self.document.attribute(node, "style")
-        {
+        let Some(inline) = self.document.attribute(node, "style") else {
+            return;
+        };
+        // LaTeX-to-MathML converters use inline padding on cells.
+        if self.document.node(node).element == MathElement::Mtd {
             apply_inline_padding(style, inline, self.ex_in_em);
         }
+        apply_inline_margin(style, inline, self.ex_in_em);
     }
 
     fn set_style(&mut self, node: NodeId, style: MathComputedStyle, text: Option<String>) {

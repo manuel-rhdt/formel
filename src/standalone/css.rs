@@ -115,33 +115,7 @@ pub(super) fn apply_inline_padding(style: &mut MathComputedStyle, inline: &str, 
         match name.trim().to_ascii_lowercase().as_str() {
             "padding" => {
                 let values: Vec<f32> = value.split_whitespace().filter_map(length).collect();
-                padding = match values.as_slice() {
-                    [all] => Edges {
-                        top: *all,
-                        right: *all,
-                        bottom: *all,
-                        left: *all,
-                    },
-                    [v, h] => Edges {
-                        top: *v,
-                        right: *h,
-                        bottom: *v,
-                        left: *h,
-                    },
-                    [t, h, b] => Edges {
-                        top: *t,
-                        right: *h,
-                        bottom: *b,
-                        left: *h,
-                    },
-                    [t, r, b, l] => Edges {
-                        top: *t,
-                        right: *r,
-                        bottom: *b,
-                        left: *l,
-                    },
-                    _ => padding,
-                };
+                padding = expand_edges(&values).unwrap_or(padding);
             }
             "padding-top" => padding.top = length(value).unwrap_or(padding.top),
             "padding-right" => padding.right = length(value).unwrap_or(padding.right),
@@ -151,6 +125,58 @@ pub(super) fn apply_inline_padding(style: &mut MathComputedStyle, inline: &str, 
         }
     }
     style.padding = padding;
+}
+
+/// Applies inline physical margins. Standalone layout resolves `auto` to zero.
+pub(super) fn apply_inline_margin(style: &mut MathComputedStyle, inline: &str, ex_in_em: f32) {
+    let length = |value: &str| {
+        let value = value.to_ascii_lowercase();
+        if value == "auto" {
+            return Some(0.0);
+        }
+        parse_length(&value, style, || ex_in_em).filter(|length| length.is_finite())
+    };
+    let mut margin = style.margin;
+    for (name, value) in inline
+        .split(';')
+        .filter_map(|declaration| declaration.split_once(':'))
+    {
+        let value = value.trim();
+        match name.trim().to_ascii_lowercase().as_str() {
+            "margin" => {
+                if let Some(edges) = value
+                    .split_whitespace()
+                    .map(length)
+                    .collect::<Option<Vec<_>>>()
+                    .and_then(|values| expand_edges(&values))
+                {
+                    margin = edges;
+                }
+            }
+            "margin-top" => margin.top = length(value).unwrap_or(margin.top),
+            "margin-right" => margin.right = length(value).unwrap_or(margin.right),
+            "margin-bottom" => margin.bottom = length(value).unwrap_or(margin.bottom),
+            "margin-left" => margin.left = length(value).unwrap_or(margin.left),
+            _ => {}
+        }
+    }
+    style.margin = margin;
+}
+
+fn expand_edges(values: &[f32]) -> Option<Edges<f32>> {
+    let (top, right, bottom, left) = match *values {
+        [all] => (all, all, all, all),
+        [vertical, horizontal] => (vertical, horizontal, vertical, horizontal),
+        [top, horizontal, bottom] => (top, horizontal, bottom, horizontal),
+        [top, right, bottom, left] => (top, right, bottom, left),
+        _ => return None,
+    };
+    Some(Edges {
+        top,
+        right,
+        bottom,
+        left,
+    })
 }
 
 #[cfg(test)]
@@ -173,6 +199,28 @@ mod tests {
         assert_eq!(parse("\"ss3\""), None);
         assert_eq!(parse("\"ss03\" -1"), None);
         assert_eq!(parse(""), None);
+    }
+
+    #[test]
+    fn margin_shorthand_and_longhands_follow_declaration_order() {
+        let mut style = MathComputedStyle {
+            font_size: 18.0,
+            ..Default::default()
+        };
+        apply_inline_margin(
+            &mut style,
+            "margin: 1em auto 2ex -1em; margin: invalid 2px; margin-right: 3px; margin-left: -0.5EM",
+            0.5,
+        );
+        assert_eq!(
+            style.margin,
+            Edges {
+                top: 18.0,
+                right: 3.0,
+                bottom: 18.0,
+                left: -9.0,
+            }
+        );
     }
 
     #[test]
