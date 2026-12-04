@@ -810,9 +810,7 @@ fn write_text_layer(
 /// An id is global to the HTML page that holds the `<svg>`, and a page can hold many formulas, in
 /// different fonts. So the id is a hash (48 bits, so that a chance collision in a page of thousands
 /// of distinct glyphs is out of the question) of the outline itself: two glyphs with one id have one
-/// outline, and whichever of them the browser finds first is the right one. The hash is quick, not
-/// cryptographic: a font made to collide on purpose could make one formula's glyph show as
-/// another's on a shared page, so reuse is for fonts you trust.
+/// outline, and whichever of them the browser finds first is the right one.
 struct GlyphDefs {
     /// The glyph codes drawn at least twice.
     repeated: HashSet<GlyphCode>,
@@ -870,8 +868,7 @@ impl GlyphDefs {
 
 /// A hash of the outline, kept to 48 bits: eight bytes at a time through a multiply and a
 /// rotation (as FxHash does), then the finalizer of MurmurHash3 so that every bit of the result
-/// depends on every byte. It is fast but not collision resistant against someone who chooses the
-/// outlines; see [`GlyphDefs`].
+/// depends on every byte.
 fn outline_id(path_data: &str) -> u64 {
     const K: u64 = 0x517c_c1b7_2722_0a95;
     let bytes = path_data.as_bytes();
