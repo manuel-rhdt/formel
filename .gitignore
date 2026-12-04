@@ -4,5 +4,3 @@ web/pkg
 web/fonts/LICENSES.html
 # built by formel-wasm/build-wasm.sh for the npm package, and copied into it at publish time
 formel-wasm/npm/dist
-# assembled by formel-wasm/fonts/assemble.sh at publish time
-formel-wasm/fonts/dist

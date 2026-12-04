@@ -69,48 +69,75 @@ redistribution.
 ## Server-side rendering
 
 `@manuel-rhdt/formel-wasm/server` renders on the server, so the page ships finished SVG and no
-JavaScript, no wasm and no font. It loads the module and a font on the first call, synchronously:
+JavaScript, no wasm and no font. Give it a font once; rendering is then synchronous:
 
 ```js
-import { renderLatex } from "@manuel-rhdt/formel-wasm/server";
+import { configure, renderLatex } from "@manuel-rhdt/formel-wasm/server";
 
+configure({ font: "fonts/stixtwo-math.otf" }); // a path, a URL, or a Uint8Array
 const html = renderLatex("\\int_0^1 x^2\\,dx", { display: true });
 // <span class="formel"><svg …role="math"…>…</svg><span class="formel-source" aria-hidden="true">…
 ```
 
-Put the result into the page without escaping it (React: `dangerouslySetInnerHTML`). The output is the
-same HTML the browser build makes: the SVG in `em` units and `currentColor`, with the formula's
-MathML and LaTeX hidden after it. Render on the server only, and nothing needs hydrating.
+The result is the same HTML the browser build makes: the SVG in `em` units and `currentColor`, then
+the formula's MathML and LaTeX, hidden. Put it into the page without escaping it, and render on the
+server only, so that nothing needs hydrating. `renderMathml(mathml)` takes a `<math>` element
+instead; it is copied into the output, so it has to be trusted markup.
 
-The default font is STIX Two Math from `@manuel-rhdt/formel-fonts`, which also has New Computer
-Modern Math; install it next to this package (`npm i @manuel-rhdt/formel-fonts`), or pass any
-OpenType math font as a path or as bytes. Call `configure` once, before the first render, to change
-anything:
+The font has to be a plain `.otf` or `.ttf` file with a `MATH` table. WOFF and WOFF2 files are
+rejected, and be careful with web-font packages: some are subsets that lack the `ssty` alternates
+for script sizes, and formulas with sub- and superscripts then come out differently from the real
+font. The fonts of the demo, with their licences, are in [`web/fonts`](https://github.com/manuel-rhdt/formel/tree/master/web/fonts).
+
+`configure` takes more options:
 
 ```js
-import { configure, renderLatex, renderMathml } from "@manuel-rhdt/formel-wasm/server";
-
 configure({
-  font: "new-computer-modern-math", // or a path, a URL, or a Uint8Array
-  onError: "source",   // a formula that does not parse becomes <span class="formel-error">, not an exception
-  reuseGlyphs: true,   // smaller HTML for formulas that repeat glyphs
-  textLayer: false,    // no invisible, selectable text
+  font,
+  onError: "source",  // a formula that does not parse becomes <span class="formel-error">, not an exception
+  reuseGlyphs: true,  // smaller HTML for formulas that repeat glyphs
+  textLayer: false,   // no invisible, selectable text
+  fontFeatures: "ss01",
+  cacheSize: 1000,    // formulas remembered; repeated ones cost nothing
 });
 ```
 
-Results are remembered per formula (`cacheSize`, default 1000), so repeated formulas cost nothing.
-`createRenderer(options)` makes a second renderer, for a second font. `renderMathml(mathml)` takes a
-`<math>` element, which is copied into the output: it has to be trusted markup.
+`createRenderer(options)` makes a renderer of its own, for a second font.
 
-The path to the `.wasm` is found from the entry's own URL, which a bundler breaks if it bundles the
-package. Keep it out of the server bundle (Next.js: `serverExternalPackages:
-["@manuel-rhdt/formel-wasm"]`; Vite's SSR and Node itself already do), or pass the module's bytes as
-`wasm`.
+### Next.js
 
-Runtimes without a file system (Cloudflare Workers, Vercel Edge, Deno) get `server-edge.js` from
-the export map: the same functions, but `configure({ wasm, font })` has to be called first, with a
-precompiled `WebAssembly.Module` (import `@manuel-rhdt/formel-wasm/formel_wasm_bg.wasm`; how that
-import becomes a module is up to the platform) and the font's bytes.
+Render in a Server Component (or in a build step that replaces the math nodes of your Markdown),
+and keep the package out of the server bundle, because the bundler would break the path to the
+`.wasm` file:
+
+```js
+// next.config.mjs
+export default { serverExternalPackages: ["@manuel-rhdt/formel-wasm"] };
+```
+
+```jsx
+// app/math.js
+import { configure, renderLatex } from "@manuel-rhdt/formel-wasm/server";
+
+configure({ font: "fonts/stixtwo-math.otf" }); // relative to the working directory of the server
+
+export function Math({ latex, display = false }) {
+  return <span dangerouslySetInnerHTML={{ __html: renderLatex(latex, { display }) }} />;
+}
+```
+
+This works with Turbopack and webpack, for dynamic pages, static prerendering and
+`output: "standalone"` (tested with Next.js 16). Without `serverExternalPackages` the build fails.
+Anything that keeps `node_modules` packages external (Node itself, Vite's SSR) needs no such setting.
+For a font file that the page's code reads at run time, check that your deployment includes it
+(`outputFileTracingIncludes` in Next.js).
+
+### Workers and edge runtimes
+
+Without a file system (Cloudflare Workers, Vercel Edge, Deno), the export map gives you
+`server-edge.js`: the same functions, but `configure({ wasm, font })` needs a precompiled
+`WebAssembly.Module` (import `@manuel-rhdt/formel-wasm/formel_wasm_bg.wasm`; how that import becomes
+a module is up to the platform) and the font's bytes. This entry is tested in Node only.
 
 ## Bundlers and CDN
 

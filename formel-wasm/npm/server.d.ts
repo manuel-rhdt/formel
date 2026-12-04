@@ -1,15 +1,6 @@
 export interface ServerOptions {
-  /**
-   * The math font: a path, a `file:` URL, the bytes of an OpenType font with a MATH table, or
-   * the name of a font of `@manuel-rhdt/formel-fonts`. Default `"stix-two-math"`.
-   */
-  font?:
-    | "stix-two-math"
-    | "new-computer-modern-math"
-    | (string & {})
-    | URL
-    | Uint8Array
-    | ArrayBuffer;
+  /** The math font: a path, a `file:` URL, or the bytes of an OpenType font with a MATH table. */
+  font: string | URL | Uint8Array | ArrayBuffer;
   /** The module's bytes or a compiled module, if the default path to it does not work. */
   wasm?: BufferSource | WebAssembly.Module;
   /** A formula that does not parse: `"throw"` (default) or `"source"`, which returns
@@ -41,9 +32,9 @@ export interface Renderer {
 }
 
 /** A renderer of its own, for another font or other settings. */
-export function createRenderer(options?: ServerOptions): Renderer;
-/** Replaces the renderer behind `renderLatex` and `renderMathml`. Call before the first render. */
-export function configure(options?: ServerOptions): void;
+export function createRenderer(options: ServerOptions): Renderer;
+/** Sets the renderer behind `renderLatex` and `renderMathml`. Needed before the first render. */
+export function configure(options: ServerOptions): void;
 /** LaTeX (without `$`) to HTML: the SVG as math, then the MathML, hidden. */
 export function renderLatex(latex: string, options?: FormulaOptions): string;
 /** A trusted `<math>` element to HTML. */
