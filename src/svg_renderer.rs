@@ -808,9 +808,11 @@ fn write_text_layer(
 /// refer to.
 ///
 /// An id is global to the HTML page that holds the `<svg>`, and a page can hold many formulas, in
-/// different fonts. So the id is a hash (48 bits, so that a collision in a page of thousands of
-/// distinct glyphs is out of the question) of the outline itself: two glyphs with one id have one
-/// outline, and whichever of them the browser finds first is the right one.
+/// different fonts. So the id is a hash (48 bits, so that a chance collision in a page of thousands
+/// of distinct glyphs is out of the question) of the outline itself: two glyphs with one id have one
+/// outline, and whichever of them the browser finds first is the right one. The hash is quick, not
+/// cryptographic: a font made to collide on purpose could make one formula's glyph show as
+/// another's on a shared page, so reuse is for fonts you trust.
 struct GlyphDefs {
     /// The glyph codes drawn at least twice.
     repeated: HashSet<GlyphCode>,
@@ -866,13 +868,28 @@ impl GlyphDefs {
     }
 }
 
-/// FNV-1a over the outline, kept to 48 bits.
+/// A hash of the outline, kept to 48 bits: eight bytes at a time through a multiply and a
+/// rotation (as FxHash does), then the finalizer of MurmurHash3 so that every bit of the result
+/// depends on every byte. It is fast but not collision resistant against someone who chooses the
+/// outlines; see [`GlyphDefs`].
 fn outline_id(path_data: &str) -> u64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325u64;
-    for byte in path_data.bytes() {
-        hash = (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3);
+    const K: u64 = 0x517c_c1b7_2722_0a95;
+    let bytes = path_data.as_bytes();
+    let mut chunks = bytes.chunks_exact(8);
+    let mut hash = bytes.len() as u64;
+    for chunk in &mut chunks {
+        let word = u64::from_le_bytes(chunk.try_into().expect("a chunk of eight bytes"));
+        hash = (hash.rotate_left(5) ^ word).wrapping_mul(K);
     }
-    (hash ^ (hash >> 48)) & 0xffff_ffff_ffff
+    let mut tail = [0u8; 8];
+    tail[..chunks.remainder().len()].copy_from_slice(chunks.remainder());
+    hash = (hash.rotate_left(5) ^ u64::from_le_bytes(tail)).wrapping_mul(K);
+    hash ^= hash >> 33;
+    hash = hash.wrapping_mul(0xff51_afd7_ed55_8ccd);
+    hash ^= hash >> 33;
+    hash = hash.wrapping_mul(0xc4ce_b9fe_1a85_ec53);
+    hash ^= hash >> 33;
+    hash & 0xffff_ffff_ffff
 }
 
 /// An outline id as it is written: `f` and twelve hex digits.
