@@ -66,6 +66,52 @@ redistribution.
 - **`svgDataUri(svg)`** / **`svgDataUriEncoded(svg)`**: encodes an SVG as a base64 or percent-encoded `data:image/svg+xml` URI.
 - **`setPngResolution(pngBytes, dpi)`** / **`pixelsPerEm(textSizePt, dpi)`**: writes a PNG `pHYs` DPI chunk for hi-DPI raster exports.
 
+## Server-side rendering
+
+`@manuel-rhdt/formel-wasm/server` renders on the server, so the page ships finished SVG and no
+JavaScript, no wasm and no font. It loads the module and a font on the first call, synchronously:
+
+```js
+import { renderLatex } from "@manuel-rhdt/formel-wasm/server";
+
+const html = renderLatex("\\int_0^1 x^2\\,dx", { display: true });
+// <span class="formel"><svg …role="math"…>…</svg><span class="formel-source" aria-hidden="true">…
+```
+
+Put the result into the page without escaping it (React: `dangerouslySetInnerHTML`). The output is the
+same HTML the browser build makes: the SVG in `em` units and `currentColor`, with the formula's
+MathML and LaTeX hidden after it. Render on the server only, and nothing needs hydrating.
+
+The default font is STIX Two Math from `@manuel-rhdt/formel-fonts`, which also has New Computer
+Modern Math; install it next to this package (`npm i @manuel-rhdt/formel-fonts`), or pass any
+OpenType math font as a path or as bytes. Call `configure` once, before the first render, to change
+anything:
+
+```js
+import { configure, renderLatex, renderMathml } from "@manuel-rhdt/formel-wasm/server";
+
+configure({
+  font: "new-computer-modern-math", // or a path, a URL, or a Uint8Array
+  onError: "source",   // a formula that does not parse becomes <span class="formel-error">, not an exception
+  reuseGlyphs: true,   // smaller HTML for formulas that repeat glyphs
+  textLayer: false,    // no invisible, selectable text
+});
+```
+
+Results are remembered per formula (`cacheSize`, default 1000), so repeated formulas cost nothing.
+`createRenderer(options)` makes a second renderer, for a second font. `renderMathml(mathml)` takes a
+`<math>` element, which is copied into the output: it has to be trusted markup.
+
+The path to the `.wasm` is found from the entry's own URL, which a bundler breaks if it bundles the
+package. Keep it out of the server bundle (Next.js: `serverExternalPackages:
+["@manuel-rhdt/formel-wasm"]`; Vite's SSR and Node itself already do), or pass the module's bytes as
+`wasm`.
+
+Runtimes without a file system (Cloudflare Workers, Vercel Edge, Deno) get `server-edge.js` from
+the export map: the same functions, but `configure({ wasm, font })` has to be called first, with a
+precompiled `WebAssembly.Module` (import `@manuel-rhdt/formel-wasm/formel_wasm_bg.wasm`; how that
+import becomes a module is up to the platform) and the font's bytes.
+
 ## Bundlers and CDN
 
 The package is built with `wasm-bindgen --target web` and resolves its `.wasm` binary via

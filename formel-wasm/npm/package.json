@@ -22,6 +22,30 @@
       "types": "./dom.d.ts",
       "default": "./dom.js"
     },
+    "./server": {
+      "node": {
+        "types": "./server.d.ts",
+        "default": "./server.js"
+      },
+      "workerd": {
+        "types": "./server-edge.d.ts",
+        "default": "./server-edge.js"
+      },
+      "edge-light": {
+        "types": "./server-edge.d.ts",
+        "default": "./server-edge.js"
+      },
+      "worker": {
+        "types": "./server-edge.d.ts",
+        "default": "./server-edge.js"
+      },
+      "deno": {
+        "types": "./server-edge.d.ts",
+        "default": "./server-edge.js"
+      },
+      "types": "./server.d.ts",
+      "default": "./server.js"
+    },
     "./formel_wasm_bg.wasm": "./formel_wasm_bg.wasm",
     "./package.json": "./package.json"
   },
@@ -36,7 +60,12 @@
     "dom.js",
     "dom.d.ts",
     "LICENSE",
-    "THIRD_PARTY.md"
+    "THIRD_PARTY.md",
+    "server.js",
+    "server-core.js",
+    "server-edge.js",
+    "server.d.ts",
+    "server-edge.d.ts"
   ],
   "sideEffects": false,
   "engines": {
