@@ -449,7 +449,12 @@ fn svg_fitted_to_the_box_has_no_margin() {
         let expected = format!("viewBox=\"0 0 {} {}\"", root.size.width, root.size.height);
         assert!(svg.contains(&expected), "{svg}");
         assert!(svg.contains("overflow=\"visible\""), "{svg}");
-        let width = format!("width=\"{:.3}em\"", root.size.width / upem);
+        // three decimals, without trailing zeros
+        let em = format!("{:.3}", root.size.width / upem);
+        let width = format!(
+            "width=\"{}em\"",
+            em.trim_end_matches('0').trim_end_matches('.')
+        );
         assert!(svg.contains(&width), "{svg}");
     })
 }
@@ -901,4 +906,123 @@ fn inline_svg_keeps_the_source() {
             "{hidden}"
         );
     })
+}
+
+#[cfg(feature = "svg")]
+mod svg_writer_tests {
+    use super::*;
+    use formel::svg_renderer::{self, A11y, Flags};
+
+    fn render(xml: &str, flags: Flags, a11y: A11y<'_>) -> String {
+        TEST_FONT.with(|font| {
+            let upem = font.units_per_em() as f32;
+            let doc = mathmlparser::parse(xml.as_bytes()).unwrap();
+            let typeset = formel::layout(
+                &doc,
+                font,
+                StyleOptions {
+                    font_size: upem,
+                    ..Default::default()
+                },
+            );
+            svg_renderer::render_to_string_with(&doc, &typeset.layouts, font, upem, flags, a11y)
+        })
+    }
+
+    /// The groups come in a fixed order whichever of them there are: backgrounds, ink boxes,
+    /// logical boxes, the formula, the text layer. The first three are written after the formula
+    /// has been, and put in front of it.
+    #[test]
+    fn groups_are_in_order() {
+        let svg = render(
+            r#"<math><mi mathbackground="red">x</mi></math>"#,
+            Flags {
+                show_ink_bounds: true,
+                show_logical_bounds: true,
+                ..Default::default()
+            },
+            A11y::NONE,
+        );
+        let at = |needle: &str| {
+            svg.find(needle)
+                .unwrap_or_else(|| panic!("{needle} missing: {svg}"))
+        };
+        let backgrounds = at(r#"<g stroke="none"><rect"#);
+        let ink = at(r##"<g stroke="none" fill="#FFE6E6">"##);
+        let logical = at(r##"<g stroke="#FF0000" stroke-width="2" fill="none">"##);
+        let formula = at(r#"<g fill="black" stroke="none">"#);
+        let text = at(r#"<g fill="transparent""#);
+        assert!(
+            backgrounds < ink && ink < logical && logical < formula && formula < text,
+            "{svg}"
+        );
+        assert_eq!(svg.matches(r#"fill="rgb(255, 0, 0)""#).count(), 1, "{svg}");
+        assert!(svg.ends_with("</g></svg>"), "{svg}");
+        // balanced, in the order they were opened
+        assert_eq!(
+            svg.matches("<g").count(),
+            svg.matches("</g>").count(),
+            "{svg}"
+        );
+    }
+
+    #[test]
+    fn debug_groups_are_only_written_when_asked_for() {
+        let svg = render("<math><mi>x</mi></math>", Flags::default(), A11y::NONE);
+        assert!(!svg.contains("FFE6E6") && !svg.contains("FF0000"), "{svg}");
+        assert!(
+            svg.starts_with(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="#),
+            "{svg}"
+        );
+    }
+
+    /// A title is text from the document: nothing in it may end the element or the attribute.
+    #[test]
+    fn a_hostile_title_is_escaped() {
+        let svg = render(
+            "<math><mi>x</mi></math>",
+            Flags::default(),
+            A11y::titled("</title><script>alert(1)</script> \"q\" 'a' & \u{1}\u{FFFF}"),
+        );
+        assert!(!svg.contains("<script"), "{svg}");
+        assert!(
+            svg.contains(
+                "<title>&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt; \
+                 &quot;q&quot; &apos;a&apos; &amp; </title>"
+            ),
+            "{svg}"
+        );
+    }
+
+    #[test]
+    fn the_text_layer_is_escaped_and_can_be_left_out() {
+        let xml = "<math><mtext>a &lt; b &amp; c</mtext></math>";
+        let svg = render(xml, Flags::default(), A11y::NONE);
+        assert!(svg.contains(">a &lt; b &amp; c</text>"), "{svg}");
+        let svg = render(
+            xml,
+            Flags {
+                text_layer: false,
+                ..Default::default()
+            },
+            A11y::NONE,
+        );
+        assert!(
+            !svg.contains("<text") && !svg.contains("transparent"),
+            "{svg}"
+        );
+    }
+
+    /// Spaces and tabs in the author's `alttext` are collapsed, with or without allocating.
+    #[test]
+    fn alttext_is_collapsed() {
+        for (given, expected) in [("a b", "a b"), ("  a \t b\n", "a b"), ("a  b", "a b")] {
+            let svg = render(
+                &format!(r#"<math alttext="{given}"><mi>x</mi></math>"#),
+                Flags::default(),
+                A11y::SPOKEN,
+            );
+            assert!(svg.contains(&format!("<title>{expected}</title>")), "{svg}");
+        }
+    }
 }

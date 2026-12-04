@@ -109,27 +109,21 @@ struct Drawn {
 fn drawn_glyphs(svg: &str) -> Vec<Drawn> {
     let mut result = vec![];
     let mut rest = svg;
-    while let Some(start) = rest.find("<g transform=\"translate(") {
-        rest = &rest[start + 24..];
-        let end = rest.find("</g>").unwrap();
-        let group = &rest[..end];
-        let scale: f32 = group
+    while let Some(start) = rest.find("<path d=\"") {
+        rest = &rest[start + 9..];
+        let end = rest.find("/>").unwrap();
+        let element = &rest[..end];
+        // `<path d="…" transform="translate(x y) scale(s -s)"/>`
+        let scale: f32 = element
             .split("scale(")
             .nth(1)
             .unwrap()
-            .split(',')
+            .split(' ')
             .next()
             .unwrap()
-            .trim()
             .parse()
             .unwrap();
-        let path = group
-            .split("d=\"")
-            .nth(1)
-            .unwrap()
-            .split('"')
-            .next()
-            .unwrap();
+        let path = element.split('"').next().unwrap();
         let numbers: Vec<f32> = path
             .split(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-' || c == 'e'))
             .filter(|token| !token.is_empty())
@@ -163,6 +157,18 @@ fn sorted_scales(svg: &str) -> Vec<f32> {
     scales
 }
 
+/// Scales are written with six decimals, so compare them to that precision.
+fn assert_scales(actual: &[f32], expected: &[f32]) {
+    assert_eq!(
+        actual.len(),
+        expected.len(),
+        "{actual:?} against {expected:?}"
+    );
+    for (a, e) in actual.iter().zip(expected) {
+        assert!((a - e).abs() < 1e-5, "{actual:?} against {expected:?}");
+    }
+}
+
 const AVT: &str = r#"<math><mrow><mi mathvariant="normal">A</mi><mi mathvariant="normal">V</mi><mi mathvariant="normal">T</mi></mrow></math>"#;
 
 #[test]
@@ -191,11 +197,8 @@ fn the_svg_draws_each_glyph_with_the_outline_and_scale_of_its_face() {
     assert!(reference.iter().all(|glyph| glyph.scale == 1.0));
     let mut scales: Vec<f32> = mixed.iter().map(|glyph| glyph.scale).collect();
     scales.sort_by(f32::total_cmp);
-    assert_eq!(
-        scales,
-        [0.48828125, 0.48828125, 1.0],
-        "1000 / 2048 for A and T, 1 for V"
-    );
+    // 1000 / 2048 for A and T, 1 for V
+    assert_scales(&scales, &[0.48828125, 0.48828125, 1.0]);
     // the outlines of the second font are twice as large, and drawn at half the size: the same ink
     for (reference, mixed) in reference.iter().zip(&mixed) {
         for (a, b) in reference.bounds.iter().zip(&mixed.bounds) {
@@ -215,7 +218,7 @@ fn size_adjust_scales_the_layout_and_the_outlines() {
     // A is 718 wide in the primary font; half that, and its outline at half the scale
     let advance = laid.x[&vec![0, 1]] - laid.x[&vec![0, 0]];
     assert_eq!(advance, 359.0);
-    assert_eq!(sorted_scales(&laid.svg), [0.244140625, 1.0, 1.0]);
+    assert_scales(&sorted_scales(&laid.svg), &[0.244140625, 1.0, 1.0]);
 }
 
 /// E is in the range of the second face, but the second font has no E: the primary font draws it.
@@ -227,7 +230,7 @@ fn a_glyph_the_face_lacks_is_drawn_by_the_next_face() {
     );
     assert_eq!(laid.tags(&[0, 0]), [1]);
     assert_eq!(laid.tags(&[0, 1]), [0]);
-    assert_eq!(sorted_scales(&laid.svg), [0.48828125, 1.0]);
+    assert_scales(&sorted_scales(&laid.svg), &[0.48828125, 1.0]);
 }
 
 const TALL_INTEGRAL: &str = r#"<math><mrow><msub><mo stretchy="true" symmetric="true">&#x222B;</mo><mi mathvariant="normal">A</mi></msub><mpadded height="3000px" depth="3000px"><mi mathvariant="normal">V</mi></mpadded></mrow></math>"#;
@@ -255,7 +258,7 @@ fn a_stretched_operator_of_another_face_is_an_assembly_of_that_face() {
     let drawn = drawn_glyphs(&mixed.svg);
     let scaled = drawn
         .iter()
-        .filter(|glyph| glyph.scale == 0.48828125)
+        .filter(|glyph| (glyph.scale - 0.48828125).abs() < 1e-5)
         .count();
     assert_eq!(scaled, mixed.codes[&operator.to_vec()].len());
     assert_eq!(drawn.len(), scaled + 2);
@@ -276,5 +279,5 @@ fn size_adjust_of_the_primary_face_scales_the_whole_formula() {
         (a - b).abs() <= 2.0,
         "the row is half as wide: {a} against {b}"
     );
-    assert_eq!(sorted_scales(&laid.svg), [0.5, 0.5, 0.5]);
+    assert_scales(&sorted_scales(&laid.svg), &[0.5, 0.5, 0.5]);
 }

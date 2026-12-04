@@ -1,5 +1,7 @@
 mod paint;
+pub(crate) mod writer;
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::Path as FsPath;
 
@@ -9,9 +11,7 @@ use cssparser::ToCss;
 use cssparser_color::Color;
 use paint::Paint;
 
-use ::svg::Document;
-use ::svg::node::Node;
-use ::svg::node::element::{Group, Line, Path, Rectangle, Text as SvgText, Title};
+use writer::{COORD, SCALE, attr, attr_num, escape, num};
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -25,11 +25,24 @@ pub trait GlyphOutlines {
     /// that scales those units to the `units_per_em` given to the renderer: 1 for a plain font, and for
     /// a glyph of a face of a [`CompositeFont`] that of the face (see [`CompositeFont::decode_glyph`]).
     fn glyph_path(&self, glyph: GlyphCode) -> (String, f32);
+
+    /// [`glyph_path`](Self::glyph_path), appended to `out` instead of returned, so drawing a glyph
+    /// takes no allocation of its own. Returns the scale factor.
+    fn write_glyph_path(&self, glyph: GlyphCode, out: &mut String) -> f32 {
+        let (path, scale) = self.glyph_path(glyph);
+        out.push_str(&path);
+        scale
+    }
 }
 
 impl GlyphOutlines for Shaper {
     fn glyph_path(&self, glyph: GlyphCode) -> (String, f32) {
         (self.glyph_path_data(glyph), 1.0)
+    }
+
+    fn write_glyph_path(&self, glyph: GlyphCode, out: &mut String) -> f32 {
+        self.write_glyph_path_data(glyph, out);
+        1.0
     }
 }
 
@@ -38,6 +51,10 @@ macro_rules! forward_glyph_outlines {
         impl<F: GlyphOutlines + ?Sized> GlyphOutlines for $ptr {
             fn glyph_path(&self, glyph: GlyphCode) -> (String, f32) {
                 (**self).glyph_path(glyph)
+            }
+
+            fn write_glyph_path(&self, glyph: GlyphCode, out: &mut String) -> f32 {
+                (**self).write_glyph_path(glyph, out)
             }
         }
     )*};
@@ -51,6 +68,13 @@ impl<F: GlyphOutlines + MathFont> GlyphOutlines for CompositeFont<F> {
         };
         let (path, scale) = decoded.font.glyph_path(decoded.glyph);
         (path, scale * decoded.scale)
+    }
+
+    fn write_glyph_path(&self, glyph: GlyphCode, out: &mut String) -> f32 {
+        match self.decode_glyph(glyph) {
+            Some(decoded) => decoded.font.write_glyph_path(decoded.glyph, out) * decoded.scale,
+            None => 1.0,
+        }
     }
 }
 
@@ -201,8 +225,8 @@ pub fn render_with<T: AsRef<FsPath>, F: GlyphOutlines + ?Sized>(
     a11y: A11y<'_>,
     out_path: T,
 ) {
-    let svg_document = build_document(document, layouts, font, units_per_em, flags, a11y, "black");
-    ::svg::save(out_path, &svg_document).unwrap();
+    let svg = render_to_string_with(document, layouts, font, units_per_em, flags, a11y);
+    std::fs::write(out_path, svg).unwrap();
 }
 
 /// Renders a laid-out document to an SVG string. Coordinates are px; `units_per_em` converts
@@ -234,7 +258,20 @@ pub fn render_to_string_with<F: GlyphOutlines + ?Sized>(
     flags: Flags,
     a11y: A11y<'_>,
 ) -> String {
-    build_document(document, layouts, font, units_per_em, flags, a11y, "black").to_string()
+    let mut out = String::with_capacity(capacity_hint(layouts));
+    write_svg(
+        &mut out,
+        document,
+        layouts,
+        font,
+        units_per_em,
+        flags,
+        a11y,
+        "black",
+        "img",
+        Placement::Free,
+    );
+    out
 }
 
 /// How an SVG for inlining into HTML is placed and painted. See [`render_inline_to_string`].
@@ -304,161 +341,272 @@ pub fn render_inline_to_string<F: GlyphOutlines + ?Sized>(
         fit: Fit::Box,
         ..Default::default()
     };
-    let mut svg = svg_root(document, layouts, flags, a11y, "math");
-    draw(
-        document,
-        layouts,
-        font,
-        units_per_em,
-        flags,
-        inline.color,
-        &mut svg,
-    );
-    if inline.display {
-        svg.assign("class", "formel-display");
+    let placement = if inline.display {
+        Placement::Display
     } else {
         let root_layout = &layouts[&document.root().expect("document has a root")];
         let depth = root_layout.size.height - root_layout.baseline;
-        svg.assign(
-            "style",
-            format!("vertical-align:{}", css_em(-depth / inline.font_size)),
-        );
+        Placement::Baseline(-depth / inline.font_size)
+    };
+    let source = inline.source.map(str::trim);
+    let mut out = String::with_capacity(
+        capacity_hint(layouts)
+            + source.map_or(0, |source| source.len() + VISUALLY_HIDDEN.len() + 128),
+    );
+    if source.is_some() {
+        out.push_str("<span class=\"formel\">");
     }
-    let svg = svg.to_string();
-    match inline.source {
-        None => svg,
-        Some(source) => {
-            format!(
-                r#"<span class="formel">{svg}<span class="formel-source" aria-hidden="true" style="{VISUALLY_HIDDEN}">{}</span></span>"#,
-                source.trim()
-            )
-        }
-    }
-}
-
-/// A length in em with up to three decimals, without trailing zeros and without `-0`.
-fn css_em(value: f32) -> String {
-    let rounded = (value * 1000.0).round() / 1000.0;
-    if rounded == 0.0 {
-        "0".to_owned()
-    } else {
-        format!("{rounded}em")
-    }
-}
-
-fn build_document<F: GlyphOutlines + ?Sized>(
-    document: &MathDocument,
-    layouts: &HashMap<NodeId, NodeLayout>,
-    font: &F,
-    units_per_em: f32,
-    flags: Flags,
-    a11y: A11y<'_>,
-    paint: &str,
-) -> Document {
-    let mut svg_document = svg_root(document, layouts, flags, a11y, "img");
-    draw(
+    write_svg(
+        &mut out,
         document,
         layouts,
         font,
         units_per_em,
         flags,
-        paint,
-        &mut svg_document,
+        a11y,
+        inline.color,
+        "math",
+        placement,
     );
-    svg_document
+    if let Some(source) = source {
+        out.push_str("<span class=\"formel-source\" aria-hidden=\"true\" style=\"");
+        out.push_str(VISUALLY_HIDDEN);
+        out.push_str("\">");
+        out.push_str(source);
+        out.push_str("</span></span>");
+    }
+    out
 }
 
-/// The `<svg>` element with its `viewBox`, size and title, and nothing drawn yet. A title comes
-/// with `role`.
-fn svg_root(
+/// How the root `<svg>` is placed in a page, which decides its last attribute.
+#[derive(Clone, Copy)]
+enum Placement {
+    /// Nothing: a file or an `<img>`.
+    Free,
+    /// `class="formel-display"`, placed by the page's stylesheet.
+    Display,
+    /// On the text baseline, lowered by this many em.
+    Baseline(f32),
+}
+
+/// A first guess of the size of the output, so that it is written into one allocation: about what
+/// a glyph's outline takes in path data, per glyph, plus the fixed parts.
+fn capacity_hint(layouts: &HashMap<NodeId, NodeLayout>) -> usize {
+    let glyphs: usize = layouts
+        .values()
+        .flat_map(|layout| &layout.fragments)
+        .map(|fragment| match fragment {
+            Fragment::Glyphs { glyphs, .. } => glyphs.len(),
+            _ => 0,
+        })
+        .sum();
+    1024 + 700 * glyphs
+}
+
+/// `text` with runs of white space as one space and none at the ends; borrowed if it is that
+/// already.
+fn collapse_whitespace(text: &str) -> Cow<'_, str> {
+    let normal = text == text.trim()
+        && !text.contains("  ")
+        && text.chars().all(|c| !c.is_whitespace() || c == ' ');
+    if normal {
+        Cow::Borrowed(text)
+    } else {
+        Cow::Owned(text.split_whitespace().collect::<Vec<_>>().join(" "))
+    }
+}
+
+/// Appends the whole `<svg>` element to `out`: the root with its `viewBox`, size and title, then
+/// the drawing.
+#[allow(clippy::too_many_arguments)]
+fn write_svg<F: GlyphOutlines + ?Sized>(
+    out: &mut String,
     document: &MathDocument,
     layouts: &HashMap<NodeId, NodeLayout>,
+    font: &F,
+    units_per_em: f32,
     flags: Flags,
     a11y: A11y<'_>,
+    paint: &str,
     role: &str,
-) -> Document {
+    placement: Placement,
+) {
     let root = document.root().expect("document has a root");
     let root_layout = &layouts[&root];
-
-    let mut svg_document = Document::new();
     let view = flags.fit.view_box(root_layout, flags.margin);
+
+    out.push_str("<svg xmlns=\"http://www.w3.org/2000/svg\"");
     if flags.fit == Fit::Box {
-        svg_document.assign("overflow", "visible");
+        out.push_str(" overflow=\"visible\"");
     }
-    svg_document.assign(
-        "viewBox",
-        (
-            view.origin.x,
-            view.origin.y,
-            view.size.width,
-            view.size.height,
-        ),
-    );
+    out.push_str(" viewBox=\"");
+    for (i, value) in [
+        view.origin.x,
+        view.origin.y,
+        view.size.width,
+        view.size.height,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if i > 0 {
+            out.push(' ');
+        }
+        num(out, value, COORD);
+    }
+    out.push('"');
     // `em` rather than px: the formula then follows the font size of the text around it, and the
     // viewBox keeps the layout's own units for everything that draws.
     if let Some(font_size) = flags.font_size.filter(|size| *size > 0.0) {
-        let em = |length: f32| format!("{:.3}em", length / font_size);
-        svg_document.assign("width", em(view.size.width));
-        svg_document.assign("height", em(view.size.height));
+        for (name, length) in [("width", view.size.width), ("height", view.size.height)] {
+            out.push(' ');
+            out.push_str(name);
+            out.push_str("=\"");
+            num(out, length / font_size, COORD);
+            out.push_str("em\"");
+        }
     }
 
-    // The title has to be the first child, so it goes in before anything is drawn.
+    // The title has to be the first child, so it is written before anything is drawn.
     let title = match a11y.title {
-        Some(title) => title.trim().to_owned(),
+        Some(title) => Cow::Borrowed(title.trim()),
         None => document
             .attribute(root, "alttext")
-            .map(|alt| alt.split_whitespace().collect::<Vec<_>>().join(" "))
+            .map(collapse_whitespace)
             .filter(|alt| !alt.is_empty())
-            .unwrap_or_else(|| crate::speech::speak_document(document, root)),
+            .unwrap_or_else(|| Cow::Owned(crate::speech::speak_document(document, root))),
     };
     if !title.is_empty() {
-        svg_document.assign("role", role);
-        svg_document.append(Title::new(title));
+        attr(out, "role", role);
     }
-    svg_document
+    match placement {
+        Placement::Free => {}
+        Placement::Display => out.push_str(" class=\"formel-display\""),
+        Placement::Baseline(shift) => {
+            out.push_str(" style=\"vertical-align:");
+            let start = out.len();
+            num(out, shift, COORD);
+            // no unit on a zero, and no `-0`
+            if &out[start..] != "0" {
+                out.push_str("em");
+            }
+            out.push('"');
+        }
+    }
+    out.push('>');
+    if !title.is_empty() {
+        out.push_str("<title>");
+        escape(out, &title);
+        out.push_str("</title>");
+    }
+
+    draw(out, document, layouts, font, units_per_em, flags, paint);
+    out.push_str("</svg>");
 }
 
-/// Draws the formula into `svg_document`.
+/// Opens a `<rect` with its position and size. The caller adds more attributes and closes it
+/// with [`close_empty`].
+fn open_rect(out: &mut String, x: f32, y: f32, width: f32, height: f32) {
+    out.push_str("<rect");
+    attr_num(out, "x", x);
+    attr_num(out, "y", y);
+    attr_num(out, "width", width);
+    attr_num(out, "height", height);
+}
+
+fn close_empty(out: &mut String) {
+    out.push_str("/>");
+}
+
+/// ` name="color"`, written straight from the parsed colour.
+fn attr_color(out: &mut String, name: &str, color: &Color) {
+    out.push(' ');
+    out.push_str(name);
+    out.push_str("=\"");
+    // a colour serialises to characters that need no escaping, and a `String` does not fail
+    let _ = color.to_css(out);
+    out.push('"');
+}
+
+/// ` name="…"` painted with the node's colour if it has one, else with `default`.
+fn attr_paint(out: &mut String, name: &str, color: Option<&Color>, default: &str) {
+    match color {
+        Some(color) => attr_color(out, name, color),
+        None => attr(out, name, default),
+    }
+}
+
+/// `<line/>`, dashed if `dashes` is set.
+fn write_line(
+    out: &mut String,
+    (x1, y1): (f32, f32),
+    (x2, y2): (f32, f32),
+    stroke: Option<&Color>,
+    default_stroke: &str,
+    thickness: f32,
+    dashes: Option<(f32, f32)>,
+) {
+    out.push_str("<line");
+    attr_num(out, "x1", x1);
+    attr_num(out, "y1", y1);
+    attr_num(out, "x2", x2);
+    attr_num(out, "y2", y2);
+    attr_paint(out, "stroke", stroke, default_stroke);
+    attr_num(out, "stroke-width", thickness);
+    if let Some((dash, gap)) = dashes {
+        out.push_str(" stroke-dasharray=\"");
+        num(out, dash, COORD);
+        out.push(' ');
+        num(out, gap, COORD);
+        out.push('"');
+    }
+    close_empty(out);
+}
+
+/// Draws the formula into `out`, inside the `<svg>` element.
+///
+/// The foreground, which is nearly all of the output, is written straight into `out`, and so is the
+/// text layer, by a second walk over the tree: it goes after the foreground but is nearly as big
+/// as a fifth of it, and collecting it on the side would be a second buffer to grow and copy. The
+/// groups that go before the foreground (backgrounds, debug boxes) are rare and small, so they are
+/// collected on the side and inserted in front afterwards. An empty `String` has not allocated.
 fn draw<F: GlyphOutlines + ?Sized>(
+    out: &mut String,
     document: &MathDocument,
     layouts: &HashMap<NodeId, NodeLayout>,
     font: &F,
     units_per_em: f32,
     flags: Flags,
     paint: &str,
-    svg_document: &mut Document,
 ) {
     let root = document.root().expect("document has a root");
-    let mut ink_group = Group::new().set("stroke", "none").set("fill", "#FFE6E6");
-    let mut logical_group = Group::new()
-        .set("stroke", "#FF0000")
-        .set("stroke-width", 2)
-        .set("fill", "none");
-    // Keep backgrounds behind all math ink, including strokes across child boxes.
-    let mut backgrounds = Group::new().set("stroke", "none");
-    let mut foreground = Group::new().set("fill", paint).set("stroke", "none");
-    let mut text_group = Group::new()
-        .set("fill", "transparent")
-        .set("stroke", "none")
-        .set("font-family", "serif");
+    let mut backgrounds = String::new();
+    let mut ink = String::new();
+    let mut logical = String::new();
 
-    let mut stack = vec![(root, Point::ZERO, None, false)];
+    let foreground_start = out.len();
+    out.push_str("<g");
+    attr(out, "fill", paint);
+    out.push_str(" stroke=\"none\">");
+
+    // Every node is on the stack at most once, so this never grows (a very large document is
+    // capped: the stack only holds the siblings still to visit along one path).
+    let mut stack = Vec::with_capacity(layouts.len().min(1024));
+    stack.push((root, Point::ZERO, None, false));
     while let Some((node, parent_origin, inherited_color, hidden)) = stack.pop() {
         let Some(layout) = layouts.get(&node) else {
             continue;
         };
         let origin = parent_origin + layout.location;
-        let rect = |fill_or_stroke: Rectangle| {
-            fill_or_stroke
-                .set("x", origin.x)
-                .set("y", origin.y)
-                .set("width", layout.size.width)
-                .set("height", layout.size.height)
-        };
-        if document.node(node).element.is_token() {
-            ink_group.append(rect(Rectangle::new()));
+        let (width, height) = (layout.size.width, layout.size.height);
+        if flags.show_ink_bounds && document.node(node).element.is_token() {
+            open_rect(&mut ink, origin.x, origin.y, width, height);
+            close_empty(&mut ink);
         }
-        logical_group.append(rect(Rectangle::new()));
+        if flags.show_logical_bounds {
+            open_rect(&mut logical, origin.x, origin.y, width, height);
+            close_empty(&mut logical);
+        }
 
         let hidden = hidden || document.node(node).element == crate::host::MathElement::Mphantom;
         let node_paint = if hidden {
@@ -466,49 +614,26 @@ fn draw<F: GlyphOutlines + ?Sized>(
         } else {
             Paint::for_node(document, node)
         };
-        let color = match node_paint.color {
+        let color: Option<Color> = match node_paint.color {
             None | Some(Color::CurrentColor) => inherited_color,
             color => color,
         };
-        let css_color = color.as_ref().map(ToCss::to_css_string);
-        let text_paint = css_color.as_deref().unwrap_or(paint);
-        if let Some(background) = node_paint.background {
-            let fill = match background {
-                Color::CurrentColor => text_paint.to_owned(),
-                color => color.to_css_string(),
-            };
-            backgrounds.append(rect(Rectangle::new()).set("fill", fill));
-        }
-
-        if let Some(text) = document
-            .node(node)
-            .text
-            .as_deref()
-            .filter(|_| flags.text_layer)
-        {
-            let run = layout.fragments.iter().find_map(|f| match f {
-                Fragment::Glyphs {
-                    origin, font_size, ..
-                } => Some((*origin, *font_size)),
-                _ => None,
-            });
-            if let (Some((run_origin, font_size)), false) = (run, text.trim().is_empty()) {
-                text_group.append(
-                    SvgText::new(text.trim())
-                        .set("x", origin.x + run_origin.x)
-                        .set("y", origin.y + run_origin.y)
-                        .set("font-size", font_size)
-                        .set("textLength", layout.size.width)
-                        .set("lengthAdjust", "spacingAndGlyphs"),
-                );
+        if let Some(background) = &node_paint.background {
+            open_rect(&mut backgrounds, origin.x, origin.y, width, height);
+            match background {
+                Color::CurrentColor => attr_paint(&mut backgrounds, "fill", color.as_ref(), paint),
+                background => attr_color(&mut backgrounds, "fill", background),
             }
+            close_empty(&mut backgrounds);
         }
 
-        let mut colored_fragments = css_color
-            .as_deref()
-            .filter(|_| !layout.fragments.is_empty())
-            .map(|color| Group::new().set("fill", color));
-        let fragments = colored_fragments.as_mut().unwrap_or(&mut foreground);
+        // A colour of the node (or inherited) is a group around its fragments.
+        let colored = color.as_ref().filter(|_| !layout.fragments.is_empty());
+        if let Some(color) = colored {
+            out.push_str("<g");
+            attr_color(out, "fill", color);
+            out.push('>');
+        }
         for fragment in &layout.fragments {
             match fragment {
                 Fragment::Glyphs {
@@ -520,100 +645,164 @@ fn draw<F: GlyphOutlines + ?Sized>(
                     for glyph in glyphs {
                         let x = origin.x + run_origin.x + glyph.offset.x;
                         let y = origin.y + run_origin.y + glyph.offset.y;
-                        fragments.append(draw_glyph(font, glyph.glyph, x, y, scale));
+                        write_glyph(out, font, glyph.glyph, x, y, scale);
                     }
                 }
-                Fragment::Rule(r) => fragments.append(
-                    Rectangle::new()
-                        .set("x", origin.x + r.origin.x)
-                        .set("y", origin.y + r.origin.y)
-                        .set("width", r.size.width)
-                        .set("height", r.size.height),
-                ),
+                Fragment::Rule(r) => {
+                    open_rect(
+                        out,
+                        origin.x + r.origin.x,
+                        origin.y + r.origin.y,
+                        r.size.width,
+                        r.size.height,
+                    );
+                    close_empty(out);
+                }
                 Fragment::Line {
                     start,
                     end,
                     thickness,
-                } => fragments.append(
-                    Line::new()
-                        .set("x1", origin.x + start.x)
-                        .set("y1", origin.y + start.y)
-                        .set("x2", origin.x + end.x)
-                        .set("y2", origin.y + end.y)
-                        .set("stroke", text_paint)
-                        .set("stroke-width", *thickness),
+                } => write_line(
+                    out,
+                    (origin.x + start.x, origin.y + start.y),
+                    (origin.x + end.x, origin.y + end.y),
+                    color.as_ref(),
+                    paint,
+                    *thickness,
+                    None,
                 ),
                 Fragment::DashedRule(r) => {
                     // stroke along the longer side, through the middle of the rectangle
                     let thickness = r.size.width.min(r.size.height);
-                    let (x1, y1, x2, y2) = if r.size.width >= r.size.height {
+                    let (start, end) = if r.size.width >= r.size.height {
                         let y = origin.y + r.origin.y + r.size.height / 2.0;
-                        (origin.x + r.origin.x, y, origin.x + r.right(), y)
+                        ((origin.x + r.origin.x, y), (origin.x + r.right(), y))
                     } else {
                         let x = origin.x + r.origin.x + r.size.width / 2.0;
-                        (x, origin.y + r.origin.y, x, origin.y + r.bottom())
+                        ((x, origin.y + r.origin.y), (x, origin.y + r.bottom()))
                     };
-                    fragments.append(
-                        Line::new()
-                            .set("x1", x1)
-                            .set("y1", y1)
-                            .set("x2", x2)
-                            .set("y2", y2)
-                            .set("stroke", text_paint)
-                            .set("stroke-width", thickness)
-                            .set(
-                                "stroke-dasharray",
-                                format!("{} {}", 3.0 * thickness, 2.0 * thickness),
-                            ),
-                    )
+                    write_line(
+                        out,
+                        start,
+                        end,
+                        color.as_ref(),
+                        paint,
+                        thickness,
+                        Some((3.0 * thickness, 2.0 * thickness)),
+                    );
                 }
             }
         }
-
-        if let Some(colored_fragments) = colored_fragments {
-            foreground.append(colored_fragments);
+        if colored.is_some() {
+            out.push_str("</g>");
         }
+
         for &child in document.node(node).children.iter().rev() {
             stack.push((child, origin, color, hidden));
         }
     }
+    out.push_str("</g>");
 
-    if backgrounds
-        .get_children()
-        .is_some_and(|children| !children.is_empty())
-    {
-        svg_document.append(backgrounds);
+    // The groups that come first. Inserting moves the foreground once, and only if there are any.
+    if !backgrounds.is_empty() || !ink.is_empty() || !logical.is_empty() {
+        let mut before = String::with_capacity(backgrounds.len() + ink.len() + logical.len() + 160);
+        if !backgrounds.is_empty() {
+            before.push_str("<g stroke=\"none\">");
+            before.push_str(&backgrounds);
+            before.push_str("</g>");
+        }
+        if flags.show_ink_bounds {
+            before.push_str("<g stroke=\"none\" fill=\"#FFE6E6\">");
+            before.push_str(&ink);
+            before.push_str("</g>");
+        }
+        if flags.show_logical_bounds {
+            before.push_str("<g stroke=\"#FF0000\" stroke-width=\"2\" fill=\"none\">");
+            before.push_str(&logical);
+            before.push_str("</g>");
+        }
+        out.insert_str(foreground_start, &before);
     }
-    if flags.show_ink_bounds {
-        svg_document.append(ink_group);
-    }
-    if flags.show_logical_bounds {
-        svg_document.append(logical_group);
-    }
-    svg_document.append(foreground);
     if flags.text_layer {
-        svg_document.append(text_group);
+        write_text_layer(out, document, layouts, &mut stack);
     }
 }
 
-/// Draws a glyph from the font. Outlines are in font units with y pointing up, so
-/// they are flipped and scaled to px.
-fn draw_glyph<F: GlyphOutlines + ?Sized>(
+/// The transparent text over the tokens, so that the formula can be selected and copied: a `<text>`
+/// for each token with text, in a group that is only written if there is one.
+fn write_text_layer(
+    out: &mut String,
+    document: &MathDocument,
+    layouts: &HashMap<NodeId, NodeLayout>,
+    // the stack of the drawing, empty, so that this does not allocate one of its own
+    stack: &mut Vec<(NodeId, Point, Option<Color>, bool)>,
+) {
+    let root = document.root().expect("document has a root");
+    let mut opened = false;
+    stack.push((root, Point::ZERO, None, false));
+    while let Some((node, parent_origin, _, _)) = stack.pop() {
+        let Some(layout) = layouts.get(&node) else {
+            continue;
+        };
+        let origin = parent_origin + layout.location;
+        let text = document.node(node).text.as_deref().map(str::trim);
+        let run = layout.fragments.iter().find_map(|f| match f {
+            Fragment::Glyphs {
+                origin, font_size, ..
+            } => Some((*origin, *font_size)),
+            _ => None,
+        });
+        if let (Some(text), Some((run_origin, font_size))) = (text, run)
+            && !text.is_empty()
+        {
+            if !opened {
+                out.push_str("<g fill=\"transparent\" stroke=\"none\" font-family=\"serif\">");
+                opened = true;
+            }
+            out.push_str("<text");
+            attr_num(out, "x", origin.x + run_origin.x);
+            attr_num(out, "y", origin.y + run_origin.y);
+            attr_num(out, "font-size", font_size);
+            attr_num(out, "textLength", layout.size.width);
+            out.push_str(" lengthAdjust=\"spacingAndGlyphs\">");
+            escape(out, text);
+            out.push_str("</text>");
+        }
+        for &child in document.node(node).children.iter().rev() {
+            stack.push((child, origin, None, false));
+        }
+    }
+    if opened {
+        out.push_str("</g>");
+    }
+}
+
+/// Draws a glyph from the font. Outlines are in font units with y pointing up, so they are
+/// flipped and scaled to px. A glyph without outline (a space) writes nothing.
+fn write_glyph<F: GlyphOutlines + ?Sized>(
+    out: &mut String,
     font: &F,
     glyph: u32,
     x: f32,
     y: f32,
     scale: f32,
-) -> Group {
-    let (data, face_scale) = font.glyph_path(glyph);
+) {
+    let start = out.len();
+    out.push_str("<path d=\"");
+    let data_start = out.len();
+    let face_scale = font.write_glyph_path(glyph, out);
+    if out.len() == data_start {
+        out.truncate(start);
+        return;
+    }
     let scale = scale * face_scale;
-    Group::new()
-        .set(
-            "transform",
-            format!(
-                "translate({:?}, {:?}) scale({:?}, {:?})",
-                x, y, scale, -scale
-            ),
-        )
-        .add(Path::new().set("d", data))
+    out.push_str("\" transform=\"translate(");
+    num(out, x, COORD);
+    out.push(' ');
+    num(out, y, COORD);
+    out.push_str(") scale(");
+    num(out, scale, SCALE);
+    out.push(' ');
+    num(out, -scale, SCALE);
+    out.push_str(")\"/>");
 }

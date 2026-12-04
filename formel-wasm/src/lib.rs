@@ -16,6 +16,7 @@ use formel::shaper::Shaper;
 use formel::speech;
 use formel::standalone::StyleOptions;
 use formel::svg_renderer;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use wasm_bindgen::prelude::*;
@@ -32,12 +33,11 @@ use wasm_bindgen::prelude::*;
 /// exactly the box, which is what `inlineHtml` from `@manuel-rhdt/formel-wasm/dom` does.
 #[wasm_bindgen]
 pub struct Rendering {
-    svg: String,
-    alt: String,
+    /// The laid-out formula, from which the SVGs are written when they are read.
+    laid_out: LaidOut,
     width: f32,
     height: f32,
     baseline: f32,
-    inline_svg: String,
     /// The formula's box within the viewBox: x, y, width, height.
     formula_box: [f32; 4],
     units_per_em: u32,
@@ -46,24 +46,29 @@ pub struct Rendering {
 #[wasm_bindgen]
 impl Rendering {
     /// The SVG document.
+    ///
+    /// It is written each time this is read, not kept: read it once and keep the string.
     #[wasm_bindgen(getter)]
     pub fn svg(&self) -> String {
-        self.svg.clone()
+        self.laid_out.svg()
     }
 
     /// The formula's accessible name: the author's own text when the MathML carries one, otherwise
     /// its text content. Empty when the expression has no text at all.
     #[wasm_bindgen(getter)]
     pub fn alt(&self) -> String {
-        self.alt.clone()
+        self.laid_out.alt.clone()
     }
 
     /// The formula as an `<svg>` element for an HTML document: fitted to the formula's box, sized
     /// in em, lowered onto the text baseline, with `currentColor` as its default foreground. `inlineHtml` scales and
     /// recolours it; see [`MathRenderer::render_inline`].
+    ///
+    /// Like [`svg`](Self::svg) it is written each time this is read: read it once and keep the
+    /// string. Reading only one of the two writes only that one.
     #[wasm_bindgen(getter)]
     pub fn inline_svg(&self) -> String {
-        self.inline_svg.clone()
+        self.laid_out.inline_svg()
     }
 
     /// Width of the SVG's `viewBox`.
@@ -116,6 +121,70 @@ impl Rendering {
     }
 }
 
+/// A formula that has been laid out. The SVGs are written from it on request, so a caller that
+/// reads one of them does not pay for the other.
+struct LaidOut {
+    document: formel::standalone::MathDocument,
+    layouts: HashMap<formel::standalone::NodeId, formel::host::NodeLayout>,
+    font: Rc<CompositeFont<Rc<Shaper>>>,
+    /// The accessible name, worked out once for every SVG.
+    alt: String,
+    /// What the renderer was set to when the formula was rendered.
+    text_layer: bool,
+    show_ink_bounds: bool,
+    debug: bool,
+}
+
+impl LaidOut {
+    fn units_per_em(&self) -> f32 {
+        use formel::host::MathFont;
+
+        self.font.units_per_em() as f32
+    }
+
+    /// The SVG image, fitted to the ink with a small margin.
+    fn svg(&self) -> String {
+        let units_per_em = self.units_per_em();
+        let flags = svg_renderer::Flags {
+            show_logical_bounds: self.debug,
+            show_ink_bounds: self.show_ink_bounds,
+            text_layer: self.text_layer,
+            // the layout is in font units here (font_size = units_per_em), so an em is that
+            margin: svg_renderer::DEFAULT_MARGIN_EM * units_per_em,
+            font_size: Some(units_per_em),
+            ..Default::default()
+        };
+        svg_renderer::render_to_string_with(
+            &self.document,
+            &self.layouts,
+            &*self.font,
+            units_per_em,
+            flags,
+            svg_renderer::A11y::titled(&self.alt),
+        )
+    }
+
+    /// The `<svg>` for an HTML document, placed inline whatever the markup says: `inlineHtml`
+    /// makes it a block on request.
+    fn inline_svg(&self) -> String {
+        self.inline_svg_with(svg_renderer::Inline {
+            text_layer: self.text_layer,
+            ..svg_renderer::Inline::new(self.units_per_em())
+        })
+    }
+
+    fn inline_svg_with(&self, inline: svg_renderer::Inline<'_>) -> String {
+        svg_renderer::render_inline_to_string(
+            &self.document,
+            &self.layouts,
+            &*self.font,
+            self.units_per_em(),
+            inline,
+            svg_renderer::A11y::titled(&self.alt),
+        )
+    }
+}
+
 /// A math font that can render MathML to SVG.
 ///
 /// The font bytes are copied once on construction and reused for every call.
@@ -127,7 +196,7 @@ pub struct MathRenderer {
     added: Vec<FontFace<Rc<Shaper>>>,
     /// The primary font and the added faces, which take precedence over it and over the faces added
     /// before them.
-    font: CompositeFont<Rc<Shaper>>,
+    font: Rc<CompositeFont<Rc<Shaper>>>,
     font_features: formel::host::FontFeatures,
     text_layer: bool,
     show_ink_bounds: bool,
@@ -139,7 +208,8 @@ impl MathRenderer {
     #[wasm_bindgen(constructor)]
     pub fn new(font: &[u8]) -> Result<MathRenderer, JsError> {
         let primary = Rc::new(parse_font(font)?);
-        let font = composite(&primary, &[]).map_err(|error| JsError::new(&error.to_string()))?;
+        let font =
+            Rc::new(composite(&primary, &[]).map_err(|error| JsError::new(&error.to_string()))?);
         Ok(MathRenderer {
             primary,
             added: Vec::new(),
@@ -180,8 +250,9 @@ impl MathRenderer {
             .font_features(font_features);
         let mut added = self.added.clone();
         added.push(face);
-        self.font =
-            composite(&self.primary, &added).map_err(|error| JsError::new(&error.to_string()))?;
+        self.font = Rc::new(
+            composite(&self.primary, &added).map_err(|error| JsError::new(&error.to_string()))?,
+        );
         self.added = added;
         Ok(())
     }
@@ -250,12 +321,12 @@ impl MathRenderer {
     /// in font design units and its size in em. To put a formula into an HTML document, use
     /// [`render_inline`](Self::render_inline) instead, which also aligns it to the text.
     pub fn render_svg(&self, mathml: &str) -> Result<String, JsError> {
-        Ok(self.render_inner(mathml, false)?.svg)
+        Ok(self.lay_out(mathml, false)?.svg())
     }
 
     /// Like [`render_svg`](Self::render_svg) but also outlines the box of every element.
     pub fn render_svg_debug(&self, mathml: &str) -> Result<String, JsError> {
-        Ok(self.render_inner(mathml, true)?.svg)
+        Ok(self.lay_out(mathml, true)?.svg())
     }
 
     /// Renders MathML to SVG together with its size and baseline position.
@@ -305,91 +376,53 @@ impl MathRenderer {
     }
 
     fn render_inline_inner(&self, mathml: &str) -> Result<String, JsError> {
-        let document = self.parse(mathml)?;
-        let typeset = formel::layout(&document, &self.font, self.options());
-        let root = document.root().expect("checked in parse");
-        let display = document.attribute(root, "display") == Some("block");
+        let laid_out = self.lay_out(mathml, false)?;
+        let root = laid_out.document.root().expect("checked in parse");
+        let display = laid_out.document.attribute(root, "display") == Some("block");
         // a fragment is wrapped, as the parser does, so that the page gets a `<math>` element
         let mathml = mathml.trim();
         let source = if mathml.starts_with("<math") {
-            mathml.to_owned()
+            std::borrow::Cow::Borrowed(mathml)
         } else {
-            format!("<math>{mathml}</math>")
+            std::borrow::Cow::Owned(format!("<math>{mathml}</math>"))
         };
-        let inline = svg_renderer::Inline {
+        Ok(laid_out.inline_svg_with(svg_renderer::Inline {
             display,
             source: Some(&source),
-            ..self.inline()
-        };
-        Ok(self.inline_svg(mathml, &document, &typeset.layouts, inline))
-    }
-
-    /// An inline formula at the size of the layout from [`options`](Self::options).
-    fn inline(&self) -> svg_renderer::Inline<'static> {
-        use formel::host::MathFont;
-
-        svg_renderer::Inline {
             text_layer: self.text_layer,
-            ..svg_renderer::Inline::new(self.font.units_per_em() as f32)
-        }
+            ..svg_renderer::Inline::new(laid_out.units_per_em())
+        }))
     }
 
-    fn inline_svg(
-        &self,
-        mathml: &str,
-        document: &formel::standalone::MathDocument,
-        layouts: &std::collections::HashMap<formel::standalone::NodeId, formel::host::NodeLayout>,
-        inline: svg_renderer::Inline<'_>,
-    ) -> String {
-        use formel::host::MathFont;
-
-        let alt = self.alt(mathml, document);
-        svg_renderer::render_inline_to_string(
+    /// Parses and lays out a formula, and works out its accessible name.
+    fn lay_out(&self, mathml: &str, debug: bool) -> Result<LaidOut, JsError> {
+        let document = self.parse(mathml)?;
+        let mut typeset = formel::layout(&document, &*self.font, self.options());
+        let layouts = std::mem::take(&mut typeset.layouts);
+        drop(typeset);
+        let alt = self.alt(mathml, &document);
+        Ok(LaidOut {
             document,
             layouts,
-            &self.font,
-            self.font.units_per_em() as f32,
-            inline,
-            svg_renderer::A11y::titled(&alt),
-        )
+            font: Rc::clone(&self.font),
+            alt,
+            text_layer: self.text_layer,
+            show_ink_bounds: self.show_ink_bounds,
+            debug,
+        })
     }
 
     fn render_inner(&self, mathml: &str, debug: bool) -> Result<Rendering, JsError> {
-        use formel::host::MathFont;
-
-        let document = self.parse(mathml)?;
-        let typeset = formel::layout(&document, &self.font, self.options());
-        let units_per_em = self.font.units_per_em() as f32;
-        let flags = svg_renderer::Flags {
-            show_logical_bounds: debug,
-            show_ink_bounds: self.show_ink_bounds,
-            text_layer: self.text_layer,
-            // the layout is in font units here (font_size = units_per_em), so an em is that
-            margin: svg_renderer::DEFAULT_MARGIN_EM * units_per_em,
-            font_size: Some(units_per_em),
-            ..Default::default()
-        };
-        let root = document.root().expect("checked above");
-        let root_layout = &typeset.layouts[&root];
-        let view = svg_renderer::view_box(root_layout, flags.margin);
-        let alt = self.alt(mathml, &document);
-        // placed inline whatever the markup says: `inlineHtml` makes it a block on request
-        let inline_svg = self.inline_svg(mathml, &document, &typeset.layouts, self.inline());
-        let svg = svg_renderer::render_to_string_with(
-            &document,
-            &typeset.layouts,
-            &self.font,
-            units_per_em,
-            flags,
-            svg_renderer::A11y::titled(&alt),
-        );
+        let laid_out = self.lay_out(mathml, debug)?;
+        let units_per_em = laid_out.units_per_em();
+        let root = laid_out.document.root().expect("checked above");
+        let root_layout = &laid_out.layouts[&root];
+        let margin = svg_renderer::DEFAULT_MARGIN_EM * units_per_em;
+        let view = svg_renderer::view_box(root_layout, margin);
         Ok(Rendering {
-            svg,
-            alt,
             width: view.size.width,
             height: view.size.height,
             baseline: root_layout.baseline - view.origin.y,
-            inline_svg,
             // the root's box is at (0, 0) in the layout's coordinates
             formula_box: [
                 -view.origin.x,
@@ -398,6 +431,7 @@ impl MathRenderer {
                 root_layout.size.height,
             ],
             units_per_em: units_per_em as u32,
+            laid_out,
         })
     }
 }
@@ -604,10 +638,8 @@ mod tests {
             .render_latex_inline("\\frac{a}{b}", true)
             .unwrap_or_else(|_| panic!("render failed"));
         let open = &block[..block.find("<title>").unwrap()];
-        assert!(
-            open.starts_with("<span class=\"formel\"><svg class=\"formel-display\" "),
-            "{block}"
-        );
+        assert!(open.starts_with("<span class=\"formel\"><svg "), "{block}");
+        assert!(open.contains(" class=\"formel-display\""), "{block}");
         assert!(!open.contains("style="), "placed by the page: {open}");
 
         // a fragment comes back as a <math> element
@@ -677,6 +709,43 @@ mod tests {
         let svg = out.svg();
         assert!(svg.contains(r#"role="img""#), "{svg}");
         assert!(svg.contains("<title>x over two</title>"), "{svg}");
+    }
+
+    /// The SVGs are written when they are read, so each is what the one-call methods return, and
+    /// reading one does not depend on having read the other.
+    #[test]
+    fn a_rendering_writes_each_svg_when_read() {
+        let r = renderer();
+        let markup = "<math><mfrac><mi>x</mi><mn>2</mn></mfrac></math>";
+        let out = r
+            .render(markup, false)
+            .unwrap_or_else(|_| panic!("render failed"));
+        // reading the inline SVG first, and twice, changes neither
+        let inline = out.inline_svg();
+        assert_eq!(out.inline_svg(), inline);
+        let svg = out.svg();
+        assert_eq!(svg, r.render_svg(markup).unwrap_or_else(|_| panic!()));
+        assert_eq!(out.svg(), svg);
+        assert!(
+            svg.starts_with("<svg ") && !svg.contains("class=\"formel-display\""),
+            "{svg}"
+        );
+        let page = r.render_inline(markup).unwrap_or_else(|_| panic!());
+        assert!(page.contains(&inline), "{page}\n{inline}");
+    }
+
+    /// A rendering keeps the settings of the renderer from when it was made.
+    #[test]
+    fn a_rendering_keeps_the_settings_it_was_made_with() {
+        let mut r = renderer();
+        let markup = "<math><mi>x</mi></math>";
+        let with_text = r.render(markup, false).unwrap_or_else(|_| panic!());
+        r.set_text_layer(false);
+        let without_text = r.render(markup, false).unwrap_or_else(|_| panic!());
+        assert!(with_text.svg().contains("<text"));
+        assert!(with_text.inline_svg().contains("<text"));
+        assert!(!without_text.svg().contains("<text"));
+        assert!(!without_text.inline_svg().contains("<text"));
     }
 
     /// The guard P0 asked for: whatever the input, a rendered SVG carries a name and declares itself
@@ -1504,9 +1573,9 @@ mod font_face_tests {
         r#"<math><mi mathvariant="normal">A</mi><mi mathvariant="normal">V</mi></math>"#;
 
     /// How often a glyph is drawn at `scale` (the scale of the face of 2048 units per em in a
-    /// renderer of 1000 is 1000 / 2048).
+    /// renderer of 1000 is 1000 / 2048, written with six decimals).
     fn drawn_at(svg: &str, scale: &str) -> usize {
-        svg.matches(&format!("scale({scale}, -{scale})")).count()
+        svg.matches(&format!("scale({scale} -{scale})")).count()
     }
 
     fn renderer() -> MathRenderer {
@@ -1523,7 +1592,7 @@ mod font_face_tests {
     fn a_face_is_used_for_its_ranges() {
         let mut renderer = renderer();
         let before = renderer.render_svg(A_AND_V).unwrap();
-        assert_eq!(drawn_at(&before, "0.48828125"), 0);
+        assert_eq!(drawn_at(&before, "0.488281"), 0);
 
         renderer
             .add_font_face(SECOND, Some(vec![0x41, 0x41]), None, None)
@@ -1531,7 +1600,7 @@ mod font_face_tests {
             .unwrap();
         let after = renderer.render_svg(A_AND_V).unwrap();
         assert_eq!(
-            drawn_at(&after, "0.48828125"),
+            drawn_at(&after, "0.488281"),
             1,
             "A is drawn from the added font, V is not"
         );
@@ -1548,12 +1617,12 @@ mod font_face_tests {
             .ok()
             .unwrap();
         assert_eq!(
-            drawn_at(&renderer.render_svg(A_AND_V).unwrap(), "0.48828125"),
+            drawn_at(&renderer.render_svg(A_AND_V).unwrap(), "0.488281"),
             2
         );
         // but not for the characters it lacks: E
         let e = r#"<math><mi mathvariant="normal">E</mi></math>"#;
-        assert_eq!(drawn_at(&renderer.render_svg(e).unwrap(), "0.48828125"), 0);
+        assert_eq!(drawn_at(&renderer.render_svg(e).unwrap(), "0.488281"), 0);
     }
 
     #[test]
@@ -1569,11 +1638,11 @@ mod font_face_tests {
             .unwrap();
         let svg = renderer.render_svg(A_AND_V).unwrap();
         assert_eq!(
-            drawn_at(&svg, "0.24414063"),
+            drawn_at(&svg, "0.244141"),
             1,
             "A: the face added last, at half the size"
         );
-        assert_eq!(drawn_at(&svg, "0.48828125"), 1, "V: the face added first");
+        assert_eq!(drawn_at(&svg, "0.488281"), 1, "V: the face added first");
     }
 
     #[test]
