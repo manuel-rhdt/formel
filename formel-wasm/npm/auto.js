@@ -187,6 +187,8 @@ const formel = {
 };
 // The invisible text over each formula that makes it selectable; `data-text-layer="false"` drops it.
 const textLayer = attr("text-layer", "true") !== "false";
+// Repeated glyphs written once in `<defs>`; `data-reuse-glyphs="true"` turns it on.
+const reuseGlyphs = attr("reuse-glyphs", "false") === "true";
 
 /// The module and the font, fetched as early as possible: the download starts while the parser is
 /// still working through the page, not after `DOMContentLoaded`.
@@ -196,6 +198,7 @@ function load(wasmUrl, font) {
   return Promise.all([module, bytes]).then(([, buffer]) => {
     formel.renderer = new MathRenderer(new Uint8Array(buffer));
     formel.renderer.set_text_layer(textLayer);
+    formel.renderer.set_reuse_glyphs(reuseGlyphs);
     formel.ready = true;
     return formel;
   });

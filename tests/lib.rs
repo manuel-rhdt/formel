@@ -1025,4 +1025,125 @@ mod svg_writer_tests {
             assert!(svg.contains(&format!("<title>{expected}</title>")), "{svg}");
         }
     }
+
+    const REUSE: Flags = Flags {
+        reuse_glyphs: true,
+        show_ink_bounds: false,
+        show_logical_bounds: false,
+        text_layer: true,
+        margin: 0.0,
+        font_size: None,
+        fit: formel::svg_renderer::Fit::Ink,
+    };
+
+    fn count(haystack: &str, needle: &str) -> usize {
+        haystack.matches(needle).count()
+    }
+
+    /// Without the flag there is no `<defs>` and no `<use>`, however much is repeated.
+    #[test]
+    fn glyphs_are_written_in_place_by_default() {
+        let svg = render(
+            "<math><mi>x</mi><mo>+</mo><mi>x</mi></math>",
+            Flags::default(),
+            A11y::NONE,
+        );
+        assert!(!svg.contains("<defs>") && !svg.contains("<use"), "{svg}");
+        assert_eq!(count(&svg, "<path"), 3, "{svg}");
+    }
+
+    /// A glyph drawn twice is written once in `<defs>` and used twice; one drawn once stays in
+    /// place, so the option never adds an element for a glyph that is not repeated.
+    #[test]
+    fn repeated_glyphs_are_defined_once() {
+        let xml = "<math><mi>x</mi><mo>+</mo><mi>x</mi><mo>+</mo><mi>y</mi></math>";
+        let svg = render(xml, REUSE, A11y::NONE);
+        assert_eq!(count(&svg, "<defs>"), 1, "{svg}");
+        // x and + are each defined once and used twice; y is drawn once, in place
+        assert_eq!(count(&svg, "<use"), 4, "{svg}");
+        assert_eq!(count(&svg, " id=\""), 2, "{svg}");
+        let in_defs = svg.split("</defs>").next().unwrap();
+        assert_eq!(count(in_defs, "<path"), 2, "{svg}");
+        assert_eq!(count(&svg, "<path"), 2 + 1, "{svg}");
+        // the defs come before the drawing, after the title
+        assert!(
+            svg.find("<defs>").unwrap() < svg.find("<g fill=").unwrap(),
+            "{svg}"
+        );
+        // and the output is smaller than writing x's outline twice
+        assert!(svg.len() < render(xml, Flags::default(), A11y::NONE).len());
+    }
+
+    /// Every `href` names an `id` of the document, and ids are the same for the same outline
+    /// whichever formula it is written in: a page can hold several, and the first one wins.
+    #[test]
+    fn use_refers_to_a_definition_with_a_stable_id() {
+        let ids = |svg: &str| {
+            let mut ids: Vec<String> = svg
+                .split(" id=\"")
+                .skip(1)
+                .map(|rest| rest.split('"').next().unwrap().to_owned())
+                .collect();
+            ids.sort();
+            ids
+        };
+        let svg = render(
+            "<math><mi>a</mi><mi>a</mi><mi>b</mi><mi>b</mi></math>",
+            REUSE,
+            A11y::NONE,
+        );
+        let defined = ids(&svg);
+        assert_eq!(defined.len(), 2, "{svg}");
+        for reference in svg.split("href=\"#").skip(1) {
+            let id = reference.split('"').next().unwrap();
+            assert!(defined.iter().any(|d| d == id), "{id} in {svg}");
+        }
+        let other = render(
+            "<math><mi>b</mi><mi>b</mi><mi>c</mi><mi>c</mi></math>",
+            REUSE,
+            A11y::NONE,
+        );
+        let shared: Vec<_> = defined
+            .iter()
+            .filter(|id| ids(&other).contains(id))
+            .collect();
+        assert_eq!(shared.len(), 1, "{svg}\n{other}");
+    }
+
+    /// A formula that repeats nothing comes out as it does without the option.
+    #[test]
+    fn nothing_repeated_changes_nothing() {
+        let xml = "<math><mi>x</mi><mo>+</mo><mi>y</mi></math>";
+        assert_eq!(
+            render(xml, REUSE, A11y::NONE),
+            render(xml, Flags::default(), A11y::NONE)
+        );
+    }
+
+    /// Where the glyph goes is the same with and without the definition: each `<use>` carries the
+    /// transform that its `<path>` would have had.
+    #[test]
+    fn uses_carry_the_transform_of_the_path_they_replace() {
+        let xml = "<math><mi>x</mi><mo>+</mo><mi>x</mi></math>";
+        // the transforms of the elements of a kind, outside `<defs>`
+        let transforms = |svg: &str, tag: &str| -> Vec<String> {
+            let drawing = svg.split("</defs>").last().unwrap();
+            drawing
+                .split('<')
+                .filter(|element| element.starts_with(tag))
+                .filter_map(|element| {
+                    let rest = element.split("transform=\"").nth(1)?;
+                    Some(rest.split('"').next()?.to_owned())
+                })
+                .collect()
+        };
+        let plain = render(xml, Flags::default(), A11y::NONE);
+        let reused = render(xml, REUSE, A11y::NONE);
+        let mut inline_paths = transforms(&plain, "path");
+        let mut after = transforms(&reused, "path");
+        after.extend(transforms(&reused, "use"));
+        inline_paths.sort();
+        after.sort();
+        assert_eq!(inline_paths, after);
+    }
 }

@@ -13,7 +13,7 @@ use std::borrow::Cow;
 
 use super::tree::{MathElement, MathTree, NodeKind};
 use crate::typesetting::engine::fallback::is_default_accent;
-use crate::unicode_math::{Family, StringExtMathml};
+use crate::unicode_math::{Family, convert_character_to_family};
 
 /// Read access to the markup of the document, without style or fonts.
 pub trait MathStructure {
@@ -209,20 +209,39 @@ pub struct TokenText {
 /// The function also replaces ASCII stand-ins: `-` becomes a minus sign in `<mo>` and a
 /// hyphen elsewhere, and `'` becomes a prime.
 pub fn token_text(element: MathElement, text: &str, variant: Option<Family>) -> TokenText {
-    let transformed: Cow<'_, str> = match (element, variant) {
-        (MathElement::Mi, None) => text.adapt_to_family(None),
-        (_, None) => text.into(),
-        (_, Some(family)) => text.adapt_to_family(Some(family)),
+    // One string: the text is mapped to its family, and the ASCII stand-ins are replaced in place.
+    let mut chars = text.chars();
+    let mut text = match (element, variant) {
+        (MathElement::Mi, None) => match (chars.next(), chars.next()) {
+            (Some(c), None) => convert_character_to_family(c, Family::Italics).to_string(),
+            _ => text.to_owned(),
+        },
+        (_, None) => text.to_owned(),
+        (_, Some(family)) => text
+            .chars()
+            .map(|c| convert_character_to_family(c, family))
+            .collect(),
     };
-    let dotless = variant.and_then(|family| {
-        crate::typesetting::unicode_math::dotless_in_family(&transformed, family)
-    });
-    let (text, dotless) = match dotless {
-        Some(mapped) => (mapped, true),
-        None => (transformed.into_owned(), false),
+    let dotless = variant
+        .and_then(|family| crate::typesetting::unicode_math::dotless_in_family(&text, family));
+    let dotless = match dotless {
+        Some(mapped) => {
+            text = mapped;
+            true
+        }
+        None => false,
     };
-    TokenText {
-        text: text.replace_anomalous_characters(element == MathElement::Mo),
-        dotless,
+    if text.contains(['-', '\'']) {
+        let is_operator = element == MathElement::Mo;
+        text = text
+            .chars()
+            .map(|c| match c {
+                '-' if is_operator => '\u{2212}', // minus sign
+                '-' => '\u{2010}',                // hyphen
+                '\'' => '\u{2032}',               // prime
+                c => c,
+            })
+            .collect();
     }
+    TokenText { text, dotless }
 }

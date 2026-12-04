@@ -5,6 +5,8 @@
 //! cargo run --release --example render_corpus --features mathml_parser,svg -- \
 //!     tests/testfiles web/fonts/stixtwo-math.otf out/stix
 //! ```
+//!
+//! A fourth argument, `reuse`, writes repeated glyphs once in `<defs>`.
 
 use formel::host::MathFont;
 use formel::mathmlparser;
@@ -18,6 +20,7 @@ fn main() {
         eprintln!("usage: render_corpus <dir with .xml> <font> <out dir>");
         std::process::exit(2);
     };
+    let reuse_glyphs = args.next().as_deref() == Some("reuse");
     let data = std::fs::read(&font_path).expect("could not read font");
     let font = Shaper::from_slice(&data, 0).expect("font has a MATH table");
     std::fs::create_dir_all(&out).unwrap();
@@ -46,6 +49,7 @@ fn main() {
         let flags = Flags {
             margin: svg_renderer::DEFAULT_MARGIN_EM * units_per_em,
             font_size: Some(units_per_em),
+            reuse_glyphs,
             ..Default::default()
         };
         let svg =
