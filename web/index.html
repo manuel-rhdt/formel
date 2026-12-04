@@ -354,7 +354,7 @@
     <div class="meta" id="meta"></div>
   </div>
   <div id="nativeout" class="checker" hidden>
-    <math></math>
+    <div id="nativeslot"></div>
     <span class="tag browser">Browser · native MathML</span>
   </div>
 
@@ -944,8 +944,9 @@ function updateNative() {
   box.hidden = !on;
   $("formeltag").hidden = !on;
   if (!on) return;
-  if (nativeMath) box.querySelector("math").replaceWith(nativeMath.cloneNode(true));
-  const next = box.querySelector("math");
+  if (nativeMath) $("nativeslot").replaceChildren(nativeMath.cloneNode(true));
+  const next = $("nativeslot").querySelector("math");
+  if (!next) return;
   syncNativeSize();
   const family = nativeFamily();
   next.style.fontFamily = family ? `"${family}", math` : "";
