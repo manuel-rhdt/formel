@@ -8,10 +8,17 @@ let started = false;
 
 /** Instantiates the module once. `module` is a `WebAssembly.Module` or the bytes of the .wasm. */
 export function start(module) {
-  if (!started) {
-    initSync({ module });
-    started = true;
+  if (started) return;
+  // Next's edge sandbox hands over a module that was made in another realm: it is a real
+  // WebAssembly.Module, but `instanceof` says no, and the glue then tries to compile it as bytes.
+  if (
+    !(module instanceof WebAssembly.Module) &&
+    Object.prototype.toString.call(module) === "[object WebAssembly.Module]"
+  ) {
+    Object.setPrototypeOf(module, WebAssembly.Module.prototype);
   }
+  initSync({ module });
+  started = true;
 }
 
 const escapeHtml = (text) =>

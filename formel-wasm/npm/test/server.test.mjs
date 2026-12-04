@@ -5,6 +5,7 @@
 // package.test.mjs).
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -134,6 +135,28 @@ test("the edge entry takes the compiled module and the font, and renders the sam
     edge.renderMathml("<math><mi>x</mi></math>"),
     server.renderMathml("<math><mi>x</mi></math>"),
   );
+});
+
+// Next.js's edge sandbox makes the module in another realm: it is a WebAssembly.Module, but
+// `instanceof` in the code's realm says no, and the glue would compile it as if it were bytes. A
+// separate process, because the glue starts only once.
+test("a module from another realm is accepted", () => {
+  const script = `
+    import vm from "node:vm";
+    import { readFileSync } from "node:fs";
+    import { configure, renderLatex } from ${JSON.stringify(
+      pathToFileURL(join(scope, "formel-wasm/server-edge.js")).href,
+    )};
+    const bytes = readFileSync(${JSON.stringify(join(scope, "formel-wasm/formel_wasm_bg.wasm"))});
+    const wasm = vm.runInNewContext("new WebAssembly.Module(bytes)", { bytes });
+    if (wasm instanceof WebAssembly.Module) throw new Error("the test needs a module from another realm");
+    configure({ wasm, font: readFileSync(${JSON.stringify(STIX)}) });
+    process.stdout.write(renderLatex("x^2"));
+  `;
+  const html = execFileSync(process.execPath, ["--input-type=module", "-e", script], {
+    encoding: "utf8",
+  });
+  assert.match(html, /^<span class="formel"><svg /);
 });
 
 test("the other runtimes' conditions point at the edge entry", () => {

@@ -132,6 +132,72 @@ Anything that keeps `node_modules` packages external (Node itself, Vite's SSR) n
 For a font file that the page's code reads at run time, check that your deployment includes it
 (`outputFileTracingIncludes` in Next.js).
 
+### Next.js on the edge runtime
+
+A route or a page with `export const runtime = "edge"` runs in Next's edge sandbox, which has no
+file system: the module has to be imported as a compiled module and the font fetched. Two things in
+the setup are not obvious.
+
+- Import the `.wasm` with `?module` from a copy inside your project. The `?module` import does not
+  resolve through the package's export map, so copy the file in (for example with a `postinstall`
+  script: `cp node_modules/@manuel-rhdt/formel-wasm/formel_wasm_bg.wasm wasm/`).
+- Put the font in `public/` and fetch it from your own origin. In a page, a
+  `new URL("./font.otf", import.meta.url)` fetch fails with an invalid relative URL.
+
+```js
+// lib/math.js
+import wasm from "../wasm/formel_wasm_bg.wasm?module";
+import { configure, renderLatex } from "@manuel-rhdt/formel-wasm/server";
+
+let ready;
+
+// Renders LaTeX to HTML. The font is fetched once per isolate, from public/.
+export async function math(latex, origin, options) {
+  ready ??= fetch(new URL("/stixtwo-math.otf", origin))
+    .then((response) => response.arrayBuffer())
+    .then((font) => configure({ wasm, font, onError: "source" }));
+  await ready;
+  return renderLatex(latex, options);
+}
+```
+
+An endpoint that returns the equation for `/api/math?tex=\frac{a}{b}`:
+
+```js
+// app/api/math/route.js
+import { math } from "../../../lib/math";
+
+export const runtime = "edge";
+
+export async function GET(request) {
+  const url = new URL(request.url);
+  const html = await math(url.searchParams.get("tex") ?? "", url.origin, { display: true });
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
+}
+```
+
+And a page that typesets whatever its query says, such as `/equation?tex=\sum_{k=1}^n k^2`:
+
+```jsx
+// app/equation/page.js
+import { headers } from "next/headers";
+import { math } from "../../lib/math";
+
+export const runtime = "edge";
+
+export default async function Page({ searchParams }) {
+  const { tex = "e^{i\\pi}+1=0" } = await searchParams;
+  const host = (await headers()).get("host");
+  const origin = `${host.startsWith("localhost") ? "http" : "https"}://${host}`;
+  return <main dangerouslySetInnerHTML={{ __html: await math(tex, origin, { display: true }) }} />;
+}
+```
+
+Both were run with Next.js 16 (`next build` and `next start`, which uses Next's edge sandbox), with
+Turbopack and with webpack. They have not been deployed to Vercel or another edge host. The first
+request in a new isolate also fetches the font and warms up the renderer, so it costs more than
+later ones; cache what you can.
+
 ### Workers and edge runtimes
 
 Without a file system, the export map gives you `server-edge.js` instead (the `workerd`,
