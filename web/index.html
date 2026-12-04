@@ -158,13 +158,18 @@
     clip-path: inset(50%); white-space: nowrap; border: 0; }
   #out.stale #imgout { opacity: .3; }
   /* the browser's own MathML rendering, for comparison; 3em matches the preview image's scale */
-  #nativeout { position: relative; display: flex; align-items: center; justify-content: center; padding: 1.25rem 1.5rem 1.75rem;
-    overflow-x: auto; border-top: 1px dashed var(--line); color: #000; }
+  #nativeout { position: relative; display: flex; align-items: center; justify-content: center; padding: 2.5rem 1.5rem 1.75rem;
+    overflow-x: auto; color: #000; }
   #nativeout[hidden] { display: none; }
   #nativeout math { font-size: 3em; }
   #nativeout.stale math { opacity: .3; }
-  #nativeout .nativelabel { position: absolute; left: .75rem; bottom: .45rem; font-size: .78rem; color: #6d6d6d; pointer-events: none; }
-  #nativeout.dark .nativelabel { color: #a9abb2; }
+  /* while comparing, each rendering carries a badge naming its engine */
+  .tag { position: absolute; left: .6rem; top: .6rem; padding: .1rem .5rem; border-radius: 999px; font-size: .75rem;
+    font-weight: 600; letter-spacing: .02em; pointer-events: none; z-index: 1; }
+  .tag.formel { background: #2f49b5; color: #fff; }
+  .tag.browser { background: #b4540a; color: #fff; }
+  #formeltag[hidden] { display: none; }
+  #nativeout { border-top: 2px solid var(--line); }
   /* A transparent background shows as a faint checker: visible when you look for it, quiet
      otherwise. A light formula color (for dark slides) gets the dark variant, so it stays legible. */
   .checker {
@@ -334,6 +339,7 @@
 <!-- ============ output ============ -->
 <section class="card stage" aria-label="Rendered formula">
   <div class="preview">
+    <span class="tag formel" id="formeltag" hidden>formel</span>
     <div id="out" class="checker" aria-live="polite">
       <img id="imgout" alt="" aria-describedby="a11ymath" hidden title="Drag into another app, or right-click to copy or save the image">
       <div id="a11ymath" class="sr-only"></div>
@@ -349,7 +355,7 @@
   </div>
   <div id="nativeout" class="checker" hidden>
     <math></math>
-    <span class="nativelabel" id="nativelabel">browser's native MathML</span>
+    <span class="tag browser">Browser · native MathML</span>
   </div>
 
   <div class="bar exportbar">
@@ -927,6 +933,7 @@ function updateNative() {
   const box = $("nativeout");
   const on = $("shownative").checked && Boolean(rendering);
   box.hidden = !on;
+  $("formeltag").hidden = !on;
   if (!on) return;
   if (nativeMath) box.querySelector("math").replaceWith(nativeMath.cloneNode(true));
   const next = box.querySelector("math");
