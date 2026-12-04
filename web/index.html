@@ -158,10 +158,10 @@
     clip-path: inset(50%); white-space: nowrap; border: 0; }
   #out.stale #imgout { opacity: .3; }
   /* the browser's own MathML rendering, for comparison; 3em matches the preview image's scale */
-  #nativeout { position: relative; display: flex; align-items: center; justify-content: center; padding: 2.5rem 1.5rem 1.75rem;
+  #nativeout { position: relative; display: flex; align-items: center; justify-content: safe center; padding: 2.5rem 1.5rem 1.75rem;
     overflow-x: auto; color: #000; }
   #nativeout[hidden] { display: none; }
-  #nativeout math { font-size: 3em; }
+  #nativeout math { font-size: var(--em, 3em); }
   #nativeout.stale math { opacity: .3; }
   /* while comparing, each rendering carries a badge naming its engine */
   .tag { position: absolute; left: .6rem; top: .6rem; padding: .1rem .5rem; border-radius: 999px; font-size: .75rem;
@@ -928,6 +928,15 @@ function nativeFamily() {
 let nativeSeq = 0;
 let nativeMath = null;   // the last valid formula's <math>, copied from the accessible-text node
 
+/** Gives the native rendering the same pixels per em as the preview image, which shrinks to fit narrow screens. */
+function syncNativeSize() {
+  const w = parseFloat($("out").style.getPropertyValue("--w"));
+  const shown = $("imgout").clientWidth;
+  if ($("nativeout").hidden || !w || !shown) return;
+  $("nativeout").style.setProperty("--em", `${shown / w}px`);
+}
+new ResizeObserver(syncNativeSize).observe($("imgout"));
+
 /** The browser's native MathML rendering of the same formula, below the preview (off by default). */
 function updateNative() {
   const box = $("nativeout");
@@ -937,6 +946,7 @@ function updateNative() {
   if (!on) return;
   if (nativeMath) box.querySelector("math").replaceWith(nativeMath.cloneNode(true));
   const next = box.querySelector("math");
+  syncNativeSize();
   const family = nativeFamily();
   next.style.fontFamily = family ? `"${family}", math` : "";
   next.style.color = colors().fg;
