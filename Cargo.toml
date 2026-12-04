@@ -39,6 +39,10 @@ name = "render_svg"
 required-features = ["mathml_parser", "svg"]
 
 [[example]]
+name = "layout_bench"
+required-features = ["mathml_parser"]
+
+[[example]]
 name = "render_corpus"
 required-features = ["mathml_parser", "svg"]
 

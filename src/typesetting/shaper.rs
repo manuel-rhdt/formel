@@ -13,9 +13,13 @@
 //! malformed data.
 
 use std::cell::RefCell;
+use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::Arc;
 
-use harfrust::{Buffer, Direction, Feature, Script, ShapeOptions as HbOptions, ShaperFont};
+use harfrust::{
+    Buffer, Direction, Feature, Script, ShapeOptions as HbOptions, ShapePlan, ShaperFont,
+};
 use read_fonts::TableProvider;
 use read_fonts::model::Font;
 #[cfg(feature = "svg")]
@@ -41,6 +45,45 @@ pub struct Shaper {
     face_index: u32,
     buffer: RefCell<Option<Buffer>>,
     shape_error: RefCell<Option<String>>,
+    /// Compiled shape plans, found by the options they were made for. See [`CachedPlan`].
+    plans: RefCell<Vec<CachedPlan>>,
+    /// The ink extents of the glyphs measured so far; the font does not change, so neither do they.
+    extents: RefCell<HashMap<u32, Extents<i32>, BuildHasherDefault<GlyphHasher>>>,
+}
+
+/// A shape plan of harfrust with what it was made for. Building one means selecting the features
+/// and lookups of the font, which is most of the time a short run takes, and it depends only on the
+/// font, the script, the direction and the features: formel always shapes `Math` left to right, so
+/// the options decide it.
+struct CachedPlan {
+    options: ShapeOptions,
+    features: Vec<Feature>,
+    plan: ShapePlan,
+}
+
+/// The most plans a `Shaper` keeps. A document needs a handful (the `ssty` levels, accents, the
+/// features of a `font-feature-settings`), but its styles are the author's, so the number is not
+/// bounded by anything else: past this the plans are dropped and built again as needed.
+const MAX_PLANS: usize = 32;
+
+/// Hashes a glyph id, which is already small and well spread, to itself.
+#[derive(Default)]
+struct GlyphHasher(u64);
+
+impl Hasher for GlyphHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.0 = (self.0 << 8) | u64::from(byte);
+        }
+    }
+
+    fn write_u32(&mut self, value: u32) {
+        self.0 = u64::from(value);
+    }
 }
 
 impl std::fmt::Debug for Shaper {
@@ -78,6 +121,8 @@ impl Shaper {
             face_index,
             buffer: RefCell::new(Some(Buffer::new())),
             shape_error: RefCell::new(None),
+            plans: RefCell::new(Vec::new()),
+            extents: RefCell::new(HashMap::default()),
         };
         shaper.math()?;
         Some(shaper)
@@ -143,12 +188,39 @@ impl Shaper {
         buffer.push_str(string);
         // The ISO 15924 tag `Math` selects the OpenType `math` script (harfrust's own
         // `Script::MATH`, `Zmth`, would map to `zmth` instead).
-        buffer.set_script(Script::from_iso15924_tag(Tag::new(b"Math")));
+        let script = Script::from_iso15924_tag(Tag::new(b"Math"));
+        buffer.set_script(script);
         buffer.set_direction(Direction::LeftToRight);
 
-        let features = Self::features(options);
         let font = ShaperFont::new(&self.font);
-        let result = harfrust::shape(&font, &mut buffer, HbOptions::new().features(&features));
+        let result = {
+            let mut plans = self.plans.borrow_mut();
+            let found = plans.iter().position(|cached| cached.options == options);
+            let cached = match found {
+                Some(index) => &plans[index],
+                None => {
+                    if plans.len() >= MAX_PLANS {
+                        plans.clear();
+                    }
+                    let features = Self::features(options);
+                    let plan =
+                        ShapePlan::new(&self.font, Direction::LeftToRight, script, None, &features);
+                    plans.push(CachedPlan {
+                        options,
+                        features,
+                        plan,
+                    });
+                    plans.last().expect("just pushed")
+                }
+            };
+            harfrust::shape(
+                &font,
+                &mut buffer,
+                HbOptions::new()
+                    .features(&cached.features)
+                    .plan(Some(&cached.plan)),
+            )
+        };
         let glyphs = match result {
             Ok(()) => self.layout_boxes(&buffer),
             Err(error) => {
@@ -288,6 +360,16 @@ impl Shaper {
 
     /// The ink extents of a glyph in font units.
     fn extents(&self, glyph: u32) -> Extents<i32> {
+        if let Some(&extents) = self.extents.borrow().get(&glyph) {
+            return extents;
+        }
+        let extents = self.measure(glyph);
+        self.extents.borrow_mut().insert(glyph, extents);
+        extents
+    }
+
+    /// Measures the ink of a glyph, which for an outline font means running its charstring.
+    fn measure(&self, glyph: u32) -> Extents<i32> {
         match self.font.glyph_metrics().extents(GlyphId::new(glyph)) {
             Some(e) => Extents {
                 left_side_bearing: e.x_bearing.round() as i32,
@@ -1090,6 +1172,100 @@ mod test {
             assert_eq!(format!("{ours:?}"), format!("{raw:?}"));
             assert_eq!(ours as u8, *raw as u8);
         }
+    }
+
+    fn all_options() -> Vec<ShapeOptions> {
+        let mut all = vec![ShapeOptions::default()];
+        for script_level in 0..=2 {
+            for (flat_accent, dotless) in [(false, false), (true, false), (false, true)] {
+                all.push(ShapeOptions {
+                    script_level,
+                    flat_accent,
+                    dotless,
+                    ..Default::default()
+                });
+            }
+        }
+        all.push(with_features("\"ss03\""));
+        all.push(with_features("\"ss03\" 0"));
+        all
+    }
+
+    /// Plans and extents are remembered, so a shaper that has been used shapes as a new one does,
+    /// in whatever order and however often the options come back.
+    #[test]
+    fn a_used_shaper_shapes_like_a_new_one() {
+        let used = newcm();
+        let all = all_options();
+        let texts = [
+            "x",
+            "f(x)",
+            "\u{2032}",
+            "\u{1D538}\u{2115}",
+            "\u{0131}\u{0302}",
+            "AVT",
+        ];
+        for stride in [1, 5, 7] {
+            for text in texts {
+                for i in 0..all.len() {
+                    // the options in a different order each time through (the strides are
+                    // coprime with their number)
+                    let options = all[(i * stride) % all.len()];
+                    assert_eq!(
+                        used.shape(text, options),
+                        newcm().shape(text, options),
+                        "{text:?} with {options:?}"
+                    );
+                }
+            }
+        }
+        // one plan for each of the different options, not one for each call
+        assert!(used.plans.borrow().len() <= all.len());
+    }
+
+    /// The number of plans is bounded, and shaping after they have been dropped is unchanged.
+    #[test]
+    fn the_plans_are_bounded() {
+        let used = newcm();
+        let fresh = newcm();
+        let mut distinct = 0;
+        for set in 1..=20 {
+            for value in [1, 2] {
+                let options = with_features(&format!("\"ss{set:02}\" {value}"));
+                distinct += 1;
+                assert_eq!(
+                    used.shape("\u{1D538}", options),
+                    fresh.shape("\u{1D538}", options),
+                    "ss{set:02} {value}"
+                );
+                assert!(used.plans.borrow().len() <= MAX_PLANS);
+            }
+        }
+        assert!(distinct > MAX_PLANS, "the test must go past the bound");
+        // and again, now that the early plans are gone
+        let options = with_features("\"ss03\"");
+        assert_eq!(
+            used.shape("\u{1D538}", options),
+            fresh.shape("\u{1D538}", options)
+        );
+    }
+
+    /// Extents are measured once per glyph, and are those of the font.
+    #[test]
+    fn extents_are_remembered_per_glyph() {
+        let used = font();
+        let fresh = font();
+        let glyph = used.shape("f", ShapeOptions::default())[0].glyph_code;
+        let first = used.extents(glyph);
+        assert_eq!(used.extents.borrow().len(), 1);
+        assert_eq!(used.extents(glyph), first);
+        assert_eq!(used.extents.borrow().len(), 1, "measured once");
+        assert_eq!(first, fresh.measure(glyph), "what the font says");
+        // another glyph is another entry; a glyph without ink has empty extents
+        used.extents(glyph + 1);
+        assert_eq!(used.extents.borrow().len(), 2);
+        let space = used.shape(" ", ShapeOptions::default())[0].glyph_code;
+        assert_eq!(used.extents(space), fresh.measure(space));
     }
 
     #[test]
