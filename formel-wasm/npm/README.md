@@ -113,6 +113,8 @@ Each formula carries an invisible text layer, so it can be selected, copied and 
 stays in printed PDFs. Set `data-text-layer="false"` to leave it out, or call
 `renderer.set_text_layer(false)` when using `MathRenderer` directly.
 
+Set `data-reuse-glyphs="true"` (or `renderer.set_reuse_glyphs(true)`) to write each glyph that a formula repeats once, in a `<defs>` block, and draw it with `<use>`. Formulas that repeat glyphs get smaller (about a sixth on the test corpus); others are unchanged. The ids are hashes of the outlines, so several formulas on one page can share them.
+
 Each formula keeps its MathML, with the LaTeX as an annotation, hidden after its `<svg>`, and screen readers read that MathML. Set `data-a11y="speech"` to have them read the SVG's spoken title instead, or `data-source="false"` to leave the MathML out (the title is then read).
 
 #### Choose a math font

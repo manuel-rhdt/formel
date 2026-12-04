@@ -131,6 +131,7 @@ struct LaidOut {
     alt: String,
     /// What the renderer was set to when the formula was rendered.
     text_layer: bool,
+    reuse_glyphs: bool,
     show_ink_bounds: bool,
     debug: bool,
 }
@@ -149,6 +150,7 @@ impl LaidOut {
             show_logical_bounds: self.debug,
             show_ink_bounds: self.show_ink_bounds,
             text_layer: self.text_layer,
+            reuse_glyphs: self.reuse_glyphs,
             // the layout is in font units here (font_size = units_per_em), so an em is that
             margin: svg_renderer::DEFAULT_MARGIN_EM * units_per_em,
             font_size: Some(units_per_em),
@@ -169,6 +171,7 @@ impl LaidOut {
     fn inline_svg(&self) -> String {
         self.inline_svg_with(svg_renderer::Inline {
             text_layer: self.text_layer,
+            reuse_glyphs: self.reuse_glyphs,
             ..svg_renderer::Inline::new(self.units_per_em())
         })
     }
@@ -199,6 +202,7 @@ pub struct MathRenderer {
     font: Rc<CompositeFont<Rc<Shaper>>>,
     font_features: formel::host::FontFeatures,
     text_layer: bool,
+    reuse_glyphs: bool,
     show_ink_bounds: bool,
 }
 
@@ -216,6 +220,7 @@ impl MathRenderer {
             font,
             font_features: Default::default(),
             text_layer: true,
+            reuse_glyphs: false,
             show_ink_bounds: false,
         })
     }
@@ -277,6 +282,14 @@ impl MathRenderer {
     /// formula selectable and copyable and keeps its text in printed PDFs.
     pub fn set_text_layer(&mut self, on: bool) {
         self.text_layer = on;
+    }
+
+    /// Writes each glyph that a formula repeats once, in a `<defs>` block, and draws it with
+    /// `<use>`, for all following renders (off by default). A formula that repeats glyphs gets
+    /// smaller (the corpus of the tests by about a sixth); one that does not comes out as it
+    /// was. The ids are hashes of the outlines, so formulas of one page can share them.
+    pub fn set_reuse_glyphs(&mut self, on: bool) {
+        self.reuse_glyphs = on;
     }
 
     /// Fills the box of every token in all following renders, for debugging the layout.
@@ -390,6 +403,7 @@ impl MathRenderer {
             display,
             source: Some(&source),
             text_layer: self.text_layer,
+            reuse_glyphs: self.reuse_glyphs,
             ..svg_renderer::Inline::new(laid_out.units_per_em())
         }))
     }
@@ -407,6 +421,7 @@ impl MathRenderer {
             font: Rc::clone(&self.font),
             alt,
             text_layer: self.text_layer,
+            reuse_glyphs: self.reuse_glyphs,
             show_ink_bounds: self.show_ink_bounds,
             debug,
         })
@@ -530,6 +545,32 @@ mod tests {
         ] {
             assert!(!svg.contains("<text"), "{svg}");
         }
+    }
+
+    #[test]
+    fn repeated_glyphs_can_be_written_once() {
+        let mathml = "<math><mi>x</mi><mo>+</mo><mi>x</mi></math>";
+        let mut r = renderer();
+        for svg in [
+            r.render_svg(mathml).ok().unwrap(),
+            r.render_inline(mathml).ok().unwrap(),
+        ] {
+            assert!(!svg.contains("<use"), "off by default: {svg}");
+        }
+        r.set_reuse_glyphs(true);
+        for svg in [
+            r.render_svg(mathml).ok().unwrap(),
+            r.render_inline(mathml).ok().unwrap(),
+        ] {
+            assert!(
+                svg.contains("<defs>") && svg.matches("<use").count() == 2,
+                "{svg}"
+            );
+        }
+        // a setting is kept with the rendering it was made for
+        let rendering = r.render(mathml, false).ok().unwrap();
+        r.set_reuse_glyphs(false);
+        assert!(rendering.svg().contains("<use"));
     }
 
     #[test]

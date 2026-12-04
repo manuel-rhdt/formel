@@ -2,7 +2,8 @@ mod paint;
 pub(crate) mod writer;
 
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::fmt::Write as _;
 use std::path::Path as FsPath;
 
 use crate::host::{Fragment, NodeLayout, Point, Rect};
@@ -136,6 +137,12 @@ pub struct Flags {
     pub font_size: Option<f32>,
     /// What the `viewBox` is fitted to.
     pub fit: Fit,
+    /// Write the outline of a glyph that the formula draws more than once a single time, in a
+    /// `<defs>` block, and draw it with `<use>`. This shrinks a formula that repeats glyphs (every
+    /// `x` of a polynomial) at a small cost in the browser, and is not worth it for one that
+    /// repeats little: a glyph drawn once is always written in place. Off by default. See
+    /// [`GlyphDefs`] for the ids.
+    pub reuse_glyphs: bool,
 }
 
 impl Default for Flags {
@@ -147,6 +154,7 @@ impl Default for Flags {
             margin: 0.0,
             font_size: None,
             fit: Fit::default(),
+            reuse_glyphs: false,
         }
     }
 }
@@ -293,6 +301,8 @@ pub struct Inline<'a> {
     pub source: Option<&'a str>,
     /// Overlay the tokens with transparent text, as [`Flags::text_layer`] does. On by default.
     pub text_layer: bool,
+    /// Write repeated glyphs once, as [`Flags::reuse_glyphs`] does. Off by default.
+    pub reuse_glyphs: bool,
 }
 
 impl Inline<'static> {
@@ -304,6 +314,7 @@ impl Inline<'static> {
             display: false,
             source: None,
             text_layer: true,
+            reuse_glyphs: false,
         }
     }
 }
@@ -338,6 +349,7 @@ pub fn render_inline_to_string<F: GlyphOutlines + ?Sized>(
     let flags = Flags {
         font_size: Some(inline.font_size),
         text_layer: inline.text_layer,
+        reuse_glyphs: inline.reuse_glyphs,
         fit: Fit::Box,
         ..Default::default()
     };
@@ -583,6 +595,7 @@ fn draw<F: GlyphOutlines + ?Sized>(
     let mut backgrounds = String::new();
     let mut ink = String::new();
     let mut logical = String::new();
+    let mut defs = flags.reuse_glyphs.then(|| GlyphDefs::new(layouts));
 
     let foreground_start = out.len();
     out.push_str("<g");
@@ -645,7 +658,7 @@ fn draw<F: GlyphOutlines + ?Sized>(
                     for glyph in glyphs {
                         let x = origin.x + run_origin.x + glyph.offset.x;
                         let y = origin.y + run_origin.y + glyph.offset.y;
-                        write_glyph(out, font, glyph.glyph, x, y, scale);
+                        write_glyph(out, font, glyph.glyph, x, y, scale, defs.as_mut());
                     }
                 }
                 Fragment::Rule(r) => {
@@ -704,8 +717,22 @@ fn draw<F: GlyphOutlines + ?Sized>(
     out.push_str("</g>");
 
     // The groups that come first. Inserting moves the foreground once, and only if there are any.
-    if !backgrounds.is_empty() || !ink.is_empty() || !logical.is_empty() {
-        let mut before = String::with_capacity(backgrounds.len() + ink.len() + logical.len() + 160);
+    let defs = defs
+        .map(|defs| defs.outlines)
+        .filter(|outlines| !outlines.is_empty());
+    if defs.is_some() || !backgrounds.is_empty() || !ink.is_empty() || !logical.is_empty() {
+        let mut before = String::with_capacity(
+            defs.as_ref().map_or(0, String::len)
+                + backgrounds.len()
+                + ink.len()
+                + logical.len()
+                + 160,
+        );
+        if let Some(outlines) = &defs {
+            before.push_str("<defs>");
+            before.push_str(outlines);
+            before.push_str("</defs>");
+        }
         if !backgrounds.is_empty() {
             before.push_str("<g stroke=\"none\">");
             before.push_str(&backgrounds);
@@ -777,26 +804,122 @@ fn write_text_layer(
     }
 }
 
+/// The glyphs a formula draws more than once, with their outlines written once for `<use>` to
+/// refer to.
+///
+/// An id is global to the HTML page that holds the `<svg>`, and a page can hold many formulas, in
+/// different fonts. So the id is a hash (48 bits, so that a collision in a page of thousands of
+/// distinct glyphs is out of the question) of the outline itself: two glyphs with one id have one
+/// outline, and whichever of them the browser finds first is the right one.
+struct GlyphDefs {
+    /// The glyph codes drawn at least twice.
+    repeated: HashSet<GlyphCode>,
+    /// What has been written to `outlines` so far: the id and the scale of the glyph's face, or
+    /// `None` for a glyph without an outline.
+    written: HashMap<GlyphCode, Option<(u64, f32)>>,
+    /// The `<path>` elements for `<defs>`, in font units with y pointing up.
+    outlines: String,
+}
+
+impl GlyphDefs {
+    fn new(layouts: &HashMap<NodeId, NodeLayout>) -> Self {
+        let mut counts: HashMap<GlyphCode, u32> = HashMap::new();
+        for layout in layouts.values() {
+            for fragment in &layout.fragments {
+                if let Fragment::Glyphs { glyphs, .. } = fragment {
+                    for glyph in glyphs {
+                        *counts.entry(glyph.glyph).or_default() += 1;
+                    }
+                }
+            }
+        }
+        GlyphDefs {
+            repeated: counts
+                .into_iter()
+                .filter(|&(_, count)| count > 1)
+                .map(|(glyph, _)| glyph)
+                .collect(),
+            written: HashMap::new(),
+            outlines: String::new(),
+        }
+    }
+
+    /// The id and face scale of `glyph`, writing its outline on first use.
+    fn define<F: GlyphOutlines + ?Sized>(
+        &mut self,
+        font: &F,
+        glyph: GlyphCode,
+    ) -> Option<(u64, f32)> {
+        *self.written.entry(glyph).or_insert_with(|| {
+            let start = self.outlines.len();
+            self.outlines.push_str("<path d=\"");
+            let data_start = self.outlines.len();
+            let face_scale = font.write_glyph_path(glyph, &mut self.outlines);
+            if self.outlines.len() == data_start {
+                self.outlines.truncate(start);
+                return None;
+            }
+            let id = outline_id(&self.outlines[data_start..]);
+            let _ = write!(self.outlines, "\" id=\"{}\"/>", IdDisplay(id));
+            Some((id, face_scale))
+        })
+    }
+}
+
+/// FNV-1a over the outline, kept to 48 bits.
+fn outline_id(path_data: &str) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    for byte in path_data.bytes() {
+        hash = (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3);
+    }
+    (hash ^ (hash >> 48)) & 0xffff_ffff_ffff
+}
+
+/// An outline id as it is written: `f` and twelve hex digits.
+struct IdDisplay(u64);
+
+impl std::fmt::Display for IdDisplay {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "f{:012x}", self.0)
+    }
+}
+
 /// Draws a glyph from the font. Outlines are in font units with y pointing up, so they are
-/// flipped and scaled to px. A glyph without outline (a space) writes nothing.
+/// flipped and scaled to px. A glyph without outline (a space) writes nothing. With `defs`, a
+/// glyph that the formula repeats is drawn with `<use>` instead of its outline.
 fn write_glyph<F: GlyphOutlines + ?Sized>(
     out: &mut String,
     font: &F,
-    glyph: u32,
+    glyph: GlyphCode,
     x: f32,
     y: f32,
     scale: f32,
+    defs: Option<&mut GlyphDefs>,
 ) {
     let start = out.len();
-    out.push_str("<path d=\"");
-    let data_start = out.len();
-    let face_scale = font.write_glyph_path(glyph, out);
-    if out.len() == data_start {
-        out.truncate(start);
-        return;
-    }
+    let face_scale = match defs.filter(|defs| defs.repeated.contains(&glyph)) {
+        Some(defs) => {
+            let Some((id, face_scale)) = defs.define(font, glyph) else {
+                return;
+            };
+            let _ = write!(out, "<use href=\"#{}", IdDisplay(id));
+            out.push('"');
+            face_scale
+        }
+        None => {
+            out.push_str("<path d=\"");
+            let data_start = out.len();
+            let face_scale = font.write_glyph_path(glyph, out);
+            if out.len() == data_start {
+                out.truncate(start);
+                return;
+            }
+            out.push('"');
+            face_scale
+        }
+    };
     let scale = scale * face_scale;
-    out.push_str("\" transform=\"translate(");
+    out.push_str(" transform=\"translate(");
     num(out, x, COORD);
     out.push(' ');
     num(out, y, COORD);
