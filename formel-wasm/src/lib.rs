@@ -321,7 +321,8 @@ impl MathRenderer {
             source: Some(&source),
             ..self.inline()
         };
-        Ok(self.inline_svg(mathml, &document, &typeset.layouts, inline))
+        let alt = self.alt(mathml, &document);
+        Ok(self.inline_svg(&alt, &document, &typeset.layouts, inline))
     }
 
     /// An inline formula at the size of the layout from [`options`](Self::options).
@@ -336,21 +337,20 @@ impl MathRenderer {
 
     fn inline_svg(
         &self,
-        mathml: &str,
+        alt: &str,
         document: &formel::standalone::MathDocument,
         layouts: &std::collections::HashMap<formel::standalone::NodeId, formel::host::NodeLayout>,
         inline: svg_renderer::Inline<'_>,
     ) -> String {
         use formel::host::MathFont;
 
-        let alt = self.alt(mathml, document);
         svg_renderer::render_inline_to_string(
             document,
             layouts,
             &self.font,
             self.font.units_per_em() as f32,
             inline,
-            svg_renderer::A11y::titled(&alt),
+            svg_renderer::A11y::titled(alt),
         )
     }
 
@@ -374,7 +374,7 @@ impl MathRenderer {
         let view = svg_renderer::view_box(root_layout, flags.margin);
         let alt = self.alt(mathml, &document);
         // placed inline whatever the markup says: `inlineHtml` makes it a block on request
-        let inline_svg = self.inline_svg(mathml, &document, &typeset.layouts, self.inline());
+        let inline_svg = self.inline_svg(&alt, &document, &typeset.layouts, self.inline());
         let svg = svg_renderer::render_to_string_with(
             &document,
             &typeset.layouts,
