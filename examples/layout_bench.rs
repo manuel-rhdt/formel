@@ -10,7 +10,30 @@ use formel::host::MathFont;
 use formel::mathmlparser;
 use formel::shaper::Shaper;
 use formel::standalone::StyleOptions;
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::time::Instant;
+
+/// Counts allocations, to see what a change does besides the time.
+struct Counting;
+static ALLOCATIONS: AtomicUsize = AtomicUsize::new(0);
+
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        ALLOCATIONS.fetch_add(1, Relaxed);
+        unsafe { System.alloc(layout) }
+    }
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        unsafe { System.dealloc(ptr, layout) }
+    }
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        ALLOCATIONS.fetch_add(1, Relaxed);
+        unsafe { System.realloc(ptr, layout, new_size) }
+    }
+}
+
+#[global_allocator]
+static COUNTING: Counting = Counting;
 
 fn main() {
     let mut args = std::env::args().skip(1);
@@ -43,9 +66,15 @@ fn main() {
         }
         start.elapsed()
     };
+    let before = ALLOCATIONS.load(Relaxed);
     let cold = pass();
+    let cold_allocations = ALLOCATIONS.load(Relaxed) - before;
+    let before = ALLOCATIONS.load(Relaxed);
+    pass();
+    let warm_allocations = ALLOCATIONS.load(Relaxed) - before;
     let warm = (0..20).map(|_| pass()).min().unwrap();
     println!("{} documents", documents.len());
     println!("cold pass: {cold:?}");
+    println!("allocations: {cold_allocations} cold, {warm_allocations} warm");
     println!("warm pass (best of 20): {warm:?}");
 }
