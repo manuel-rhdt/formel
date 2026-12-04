@@ -157,6 +157,19 @@
   .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
     clip-path: inset(50%); white-space: nowrap; border: 0; }
   #out.stale #imgout { opacity: .3; }
+  /* the browser's own MathML rendering, for comparison; 3em matches the preview image's scale */
+  #nativeout { position: relative; display: flex; align-items: center; justify-content: safe center; padding: 2.5rem 1.5rem 1.75rem;
+    overflow-x: auto; color: #000; }
+  #nativeout[hidden] { display: none; }
+  #nativeout math { font-size: var(--em, 3em); }
+  #nativeout.stale math { opacity: .3; }
+  /* while comparing, each rendering carries a badge naming its engine */
+  .tag { position: absolute; left: .6rem; top: .6rem; padding: .1rem .5rem; border-radius: 999px; font-size: .75rem;
+    font-weight: 600; letter-spacing: .02em; pointer-events: none; z-index: 1; }
+  .tag.formel { background: #2f49b5; color: #fff; }
+  .tag.browser { background: #b4540a; color: #fff; }
+  #formeltag[hidden] { display: none; }
+  #nativeout { border-top: 2px solid var(--line); }
   /* A transparent background shows as a faint checker: visible when you look for it, quiet
      otherwise. A light formula color (for dark slides) gets the dark variant, so it stays legible. */
   .checker {
@@ -326,6 +339,7 @@
 <!-- ============ output ============ -->
 <section class="card stage" aria-label="Rendered formula">
   <div class="preview">
+    <span class="tag formel" id="formeltag" hidden>formel</span>
     <div id="out" class="checker" aria-live="polite">
       <img id="imgout" alt="" aria-describedby="a11ymath" hidden title="Drag into another app, or right-click to copy or save the image">
       <div id="a11ymath" class="sr-only"></div>
@@ -338,6 +352,10 @@
       </div>
     </div>
     <div class="meta" id="meta"></div>
+  </div>
+  <div id="nativeout" class="checker" hidden>
+    <div id="nativeslot"></div>
+    <span class="tag browser">Browser · native MathML</span>
   </div>
 
   <div class="bar exportbar">
@@ -393,6 +411,9 @@
           <label><input type="radio" name="bgmode" value="color">Color</label>
         </fieldset>
         <input id="bg" type="color" value="#ffffff" aria-label="Background color" hidden>
+      </div>
+      <div class="opt"><span class="optlabel">Compare</span>
+        <label title="Show the browser's own MathML rendering below the preview, using the same font"><input id="shownative" type="checkbox">Browser's native MathML</label>
       </div>
       <div class="opt"><span class="optlabel">PNG resolution</span>
         <select id="dpi" aria-label="PNG resolution">
@@ -649,6 +670,8 @@ const store = {
 };
 
 const renderers = new Map();   // font file -> Promise<MathRenderer>
+const fontBytes = new WeakMap();      // MathRenderer -> the font file's bytes, for the browser-native comparison
+const nativeFamilies = new WeakMap(); // MathRenderer -> CSS font-family registered for it
 let customRenderer = null;     // { renderer, name } for an uploaded font
 let renderer = null;           // the one in use
 let fontFile = FONTS[0].file;  // CUSTOM for an uploaded font
@@ -847,6 +870,7 @@ function render() {
   clearError();
   $("spokenformula").textContent = rendering.alt;
   $("a11ymath").innerHTML = mathml;
+  nativeMath = $("a11ymath").querySelector("math");
   $("imgout").removeAttribute("aria-hidden");
   $("meta").textContent = "";
   const ms = performance.now() - t0;
@@ -860,6 +884,7 @@ function fail(e, range) {
   showError(String(e?.message ?? e), range);
   // keep the last good result visible, but faded, so the layout does not jump while typing
   $("out").classList.add("stale");
+  $("nativeout").classList.add("stale");
   $("meta").textContent = rendering ? "showing the last valid formula" : "";
   if (!rendering) showPlaceholder("Fix the error above to see the formula.");
   refreshExportState();
@@ -885,6 +910,53 @@ function showPlaceholder(text) {
   $("imgout").hidden = true;
 }
 
+/** The CSS font-family under which the current font is available to the browser's own layout. */
+function nativeFamily() {
+  if (!renderer || !fontBytes.has(renderer)) return null;
+  let family = nativeFamilies.get(renderer);
+  if (!family) {
+    family = `formel-native-${nativeSeq++}`;
+    try {
+      const face = new FontFace(family, fontBytes.get(renderer).slice().buffer);
+      document.fonts.add(face);
+      face.load().catch(() => {});
+    } catch { return null; }
+    nativeFamilies.set(renderer, family);
+  }
+  return family;
+}
+let nativeSeq = 0;
+let nativeMath = null;   // the last valid formula's <math>, copied from the accessible-text node
+
+/** Gives the native rendering the same pixels per em as the preview image, which shrinks to fit narrow screens. */
+function syncNativeSize() {
+  const w = parseFloat($("out").style.getPropertyValue("--w"));
+  const shown = $("imgout").clientWidth;
+  if ($("nativeout").hidden || !w || !shown) return;
+  $("nativeout").style.setProperty("--em", `${shown / w}px`);
+}
+new ResizeObserver(syncNativeSize).observe($("imgout"));
+
+/** The browser's native MathML rendering of the same formula, below the preview (off by default). */
+function updateNative() {
+  const box = $("nativeout");
+  const on = $("shownative").checked && Boolean(rendering);
+  box.hidden = !on;
+  $("formeltag").hidden = !on;
+  if (!on) return;
+  if (nativeMath) $("nativeslot").replaceChildren(nativeMath.cloneNode(true));
+  const next = $("nativeslot").querySelector("math");
+  if (!next) return;
+  syncNativeSize();
+  const family = nativeFamily();
+  next.style.fontFamily = family ? `"${family}", math` : "";
+  next.style.color = colors().fg;
+  box.classList.toggle("stale", !valid);
+  box.classList.toggle("checker", !colors().bg);
+  box.classList.toggle("dark", !colors().bg && isLight(colors().fg));
+  box.style.backgroundColor = colors().bg ?? "";
+}
+
 /** Everything that depends on the rendering or the colors. */
 function refreshOutput() {
   if (!rendering) return;
@@ -899,6 +971,7 @@ function refreshOutput() {
   $("out").classList.toggle("dark", !colors().bg && isLight(colors().fg));
   $("out").style.backgroundColor = colors().bg ?? "";
   refreshExportState();
+  updateNative();
   updateScaleLabels();
   updateSnippet();
   schedulePng();
@@ -992,10 +1065,16 @@ function prettyXml(xml) {
 
 // ---------- fonts ----------
 
+function newRenderer(bytes) {
+  const r = new MathRenderer(bytes);
+  fontBytes.set(r, bytes);
+  return r;
+}
+
 function loadRenderer(file) {
   let p = renderers.get(file);
   if (!p) {
-    p = fetchFont(file).then((bytes) => new MathRenderer(bytes));
+    p = fetchFont(file).then((bytes) => newRenderer(bytes));
     p.catch(() => renderers.delete(file));   // allow a retry
     renderers.set(file, p);
   }
@@ -1076,7 +1155,7 @@ async function downloadExternalFont() {
   try {
     let pending = externalRenderers.get(url);
     if (!pending) {
-      pending = fetchExternalFont(url).then(bytes => ({ renderer: new MathRenderer(bytes), name: readFontName(bytes) || fallbackFontName(url) }));
+      pending = fetchExternalFont(url).then(bytes => ({ renderer: newRenderer(bytes), name: readFontName(bytes) || fallbackFontName(url) }));
       externalRenderers.set(url, pending);
       pending.catch(() => externalRenderers.delete(url));
     }
@@ -1098,7 +1177,7 @@ async function downloadExternalFont() {
 function setCustomFont(bytes, name) {
   let r;
   try {
-    r = new MathRenderer(new Uint8Array(bytes));
+    r = newRenderer(new Uint8Array(bytes));
   } catch (e) {
     toast(`${name}: ${e?.message ?? e}`, true);
     $("font").value = lastFont;
@@ -1606,6 +1685,7 @@ function setOptionsOpen(open) {
   $("options").hidden = !open;
   $("optionsbtn").setAttribute("aria-expanded", String(open));
 }
+$("shownative").addEventListener("change", updateNative);
 $("optionsbtn").addEventListener("click", () => setOptionsOpen($("options").hidden));
 
 for (const input of document.querySelectorAll("input[name=format]")) {
