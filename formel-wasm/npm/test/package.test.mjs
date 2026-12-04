@@ -330,6 +330,11 @@ test("the tarball contains what the export map points at", async () => {
     "formel_wasm_bg.wasm.d.ts",
     "dom.js",
     "dom.d.ts",
+    "server.js",
+    "server-core.js",
+    "server-edge.js",
+    "server.d.ts",
+    "server-edge.d.ts",
     "formel.min.js",
     "formel-auto.min.js",
   ]) {
