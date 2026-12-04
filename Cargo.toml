@@ -24,7 +24,6 @@ quick-xml = { version = "0.42", optional = true }
 harfrust = "0.16"
 read-fonts = "0.47"
 bitflags = "2"
-svg = { version = "0.18", optional = true }
 cssparser = { version = "0.38", optional = true }
 cssparser-color = { version = "0.6", optional = true }
 
@@ -46,7 +45,7 @@ required-features = ["mathml_parser", "svg"]
 [features]
 mathml_parser = ["quick-xml"]
 # SVG output of laid-out documents (`svg_renderer`)
-svg = ["dep:svg", "dep:cssparser", "dep:cssparser-color"]
+svg = ["dep:cssparser", "dep:cssparser-color"]
 
 # Size over speed: the module is what the demo downloads. `panic = "abort"` also needs no unwinding
 # tables; `strip` drops the `name` section (keep a debug build if you need symbolised panics).

@@ -13,8 +13,6 @@
 //! malformed data.
 
 use std::cell::RefCell;
-#[cfg(feature = "svg")]
-use std::fmt::Write;
 use std::sync::Arc;
 
 use harfrust::{Buffer, Direction, Feature, Script, ShapeOptions as HbOptions, ShaperFont};
@@ -411,17 +409,25 @@ impl Shaper {
     /// glyph has no outline.
     #[cfg(feature = "svg")]
     pub(crate) fn glyph_path_data(&self, glyph: u32) -> String {
-        let mut builder = PathBuilder::default();
+        let mut data = String::new();
+        self.write_glyph_path_data(glyph, &mut data);
+        data
+    }
+
+    /// [`glyph_path_data`](Self::glyph_path_data), appended to `out`.
+    #[cfg(feature = "svg")]
+    pub(crate) fn write_glyph_path_data(&self, glyph: u32, out: &mut String) {
+        let start = out.len();
+        let mut builder = PathBuilder { out };
         if let Some(outline) = self.font.outline_glyphs().get(GlyphId::new(glyph)) {
             // A glyph that cannot be drawn is left out, like a glyph without outline.
             if outline
                 .draw(&DrawOptions::new(), DrawMemory::Scratch, &mut builder)
                 .is_err()
             {
-                builder.data.clear();
+                builder.out.truncate(start);
             }
         }
-        builder.data.trim_end().to_owned()
     }
 
     fn stretch_parts(
@@ -513,36 +519,43 @@ fn alternate_substitution(
     }
 }
 
-/// Collects a glyph outline as SVG path data.
+/// Writes a glyph outline as SVG path data. Commands follow one another without a separator,
+/// which path data allows because every command starts with a letter.
 #[cfg(feature = "svg")]
-#[derive(Debug, Default)]
-struct PathBuilder {
-    data: String,
+struct PathBuilder<'a> {
+    out: &'a mut String,
 }
 
 #[cfg(feature = "svg")]
-impl PathBuilder {
-    fn push(&mut self, command: std::fmt::Arguments) {
-        let _ = write!(self.data, "{} ", command);
+impl PathBuilder<'_> {
+    fn command(&mut self, letter: char, numbers: &[f32]) {
+        use crate::svg_renderer::writer::{COORD, num};
+        self.out.push(letter);
+        for (i, &number) in numbers.iter().enumerate() {
+            if i > 0 {
+                self.out.push(' ');
+            }
+            num(self.out, number, COORD);
+        }
     }
 }
 
 #[cfg(feature = "svg")]
-impl PathSink for PathBuilder {
+impl PathSink for PathBuilder<'_> {
     fn move_to(&mut self, x: f32, y: f32) {
-        self.push(format_args!("M{} {}", x, y));
+        self.command('M', &[x, y]);
     }
     fn line_to(&mut self, x: f32, y: f32) {
-        self.push(format_args!("L{} {}", x, y));
+        self.command('L', &[x, y]);
     }
     fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
-        self.push(format_args!("Q{} {} {} {}", cx, cy, x, y));
+        self.command('Q', &[cx, cy, x, y]);
     }
     fn curve_to(&mut self, c1x: f32, c1y: f32, c2x: f32, c2y: f32, x: f32, y: f32) {
-        self.push(format_args!("C{} {} {} {} {} {}", c1x, c1y, c2x, c2y, x, y));
+        self.command('C', &[c1x, c1y, c2x, c2y, x, y]);
     }
     fn close(&mut self) {
-        self.push(format_args!("Z"));
+        self.command('Z', &[]);
     }
 }
 

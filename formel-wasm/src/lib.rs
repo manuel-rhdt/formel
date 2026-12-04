@@ -604,10 +604,8 @@ mod tests {
             .render_latex_inline("\\frac{a}{b}", true)
             .unwrap_or_else(|_| panic!("render failed"));
         let open = &block[..block.find("<title>").unwrap()];
-        assert!(
-            open.starts_with("<span class=\"formel\"><svg class=\"formel-display\" "),
-            "{block}"
-        );
+        assert!(open.starts_with("<span class=\"formel\"><svg "), "{block}");
+        assert!(open.contains(" class=\"formel-display\""), "{block}");
         assert!(!open.contains("style="), "placed by the page: {open}");
 
         // a fragment comes back as a <math> element
@@ -1504,9 +1502,9 @@ mod font_face_tests {
         r#"<math><mi mathvariant="normal">A</mi><mi mathvariant="normal">V</mi></math>"#;
 
     /// How often a glyph is drawn at `scale` (the scale of the face of 2048 units per em in a
-    /// renderer of 1000 is 1000 / 2048).
+    /// renderer of 1000 is 1000 / 2048, written with six decimals).
     fn drawn_at(svg: &str, scale: &str) -> usize {
-        svg.matches(&format!("scale({scale}, -{scale})")).count()
+        svg.matches(&format!("scale({scale} -{scale})")).count()
     }
 
     fn renderer() -> MathRenderer {
@@ -1523,7 +1521,7 @@ mod font_face_tests {
     fn a_face_is_used_for_its_ranges() {
         let mut renderer = renderer();
         let before = renderer.render_svg(A_AND_V).unwrap();
-        assert_eq!(drawn_at(&before, "0.48828125"), 0);
+        assert_eq!(drawn_at(&before, "0.488281"), 0);
 
         renderer
             .add_font_face(SECOND, Some(vec![0x41, 0x41]), None, None)
@@ -1531,7 +1529,7 @@ mod font_face_tests {
             .unwrap();
         let after = renderer.render_svg(A_AND_V).unwrap();
         assert_eq!(
-            drawn_at(&after, "0.48828125"),
+            drawn_at(&after, "0.488281"),
             1,
             "A is drawn from the added font, V is not"
         );
@@ -1548,12 +1546,12 @@ mod font_face_tests {
             .ok()
             .unwrap();
         assert_eq!(
-            drawn_at(&renderer.render_svg(A_AND_V).unwrap(), "0.48828125"),
+            drawn_at(&renderer.render_svg(A_AND_V).unwrap(), "0.488281"),
             2
         );
         // but not for the characters it lacks: E
         let e = r#"<math><mi mathvariant="normal">E</mi></math>"#;
-        assert_eq!(drawn_at(&renderer.render_svg(e).unwrap(), "0.48828125"), 0);
+        assert_eq!(drawn_at(&renderer.render_svg(e).unwrap(), "0.488281"), 0);
     }
 
     #[test]
@@ -1569,11 +1567,11 @@ mod font_face_tests {
             .unwrap();
         let svg = renderer.render_svg(A_AND_V).unwrap();
         assert_eq!(
-            drawn_at(&svg, "0.24414063"),
+            drawn_at(&svg, "0.244141"),
             1,
             "A: the face added last, at half the size"
         );
-        assert_eq!(drawn_at(&svg, "0.48828125"), 1, "V: the face added first");
+        assert_eq!(drawn_at(&svg, "0.488281"), 1, "V: the face added first");
     }
 
     #[test]

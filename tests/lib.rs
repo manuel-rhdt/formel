@@ -449,7 +449,12 @@ fn svg_fitted_to_the_box_has_no_margin() {
         let expected = format!("viewBox=\"0 0 {} {}\"", root.size.width, root.size.height);
         assert!(svg.contains(&expected), "{svg}");
         assert!(svg.contains("overflow=\"visible\""), "{svg}");
-        let width = format!("width=\"{:.3}em\"", root.size.width / upem);
+        // three decimals, without trailing zeros
+        let em = format!("{:.3}", root.size.width / upem);
+        let width = format!(
+            "width=\"{}em\"",
+            em.trim_end_matches('0').trim_end_matches('.')
+        );
         assert!(svg.contains(&width), "{svg}");
     })
 }
