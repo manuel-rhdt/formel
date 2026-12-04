@@ -134,10 +134,39 @@ For a font file that the page's code reads at run time, check that your deployme
 
 ### Workers and edge runtimes
 
-Without a file system (Cloudflare Workers, Vercel Edge, Deno), the export map gives you
-`server-edge.js`: the same functions, but `configure({ wasm, font })` needs a precompiled
-`WebAssembly.Module` (import `@manuel-rhdt/formel-wasm/formel_wasm_bg.wasm`; how that import becomes
-a module is up to the platform) and the font's bytes. This entry is tested in Node only.
+Without a file system, the export map gives you `server-edge.js` instead (the `workerd`,
+`edge-light`, `worker` and `deno` conditions): the same functions, but `configure({ wasm, font })`
+needs a precompiled `WebAssembly.Module` and the font's bytes.
+
+On Cloudflare Workers, import both as modules. `wrangler.toml` needs a rule that loads `.otf` files
+as binary data:
+
+```toml
+rules = [{ type = "Data", globs = ["**/*.otf"], fallthrough = false }]
+```
+
+```js
+// src/index.js
+import wasm from "@manuel-rhdt/formel-wasm/formel_wasm_bg.wasm";
+import font from "../fonts/stixtwo-math.otf";
+import { configure, renderLatex } from "@manuel-rhdt/formel-wasm/server";
+
+configure({ wasm, font: new Uint8Array(font), onError: "source" }); // once per isolate
+
+export default {
+  async fetch(request) {
+    const tex = new URL(request.url).searchParams.get("tex") ?? "";
+    return new Response(renderLatex(tex), { headers: { "content-type": "text/html; charset=utf-8" } });
+  },
+};
+```
+
+This was run in `workerd` through `wrangler dev` (formula in, HTML with the SVG out, and the error
+span for a bad formula); it has not been deployed. The first render in a new isolate costs more
+than later ones (about 18 ms against 0.8 ms in Node, probably warm-up), which can matter under a
+tight CPU limit, so cache the results in front of the worker. The module (about 1.5 MB) and a font
+(0.8 to 1.4 MB) count towards the platform's size limit for a worker. Vercel Edge, Next's edge
+runtime and Deno were not tried.
 
 ## Bundlers and CDN
 
