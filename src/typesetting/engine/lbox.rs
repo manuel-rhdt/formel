@@ -78,6 +78,9 @@ pub(crate) struct LBox<Id> {
     /// Padding, border and margin together: the space between the box's outer edge and its
     /// content, which `metrics` include.
     pub edges: Edges<f32>,
+    /// Whether the node has padding or a border: its corners are then those of a box, not of the
+    /// glyph inside, so there is no cut-in kerning at them.
+    pub boxed: bool,
     /// Lay out but don't paint the contents (`<mphantom>`).
     pub phantom: bool,
     /// Whether the rendered character uses TeX's top accent placement.
@@ -94,6 +97,7 @@ impl<Id: Copy> LBox<Id> {
             margin: Edges::default(),
             border: Edges::default(),
             edges: Edges::default(),
+            boxed: false,
             phantom: false,
             tex_top_accent: false,
         }
@@ -264,7 +268,11 @@ impl<Id: Copy> LBox<Id> {
 
     /// The first glyph in this box (searching the first child recursively), with the run's
     /// owner and scale.
+    /// There is none in a box with padding or a border.
     pub fn first_glyph(&self) -> Option<(MathGlyph, Id, f32)> {
+        if self.boxed {
+            return None;
+        }
         match &self.content {
             Content::Glyphs(run) => run.glyphs.first().map(|(_, g)| (*g, run.owner, run.scale)),
             Content::Boxes(children) => children.first().and_then(LBox::first_glyph),
@@ -272,7 +280,11 @@ impl<Id: Copy> LBox<Id> {
         }
     }
 
+    /// See [`first_glyph`](Self::first_glyph).
     pub fn last_glyph(&self) -> Option<(MathGlyph, Id, f32)> {
+        if self.boxed {
+            return None;
+        }
         match &self.content {
             Content::Glyphs(run) => run.glyphs.last().map(|(_, g)| (*g, run.owner, run.scale)),
             Content::Boxes(children) => children.last().and_then(LBox::last_glyph),
