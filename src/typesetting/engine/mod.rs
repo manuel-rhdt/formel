@@ -468,15 +468,16 @@ fn with_strut<Id: Copy>(content: LBox<Id>, ascent: f32, descent: f32) -> LBox<Id
 /// A script, or the next atom in a row, attaches to the margin box of its neighbour. The italic
 /// correction and the cut-in kerning of the MATH table describe the shape of a glyph (its
 /// overhang and its corners), not that of a box. So a non-zero padding, border or margin on the
-/// side where the neighbour attaches removes both there:
+/// side where the neighbour attaches changes both there:
 ///
-/// - the italic correction is zeroed in the metrics of the box (see `edged` below), so that
-///   neither a script nor the following atom of a row is offset by it, and the edge alone sets
-///   the distance;
+/// - the italic correction becomes part of the content: the box is that much wider, so that the
+///   edge goes after the glyph's overhang instead of through it, and the box passes on no
+///   correction of its own (as for the last glyph of a formula). The neighbour is then placed
+///   by the box alone, and a small edge is a small adjustment of where it would have been;
 /// - `LBox::first_glyph` and `LBox::last_glyph` find no glyph behind an edge, so there is no
 ///   kerning against it.
 ///
-/// This is deliberately discontinuous: any non-zero edge, however small, removes both. It mirrors
+/// The kerning is lost abruptly: any non-zero edge, however small, removes it. This mirrors
 /// browsers, which stop kerning two glyphs across an inline box boundary that has a non-zero
 /// margin, padding or border there (checked in Chromium; far-side, vertical and enclosing edges
 /// leave kerning alone). An edge on the far side, above or below, or around both glyphs changes
@@ -484,7 +485,7 @@ fn with_strut<Id: Copy>(content: LBox<Id>, ascent: f32, descent: f32) -> LBox<Id
 ///
 /// Each of padding, border and margin is tested on its own, so a border that a negative margin
 /// cancels still counts. The glyph's ink may still reach past the box: the ink extent is
-/// widened by the overhang on the side without an edge.
+/// widened by any overhang on a side without an edge.
 fn inflate<Id: Copy>(
     content: LBox<Id>,
     style: &MathComputedStyle,
@@ -504,13 +505,20 @@ fn inflate<Id: Copy>(
     let inner_metrics = content.metrics;
     let mut inner = content;
     inner.origin.x += edges.left;
-    let advance = inner_metrics.advance + edges.horizontal();
-    let horizontal_edges = edges.left != 0.0 || edges.right != 0.0;
     // Each component on its own: a border and a negative margin can cancel in `edges`.
     let edged = (
         style.padding.left != 0.0 || style.border.left != 0.0 || margin.left != 0.0,
         style.padding.right != 0.0 || style.border.right != 0.0 || margin.right != 0.0,
     );
+    // With an edge on the right the italic correction is part of the content, like at the end
+    // of a formula: the edge goes after the glyph's overhang instead of through it.
+    let packed = if edged.1 {
+        inner_metrics.italic_correction
+    } else {
+        0.0
+    };
+    let advance = inner_metrics.advance + packed + edges.horizontal();
+    let horizontal_edges = edges.left != 0.0 || edges.right != 0.0;
     let mut outer = LBox::boxes(vec![inner]);
     // The ink covers the box and any glyph overhang past it: an italic letter's slant can reach
     // beyond its advance, and that does not stop at an edge that sits only on the other side.

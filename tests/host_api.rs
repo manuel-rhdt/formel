@@ -238,16 +238,18 @@ fn padding_and_border_inflate_the_box() {
     doc.run(row);
 
     let extra = 3.0 + 4.0 + 1.0 + 2.0;
-    // Without padding, `b` follows `a`'s italic correction. An edge on the right replaces it:
-    // the next atom attaches to the margin box.
+    // Without padding, `b` follows `a`'s italic correction. With an edge on the right the
+    // correction is part of `a`'s content, so the edge goes after the overhang and `b` is where
+    // it was, moved by the edge alone.
     let italic_correction = plain_b_x - plain_a.size.width;
+    assert!(italic_correction > 0.0);
+    assert_close(doc.layout(row).size.width, plain_row_width + extra);
     assert_close(
-        doc.layout(row).size.width,
-        plain_row_width + extra - italic_correction,
+        doc.layout(a).size.width,
+        plain_a.size.width + extra + italic_correction,
     );
-    assert_close(doc.layout(a).size.width, plain_a.size.width + extra);
     assert_close(doc.layout(a).size.height, plain_a.size.height + 3.0);
-    assert_close(doc.layout(b).location.x, plain_a.size.width + extra);
+    assert_close(doc.layout(b).location.x, plain_b_x + extra);
     // the glyphs sit inside the padding and border
     match &doc.layout(a).fragments[0] {
         Fragment::Glyphs { origin, .. } => assert_close(origin.x, 3.0 + 1.0),
@@ -257,11 +259,8 @@ fn padding_and_border_inflate_the_box() {
     // margins move the box and its siblings, and are not part of the border box
     doc.style_mut(b).margin.left = 5.0;
     doc.run(row);
-    assert_close(doc.layout(b).location.x, plain_a.size.width + extra + 5.0);
-    assert_close(
-        doc.layout(row).size.width,
-        plain_row_width + extra - italic_correction + 5.0,
-    );
+    assert_close(doc.layout(b).location.x, plain_b_x + extra + 5.0);
+    assert_close(doc.layout(row).size.width, plain_row_width + extra + 5.0);
 }
 
 #[test]
@@ -1941,6 +1940,16 @@ fn box_around(doc: &mut Doc, node: Id) {
     style.margin = BOX;
 }
 
+/// The italic correction that `<mi>text</mi>` ends with: with an edge on its right it is part
+/// of the box.
+fn italic_correction_of(text: &str) -> f32 {
+    let mut doc = Doc::new();
+    let token = doc.tok(Mi, text);
+    let root = doc.el(Math, &[token]);
+    let root_width = doc.run(root).size.width;
+    root_width - doc.layout(token).size.width
+}
+
 /// A container with its own layout algorithm inflates by padding + border and moves its children
 /// inside; the margin shifts the box in its parent but is not part of its size.
 fn check_container(build: &dyn Fn(&mut Doc) -> (Id, Vec<Id>), name: &str) {
@@ -1954,11 +1963,13 @@ fn check_container(build: &dyn Fn(&mut Doc) -> (Id, Vec<Id>), name: &str) {
         .map(|&c| doc.absolute_rect(root, c))
         .collect();
     let plain_origin = doc.absolute_rect(root, node);
+    // what the container ends with (the root packs it into the formula's width)
+    let correction = doc.layout(root).size.width - plain.size.width;
 
     box_around(&mut doc, node);
     doc.run(root);
     let inflated = doc.layout(node).clone();
-    let inner = BOX.horizontal() * 2.0;
+    let inner = BOX.horizontal() * 2.0 + correction;
     let inner_v = BOX.vertical() * 2.0;
     assert_close(inflated.size.width, plain.size.width + inner);
     assert_close(inflated.size.height, plain.size.height + inner_v);
@@ -2050,9 +2061,10 @@ fn box_model_on_children_of_layout_containers() {
     doc.run(root);
     let n_rect = doc.absolute_rect(root, n);
     let frac_rect = doc.absolute_rect(root, frac);
+    // the numerator's italic correction is inside its box, before the edge
     assert_close(
         doc.layout(n).size.width,
-        plain_n.size.width + BOX.horizontal() * 2.0,
+        plain_n.size.width + BOX.horizontal() * 2.0 + italic_correction_of("a"),
     );
     // the fraction is at least as wide as the numerator's margin box
     assert!(doc.layout(frac).size.width >= doc.layout(n).size.width + BOX.horizontal() - 1e-3);
@@ -2110,7 +2122,7 @@ fn box_model_on_children_of_layout_containers() {
     doc.run(root);
     assert_close(
         doc.layout(e).size.width,
-        plain.size.width + BOX.horizontal() * 3.0,
+        plain.size.width + BOX.horizontal() * 3.0 + italic_correction_of("a"),
     );
     let (er, ar) = (doc.absolute_rect(root, e), doc.absolute_rect(root, a));
     assert!(ar.origin.x >= er.origin.x && ar.right() <= er.right());
@@ -2158,8 +2170,10 @@ fn a_border_cancelled_by_a_negative_margin_is_still_reported() {
     doc.style_mut(a).margin = Edges::uniform(-2.0);
     let row = doc.run(root);
     assert_eq!(doc.layout(a).border, Edges::uniform(2.0));
-    assert_close(doc.layout(a).size.width, plain.size.width + 4.0);
-    // the italic correction at the end of the formula is replaced by the edge
-    assert_close(row.size.width, plain.size.width);
+    // the italic correction is inside the box, before the edge
+    assert_close(doc.layout(a).size.width, plain_root.size.width + 4.0);
+    // the italic correction at the end of the formula is inside the box, whose margin cancels
+    // against the border
+    assert_close(row.size.width, plain_root.size.width);
     assert_close(doc.layout(a).location.x, -2.0);
 }

@@ -357,8 +357,8 @@ fn a_stretched_variant_has_the_italic_correction_of_the_variant() {
 
 /// Like a browser, which does not kern two glyphs across the boundary of an inline box with
 /// padding, border or margin there, formel does not apply the font's cut-in kerning (which
-/// describes the corners of glyphs) to a side with one of these edges. Nor is the italic
-/// correction added there: the script attaches to the margin box. Edges at the far side and above or below leave the
+/// describes the corners of glyphs) to a side with one of these edges. The italic correction
+/// goes inside the box, before the edge, and the script attaches to the margin box. Edges at the far side and above or below leave the
 /// kerning alone.
 #[test]
 fn an_edge_on_the_side_of_a_script_removes_kerning_but_other_edges_do_not() {
@@ -376,8 +376,8 @@ fn an_edge_on_the_side_of_a_script_removes_kerning_but_other_edges_do_not() {
     };
     // T: advance 610, italic correction 65, kern 30
     assert_eq!(gap("msup", "T", "", ""), 705.0);
-    // an edge to the right of the glyph: neither kern nor correction, the script attaches to
-    // the margin box
+    // an edge to the right of the glyph: no kern; the correction is inside the box, before the
+    // edge, so a small edge is a small adjustment
     for edge in [
         "padding-right: 10px",
         "margin-right: 10px",
@@ -391,7 +391,7 @@ fn an_edge_on_the_side_of_a_script_removes_kerning_but_other_edges_do_not() {
             .trim_end_matches("px")
             .parse()
             .unwrap();
-        assert_eq!(gap("msup", "T", edge, ""), 610.0 + size, "{edge}");
+        assert_eq!(gap("msup", "T", edge, ""), 610.0 + 65.0 + size, "{edge}");
     }
     // other edges leave the kern; edges to the left shift the glyph and so the gap
     assert_eq!(gap("msup", "T", "padding-left: 10px", ""), 715.0);
