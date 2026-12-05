@@ -448,10 +448,11 @@ fn an_edge_on_the_side_of_a_script_removes_kerning_but_other_edges_do_not() {
 }
 
 /// The italic correction of a large operator is the offset between its scripts, not an overhang
-/// past its advance, so an edge on the right does not absorb it into the box: the scripts and
-/// limits move by the edge alone, and stay one correction apart.
+/// past its advance. An edge on the right does not enclose it (there is no overhang) but drops it
+/// like any other: scripts and limits are no longer offset from one another and attach to the
+/// margin box.
 #[test]
-fn an_edge_on_a_large_operator_only_shifts_its_scripts() {
+fn an_edge_on_a_large_operator_removes_the_offset_of_its_scripts() {
     let positions = |element: &str, style: &str, scripts: usize| {
         let scripts = A.repeat(scripts);
         let laid = lay_out(&format!(
@@ -462,11 +463,18 @@ fn an_edge_on_a_large_operator_only_shifts_its_scripts() {
         let xs: Vec<f32> = (1..=scripts_count(element))
             .map(|i| laid.x(&[0, i]) - base)
             .collect();
-        (glyph, laid.widths[&vec![0, 0]], xs)
+        (glyph, xs)
     };
     fn scripts_count(element: &str) -> usize {
         if element == "msubsup" { 2 } else { 1 }
     }
+    let (glyph, plain) = positions("msubsup", "", 2);
+    let correction = glyph.italic_correction as f32;
+    assert_eq!(plain[1] - plain[0], correction);
+    // plain limits are offset from one another by the correction
+    let (_, under) = positions("munder", "", 1);
+    let (_, over) = positions("mover", "", 1);
+    assert_eq!(over[0] - under[0], correction);
     for edge in [
         "padding-right",
         "margin-right",
@@ -474,20 +482,17 @@ fn an_edge_on_a_large_operator_only_shifts_its_scripts() {
     ] {
         for size in [1.0f32, 10.0] {
             let style = format!("{edge}: {size}px");
-            let (glyph, _, plain) = positions("msubsup", "", 2);
-            let (_, _, edged) = positions("msubsup", &style, 2);
-            let correction = glyph.italic_correction as f32;
-            // still one correction apart, both moved by the edge
-            assert_eq!(edged[1] - edged[0], correction, "{style}");
-            assert_eq!(edged[0], plain[0] + size, "{style}");
+            // both scripts at the margin box of the operator
+            let (_, edged) = positions("msubsup", &style, 2);
+            assert_eq!(edged[0], edged[1], "{style}");
             assert_eq!(edged[1], plain[1] + size, "{style}");
-            // limits are centred on the wider box: half the edge, and the slant offset stays
-            let (_, _, under) = positions("munder", "", 1);
-            let (_, _, over) = positions("mover", "", 1);
-            let (_, _, under_edged) = positions("munder", &style, 1);
-            let (_, _, over_edged) = positions("mover", &style, 1);
-            assert_eq!(under_edged[0], under[0] + size / 2.0, "{style}");
-            assert_eq!(over_edged[0], over[0] + size / 2.0, "{style}");
+            // limits no longer offset from one another: both centred on the same box
+            let (_, under) = positions("munder", &style, 1);
+            let (_, over) = positions("mover", &style, 1);
+            assert_eq!(under[0], over[0], "{style}");
         }
     }
+    // a left edge keeps the offset
+    let (_, left) = positions("msubsup", "padding-left: 10px", 2);
+    assert_eq!(left[1] - left[0], correction);
 }

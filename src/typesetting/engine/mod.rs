@@ -180,8 +180,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             Some((ascent, descent)) => with_strut(content, ascent, descent),
             None => content,
         };
-        // The correction of a large operator is not an overhang to clear but the offset between
-        // its scripts, so it stays what it is, see `inflate`.
+        // The correction of a large operator is not an overhang to enclose, see `inflate`.
         let largeop = self
             .embellished_properties(node, ctx.form)
             .is_some_and(|p| p.largeop);
@@ -482,10 +481,11 @@ fn with_strut<Id: Copy>(content: LBox<Id>, ascent: f32, descent: f32) -> LBox<Id
 /// - `LBox::first_glyph` and `LBox::last_glyph` find no glyph behind an edge, so there is no
 ///   kerning against it.
 ///
-/// A large operator is the exception: its italic correction is the offset between its scripts
-/// (the subscript sits one correction left of the superscript, and limits are shifted by half of
-/// it), not an overhang past its advance. It is left alone, so the edge just adds to the
-/// positions of the scripts.
+/// For a large operator the italic correction is the offset between its scripts (the subscript
+/// sits one correction left of the superscript, and limits are shifted by half of it each way),
+/// not an overhang past its advance. There is nothing to enclose, so it is not added to the
+/// content, but it is dropped like any other: with an edge on the right the scripts and the
+/// limits are no longer offset from one another, and sit at the margin box.
 ///
 /// The kerning is lost abruptly: any non-zero edge, however small, removes it. This mirrors
 /// browsers, which stop kerning two glyphs across an inline box boundary that has a non-zero
@@ -551,7 +551,7 @@ fn inflate<Id: Copy>(
         ink_left,
         ink_width: ink_right - ink_left,
         // See the discussion of edges above.
-        italic_correction: if edged.1 && pack_correction {
+        italic_correction: if edged.1 {
             0.0
         } else {
             inner_metrics.italic_correction
