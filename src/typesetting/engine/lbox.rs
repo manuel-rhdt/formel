@@ -78,10 +78,11 @@ pub(crate) struct LBox<Id> {
     /// Padding, border and margin together: the space between the box's outer edge and its
     /// content, which `metrics` include.
     pub edges: Edges<f32>,
-    /// Whether the node has a visible border (a used width above 0): the frame's corners are then
-    /// those of a box, not of the glyph inside, so there is no cut-in kerning at them. Padding
-    /// and margin are invisible and only add to the placement.
-    pub boxed: bool,
+    /// Whether any of padding, border and margin is non-zero on the left and on the right.
+    /// Like a browser, which does not kern a pair of glyphs across an inline box boundary that
+    /// has such an edge, there is no cut-in kerning at a side with an edge: the corners there
+    /// are those of a box. Edges at the far side and above or below leave it alone.
+    pub edged: (bool, bool),
     /// Lay out but don't paint the contents (`<mphantom>`).
     pub phantom: bool,
     /// Whether the rendered character uses TeX's top accent placement.
@@ -98,7 +99,7 @@ impl<Id: Copy> LBox<Id> {
             margin: Edges::default(),
             border: Edges::default(),
             edges: Edges::default(),
-            boxed: false,
+            edged: (false, false),
             phantom: false,
             tex_top_accent: false,
         }
@@ -269,9 +270,9 @@ impl<Id: Copy> LBox<Id> {
 
     /// The first glyph in this box (searching the first child recursively), with the run's
     /// owner and scale.
-    /// There is none in a box with a border.
+    /// There is none behind an edge on the left, in this box or one on the way to the glyph.
     pub fn first_glyph(&self) -> Option<(MathGlyph, Id, f32)> {
-        if self.boxed {
+        if self.edged.0 {
             return None;
         }
         match &self.content {
@@ -283,7 +284,7 @@ impl<Id: Copy> LBox<Id> {
 
     /// See [`first_glyph`](Self::first_glyph).
     pub fn last_glyph(&self) -> Option<(MathGlyph, Id, f32)> {
-        if self.boxed {
+        if self.edged.1 {
             return None;
         }
         match &self.content {

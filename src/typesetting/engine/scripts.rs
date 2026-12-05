@@ -306,9 +306,9 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         else {
             return 0.0;
         };
-        // The heights are those of the glyphs' boxes: a margin shifts the scripts but does not
-        // move the glyph corners that the font kerns. (A box with padding or a border has no
-        // corners to kern, see `LBox::first_glyph`.)
+        // The heights are those of the glyphs' boxes: padding, border and margin above and below
+        // shift the scripts but do not move the glyph corners that the font kerns. (An edge at
+        // the side of the corner removes the kerning, see `LBox::first_glyph`.)
         let (nucleus_ascent, nucleus_descent) = (
             nucleus.metrics.ascent - nucleus.edges.top,
             nucleus.metrics.descent - nucleus.edges.bottom,

@@ -511,6 +511,9 @@ fn inflate<Id: Copy>(
     outer.margin = margin;
     outer.border = style.border;
     outer.edges = edges;
-    outer.boxed = !style.border.is_zero();
+    outer.edged = (
+        style.padding.left != 0.0 || style.border.left != 0.0 || margin.left != 0.0,
+        style.padding.right != 0.0 || style.border.right != 0.0 || margin.right != 0.0,
+    );
     outer
 }
