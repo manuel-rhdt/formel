@@ -354,3 +354,48 @@ fn a_stretched_variant_has_the_italic_correction_of_the_variant() {
     let gap = laid.x(&[0, 0, 1]) - laid.x(&operator);
     assert_eq!(gap, laid.width(&operator) - 540.0);
 }
+
+/// Padding or a border between the base and its script ends the base's italic correction and its
+/// cut-in kerning: the glyph's corner is no longer where the script is. Edges on the far side
+/// leave both alone.
+#[test]
+fn an_edge_next_to_the_script_replaces_italic_correction_and_kerning() {
+    let gap_and_width = |element: &str, base: &str, style: &str| {
+        let laid = lay_out(&format!(
+            "<math><{element}><mi style=\"{style}\">{base}</mi>{A}</{element}></math>"
+        ));
+        (laid.x(&[0, 1]) - laid.x(&[0, 0]), laid.widths[&vec![0, 0]])
+    };
+    // T: advance 610, correction 65, kern 30
+    assert_eq!(gap_and_width("msup", "T", ""), (705.0, 610.0));
+    assert_eq!(
+        gap_and_width("msup", "T", "padding-left: 10px"),
+        (715.0, 620.0)
+    );
+    assert_eq!(
+        gap_and_width("msup", "T", "padding-top: 100px"),
+        (705.0, 610.0)
+    );
+    for edge in [
+        "padding-right: 10px",
+        "border-right: 10px solid",
+        "margin-right: 10px",
+    ] {
+        let (gap, width) = gap_and_width("msup", "T", edge);
+        // margins are outside the border box
+        let margin = if edge.starts_with("margin") {
+            10.0
+        } else {
+            0.0
+        };
+        assert_eq!(gap, width + margin, "{edge}: the script follows the box");
+    }
+    // upright A is kerned by -66 under the script; with a right border the script would
+    // otherwise sit inside the border
+    assert_eq!(gap_and_width("msup", "A", "").0, 652.0);
+    let (gap, width) = gap_and_width("msup", "A", "border-right: 40px solid");
+    assert_eq!((gap, width), (758.0, 758.0));
+    // the same for the kern at the bottom right
+    let (gap, width) = gap_and_width("msub", "T", "padding-right: 40px");
+    assert_eq!(gap, width);
+}

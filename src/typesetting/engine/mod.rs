@@ -482,20 +482,25 @@ fn inflate<Id: Copy>(
     let advance = inner_metrics.advance + edges.horizontal();
     let horizontal_edges = edges.left != 0.0 || edges.right != 0.0;
     let mut outer = LBox::boxes(vec![inner]);
+    // The ink covers the box and any glyph overhang past it: an italic letter's slant can reach
+    // beyond its advance, and that does not stop at an edge that sits only on the other side.
+    let (ink_left, ink_right) = if horizontal_edges {
+        (
+            (inner_metrics.ink_left + edges.left).min(0.0),
+            (inner_metrics.ink_left + inner_metrics.ink_width + edges.left).max(advance),
+        )
+    } else {
+        (
+            inner_metrics.ink_left,
+            inner_metrics.ink_left + inner_metrics.ink_width,
+        )
+    };
     outer.metrics = Metrics {
         advance,
         ascent: inner_metrics.ascent + edges.top,
         descent: inner_metrics.descent + edges.bottom,
-        ink_left: if horizontal_edges {
-            0.0
-        } else {
-            inner_metrics.ink_left
-        },
-        ink_width: if horizontal_edges {
-            advance
-        } else {
-            inner_metrics.ink_width
-        },
+        ink_left,
+        ink_width: ink_right - ink_left,
         italic_correction: if edges.right == 0.0 {
             inner_metrics.italic_correction
         } else {
@@ -505,5 +510,6 @@ fn inflate<Id: Copy>(
     };
     outer.margin = margin;
     outer.border = style.border;
+    outer.edges = edges;
     outer
 }

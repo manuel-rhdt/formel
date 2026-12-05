@@ -75,6 +75,8 @@ pub(crate) struct LBox<Id> {
     pub margin: Edges<f32>,
     /// The node's border widths.
     pub border: Edges<f32>,
+    /// Padding, border and margin together: space between the box's edge and its content.
+    pub edges: Edges<f32>,
     /// Lay out but don't paint the contents (`<mphantom>`).
     pub phantom: bool,
     /// Whether the rendered character uses TeX's top accent placement.
@@ -90,6 +92,7 @@ impl<Id: Copy> LBox<Id> {
             node: None,
             margin: Edges::default(),
             border: Edges::default(),
+            edges: Edges::default(),
             phantom: false,
             tex_top_accent: false,
         }
@@ -259,8 +262,12 @@ impl<Id: Copy> LBox<Id> {
     }
 
     /// The first glyph in this box (searching the first child recursively), with the run's
-    /// owner and scale.
+    /// owner and scale. There is none if padding, border or margin separates it from the left
+    /// edge: its corners are not at the box's edge, so cut-in kerning does not apply.
     pub fn first_glyph(&self) -> Option<(MathGlyph, Id, f32)> {
+        if self.edges.left != 0.0 {
+            return None;
+        }
         match &self.content {
             Content::Glyphs(run) => run.glyphs.first().map(|(_, g)| (*g, run.owner, run.scale)),
             Content::Boxes(children) => children.first().and_then(LBox::first_glyph),
@@ -268,7 +275,11 @@ impl<Id: Copy> LBox<Id> {
         }
     }
 
+    /// The last glyph in this box; see [`first_glyph`](Self::first_glyph).
     pub fn last_glyph(&self) -> Option<(MathGlyph, Id, f32)> {
+        if self.edges.right != 0.0 {
+            return None;
+        }
         match &self.content {
             Content::Glyphs(run) => run.glyphs.last().map(|(_, g)| (*g, run.owner, run.scale)),
             Content::Boxes(children) => children.last().and_then(LBox::last_glyph),

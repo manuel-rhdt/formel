@@ -2115,3 +2115,31 @@ fn box_model_on_children_of_layout_containers() {
     assert!(ar.origin.x >= er.origin.x && ar.right() <= er.right());
     assert!(ar.origin.y >= er.origin.y && ar.bottom() <= er.bottom());
 }
+
+/// Edges on one side do not hide the overhang of an italic glyph on the other: the ink extent
+/// still covers it, shifted by the edge.
+#[test]
+fn ink_extent_keeps_the_overhang_next_to_edges() {
+    let mut doc = Doc::new();
+    let f = doc.tok(Mi, "\u{1D453}");
+    let root = doc.el(Math, &[f]);
+    doc.run(root);
+    let plain = doc.layout(f).clone();
+    let overhang = plain.ink_left + plain.ink_width - plain.size.width;
+    assert!(overhang > 0.5, "the italic f leans over its advance");
+
+    doc.style_mut(f).padding.left = 5.0;
+    doc.run(root);
+    let padded = doc.layout(f).clone();
+    assert_close(padded.ink_left, 0.0);
+    assert_close(
+        padded.ink_left + padded.ink_width,
+        plain.ink_left + plain.ink_width + 5.0,
+    );
+
+    // a right edge wider than the overhang contains it
+    doc.style_mut(f).padding.right = overhang + 1.0;
+    doc.run(root);
+    let both = doc.layout(f).clone();
+    assert_close(both.ink_width, both.size.width);
+}
