@@ -180,7 +180,12 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             Some((ascent, descent)) => with_strut(content, ascent, descent),
             None => content,
         };
-        let mut node_box = inflate(content, &style, include_margin);
+        // The correction of a large operator is not an overhang to clear but the offset between
+        // its scripts, so it stays what it is, see `inflate`.
+        let largeop = self
+            .embellished_properties(node, ctx.form)
+            .is_some_and(|p| p.largeop);
+        let mut node_box = inflate(content, &style, include_margin, !largeop);
         node_box.node = Some(node);
         node_box.phantom |= element == MathElement::Mphantom;
         node_box
@@ -477,6 +482,11 @@ fn with_strut<Id: Copy>(content: LBox<Id>, ascent: f32, descent: f32) -> LBox<Id
 /// - `LBox::first_glyph` and `LBox::last_glyph` find no glyph behind an edge, so there is no
 ///   kerning against it.
 ///
+/// A large operator is the exception: its italic correction is the offset between its scripts
+/// (the subscript sits one correction left of the superscript, and limits are shifted by half of
+/// it), not an overhang past its advance. It is left alone, so the edge just adds to the
+/// positions of the scripts.
+///
 /// The kerning is lost abruptly: any non-zero edge, however small, removes it. This mirrors
 /// browsers, which stop kerning two glyphs across an inline box boundary that has a non-zero
 /// margin, padding or border there (checked in Chromium; far-side, vertical and enclosing edges
@@ -490,6 +500,7 @@ fn inflate<Id: Copy>(
     content: LBox<Id>,
     style: &MathComputedStyle,
     include_margin: bool,
+    pack_correction: bool,
 ) -> LBox<Id> {
     let margin = if include_margin {
         style.margin
@@ -512,7 +523,7 @@ fn inflate<Id: Copy>(
     );
     // With an edge on the right the italic correction is part of the content, like at the end
     // of a formula: the edge goes after the glyph's overhang instead of through it.
-    let packed = if edged.1 {
+    let packed = if edged.1 && pack_correction {
         inner_metrics.italic_correction
     } else {
         0.0
@@ -540,7 +551,7 @@ fn inflate<Id: Copy>(
         ink_left,
         ink_width: ink_right - ink_left,
         // See the discussion of edges above.
-        italic_correction: if edged.1 {
+        italic_correction: if edged.1 && pack_correction {
             0.0
         } else {
             inner_metrics.italic_correction

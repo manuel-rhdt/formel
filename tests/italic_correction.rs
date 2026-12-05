@@ -446,3 +446,48 @@ fn an_edge_on_the_side_of_a_script_removes_kerning_but_other_edges_do_not() {
         kern_inside("")
     );
 }
+
+/// The italic correction of a large operator is the offset between its scripts, not an overhang
+/// past its advance, so an edge on the right does not absorb it into the box: the scripts and
+/// limits move by the edge alone, and stay one correction apart.
+#[test]
+fn an_edge_on_a_large_operator_only_shifts_its_scripts() {
+    let positions = |element: &str, style: &str, scripts: usize| {
+        let scripts = A.repeat(scripts);
+        let laid = lay_out(&format!(
+            "<math display=\"block\"><{element}><mo style=\"{style}\">\u{222B}</mo>{scripts}</{element}></math>"
+        ));
+        let base = laid.x(&[0, 0]);
+        let glyph = laid.glyph(&[0, 0]);
+        let xs: Vec<f32> = (1..=scripts_count(element))
+            .map(|i| laid.x(&[0, i]) - base)
+            .collect();
+        (glyph, laid.widths[&vec![0, 0]], xs)
+    };
+    fn scripts_count(element: &str) -> usize {
+        if element == "msubsup" { 2 } else { 1 }
+    }
+    for edge in [
+        "padding-right",
+        "margin-right",
+        "border-right: solid; border-right-width",
+    ] {
+        for size in [1.0f32, 10.0] {
+            let style = format!("{edge}: {size}px");
+            let (glyph, _, plain) = positions("msubsup", "", 2);
+            let (_, _, edged) = positions("msubsup", &style, 2);
+            let correction = glyph.italic_correction as f32;
+            // still one correction apart, both moved by the edge
+            assert_eq!(edged[1] - edged[0], correction, "{style}");
+            assert_eq!(edged[0], plain[0] + size, "{style}");
+            assert_eq!(edged[1], plain[1] + size, "{style}");
+            // limits are centred on the wider box: half the edge, and the slant offset stays
+            let (_, _, under) = positions("munder", "", 1);
+            let (_, _, over) = positions("mover", "", 1);
+            let (_, _, under_edged) = positions("munder", &style, 1);
+            let (_, _, over_edged) = positions("mover", &style, 1);
+            assert_eq!(under_edged[0], under[0] + size / 2.0, "{style}");
+            assert_eq!(over_edged[0], over[0] + size / 2.0, "{style}");
+        }
+    }
+}
