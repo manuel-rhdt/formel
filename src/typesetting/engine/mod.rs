@@ -473,7 +473,9 @@ fn inflate<Id: Copy>(
         Edges::default()
     };
     let edges = style.padding + style.border + margin;
-    if edges.is_zero() {
+    // Not `edges.is_zero()`: a border and a negative margin can cancel, and the node still has
+    // a border to report and to kern around.
+    if edges.is_zero() && style.border.is_zero() && style.padding.is_zero() && margin.is_zero() {
         return content;
     }
     let inner_metrics = content.metrics;
@@ -509,6 +511,6 @@ fn inflate<Id: Copy>(
     outer.margin = margin;
     outer.border = style.border;
     outer.edges = edges;
-    outer.boxed = !(style.padding + style.border).is_zero();
+    outer.boxed = !style.border.is_zero();
     outer
 }

@@ -2143,3 +2143,21 @@ fn ink_extent_keeps_the_overhang_next_to_edges() {
     let both = doc.layout(f).clone();
     assert_close(both.ink_width, both.size.width);
 }
+
+/// A border that a negative margin cancels out is still a border: it is reported, and the box
+/// takes up no more room than without either.
+#[test]
+fn a_border_cancelled_by_a_negative_margin_is_still_reported() {
+    let mut doc = Doc::new();
+    let a = doc.tok(Mi, "a");
+    let root = doc.el(Math, &[a]);
+    let plain_root = doc.run(root);
+    let plain = doc.layout(a).clone();
+    doc.style_mut(a).border = Edges::uniform(2.0);
+    doc.style_mut(a).margin = Edges::uniform(-2.0);
+    let row = doc.run(root);
+    assert_eq!(doc.layout(a).border, Edges::uniform(2.0));
+    assert_close(doc.layout(a).size.width, plain.size.width + 4.0);
+    assert_close(row.size.width, plain_root.size.width);
+    assert_close(doc.layout(a).location.x, -2.0);
+}

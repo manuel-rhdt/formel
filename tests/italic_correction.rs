@@ -355,12 +355,12 @@ fn a_stretched_variant_has_the_italic_correction_of_the_variant() {
     assert_eq!(gap, laid.width(&operator) - 540.0);
 }
 
-/// Edges add to the default placement of a script as small adjustments, with one exception: a
-/// node with padding or a border is box-shaped, so the font's cut-in kerning, which describes the
-/// corners of a glyph, does not apply to it. The italic correction stays, and margins, which are
-/// outside the box, leave the kerning alone.
+/// Padding and margins add to the default placement of a script as small adjustments: the italic
+/// correction and the cut-in kerning stay and the edge is added, with no jump when it appears. A
+/// visible border makes the node a box, whose corners are not those of the glyph, so the font's
+/// kerning, which describes the glyph's corners, does not apply to it.
 #[test]
-fn padding_and_borders_make_a_base_box_shaped_but_margins_do_not() {
+fn padding_and_margins_adjust_but_a_border_makes_the_base_box_shaped() {
     let gap = |element: &str, base: &str, style: &str, script_style: &str| {
         let variant = if base == "A" || element == "msub" {
             "normal"
@@ -375,34 +375,53 @@ fn padding_and_borders_make_a_base_box_shaped_but_margins_do_not() {
     };
     // T: advance 610, italic correction 65, kern 30
     assert_eq!(gap("msup", "T", "", "").0, 705.0);
-    // margins nudge: correction and kern stay
-    for size in [1.0, 10.0] {
-        let style = format!("margin-right: {size}px");
-        assert_eq!(gap("msup", "T", &style, "").0, 705.0 + size, "{style}");
+    for edge in ["margin-right", "padding-right"] {
+        for size in [1.0, 10.0] {
+            let style = format!("{edge}: {size}px");
+            assert_eq!(gap("msup", "T", &style, "").0, 705.0 + size, "{style}");
+        }
     }
-    // padding and borders, on any side: no kern, but the correction and the edge itself
+    // edges elsewhere move nothing between base and script, and the glyph moves with padding-left
+    assert_eq!(gap("msup", "T", "padding-left: 10px", "").0, 715.0);
+    assert_eq!(gap("msup", "T", "padding-top: 100px", "").0, 705.0);
+    assert_eq!(gap("msup", "T", "margin-top: 100px", "").0, 705.0);
+    // an upright A is kerned by -66 under a superscript; padding and margins keep that and add to it
+    assert_eq!(gap("msup", "A", "", "").0, 652.0);
+    assert_eq!(gap("msup", "A", "padding-right: 1px", "").0, 653.0);
+    assert_eq!(gap("msup", "A", "margin-right: -10px", "").0, 642.0);
+    // a border, on any side, makes the base box-shaped: no kern, but the italic correction
     for style in [
-        "padding-right: 10px",
-        "padding-left: 10px",
-        "padding-top: 10px",
-        "border-bottom: solid 10px",
+        "border-right: solid 10px",
+        "border-top: solid 1px",
+        "border-left: solid 1px",
     ] {
         let (gap, width) = gap("msup", "T", style, "");
         assert_eq!(gap, width + 65.0, "{style}");
     }
-    // an upright A is kerned by -66 under a superscript; boxed, it is not
-    assert_eq!(gap("msup", "A", "", "").0, 652.0);
-    assert_eq!(gap("msup", "A", "margin-right: -10px", "").0, 642.0);
     assert_eq!(
         gap("msup", "A", "border-right: solid 40px", ""),
         (758.0, 758.0)
     );
-    assert_eq!(gap("msup", "A", "padding-right: 1px", ""), (719.0, 719.0));
+    // border-style none is no border
+    assert_eq!(gap("msup", "A", "border-right: none 40px", "").0, 652.0);
     // the kern at the bottom right goes the same way
     assert_eq!(gap("msub", "T", "", "").0, 643.0);
-    assert_eq!(gap("msub", "T", "margin-right: 5px", "").0, 648.0);
-    assert_eq!(gap("msub", "T", "padding-right: 40px", ""), (643.0, 643.0));
-    // a script with padding or a border is box-shaped as well: the base's kern of -66 under A
-    // is gone, so the script sits at the base's advance
-    assert_eq!(gap("msup", "A", "", "padding-left: 5px").0, 718.0);
+    assert_eq!(gap("msub", "T", "padding-right: 40px", "").0, 683.0);
+    assert_eq!(
+        gap("msub", "T", "border-right: solid 40px", ""),
+        (643.0, 643.0)
+    );
+    // a script with a border is box-shaped as well: the base's kern of -66 under A is gone
+    assert_eq!(gap("msup", "A", "", "border-left: solid 5px").0, 718.0);
+    // the border-and-negative-margin trick keeps the content where it was, only the kern is lost
+    assert_eq!(
+        gap(
+            "msup",
+            "A",
+            "border-right: solid 1px; margin-right: -1px",
+            ""
+        )
+        .0,
+        718.0
+    );
 }

@@ -1205,11 +1205,11 @@ As in CSS, a border without a line style has no width. The SVG renderer paints `
 `border-style` too: `solid` as mitred sides, `dashed` and `dotted` as strokes, and `double`, `groove`,
 `ridge`, `inset` and `outset` as solid. Border radii, logical properties and `calc()` are not supported.
 
-Edges are meant for small adjustments of the default placement, so they add to it: a margin or
-padding next to a script is added to the italic correction. The exception is the font's corner
-kerning (OpenType MATH cut-ins), which describes the shape of a glyph: an element with padding or a
-border is box-shaped and gets none, and neither does a script with padding or a border. Margins sit
-outside the box and leave kerning alone.
+Padding and margin are meant for small adjustments of the default placement, so they add to it: next
+to a script they are added to the italic correction and to the font's corner kerning (OpenType MATH
+cut-ins). A visible border is different. It makes the element box-shaped, so the glyph's corners are
+no longer where the script attaches, and the element, or a script with a border, gets no corner
+kerning. `border-style: none` is no border.
 
 `<mi style="margin: 0 0.2em; padding: 2px 4px; border: 1px solid red">x</mi>`
 

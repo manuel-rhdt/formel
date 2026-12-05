@@ -78,8 +78,9 @@ pub(crate) struct LBox<Id> {
     /// Padding, border and margin together: the space between the box's outer edge and its
     /// content, which `metrics` include.
     pub edges: Edges<f32>,
-    /// Whether the node has padding or a border: its corners are then those of a box, not of the
-    /// glyph inside, so there is no cut-in kerning at them.
+    /// Whether the node has a visible border (a used width above 0): the frame's corners are then
+    /// those of a box, not of the glyph inside, so there is no cut-in kerning at them. Padding
+    /// and margin are invisible and only add to the placement.
     pub boxed: bool,
     /// Lay out but don't paint the contents (`<mphantom>`).
     pub phantom: bool,
@@ -268,7 +269,7 @@ impl<Id: Copy> LBox<Id> {
 
     /// The first glyph in this box (searching the first child recursively), with the run's
     /// owner and scale.
-    /// There is none in a box with padding or a border.
+    /// There is none in a box with a border.
     pub fn first_glyph(&self) -> Option<(MathGlyph, Id, f32)> {
         if self.boxed {
             return None;
