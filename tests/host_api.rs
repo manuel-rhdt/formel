@@ -238,15 +238,16 @@ fn padding_and_border_inflate_the_box() {
     doc.run(row);
 
     let extra = 3.0 + 4.0 + 1.0 + 2.0;
-    // Edges add to the default placement: `b` still follows `a`'s italic correction.
+    // Without padding, `b` follows `a`'s italic correction. An edge on the right replaces it:
+    // the next atom attaches to the margin box.
     let italic_correction = plain_b_x - plain_a.size.width;
-    assert_close(doc.layout(row).size.width, plain_row_width + extra);
+    assert_close(
+        doc.layout(row).size.width,
+        plain_row_width + extra - italic_correction,
+    );
     assert_close(doc.layout(a).size.width, plain_a.size.width + extra);
     assert_close(doc.layout(a).size.height, plain_a.size.height + 3.0);
-    assert_close(
-        doc.layout(b).location.x,
-        plain_a.size.width + extra + italic_correction,
-    );
+    assert_close(doc.layout(b).location.x, plain_a.size.width + extra);
     // the glyphs sit inside the padding and border
     match &doc.layout(a).fragments[0] {
         Fragment::Glyphs { origin, .. } => assert_close(origin.x, 3.0 + 1.0),
@@ -256,11 +257,11 @@ fn padding_and_border_inflate_the_box() {
     // margins move the box and its siblings, and are not part of the border box
     doc.style_mut(b).margin.left = 5.0;
     doc.run(row);
+    assert_close(doc.layout(b).location.x, plain_a.size.width + extra + 5.0);
     assert_close(
-        doc.layout(b).location.x,
-        plain_a.size.width + extra + italic_correction + 5.0,
+        doc.layout(row).size.width,
+        plain_row_width + extra - italic_correction + 5.0,
     );
-    assert_close(doc.layout(row).size.width, plain_row_width + extra + 5.0);
 }
 
 #[test]
@@ -2158,6 +2159,7 @@ fn a_border_cancelled_by_a_negative_margin_is_still_reported() {
     let row = doc.run(root);
     assert_eq!(doc.layout(a).border, Edges::uniform(2.0));
     assert_close(doc.layout(a).size.width, plain.size.width + 4.0);
-    assert_close(row.size.width, plain_root.size.width);
+    // the italic correction at the end of the formula is replaced by the edge
+    assert_close(row.size.width, plain.size.width);
     assert_close(doc.layout(a).location.x, -2.0);
 }

@@ -483,6 +483,11 @@ fn inflate<Id: Copy>(
     inner.origin.x += edges.left;
     let advance = inner_metrics.advance + edges.horizontal();
     let horizontal_edges = edges.left != 0.0 || edges.right != 0.0;
+    // Each component on its own: a border and a negative margin can cancel in `edges`.
+    let edged = (
+        style.padding.left != 0.0 || style.border.left != 0.0 || margin.left != 0.0,
+        style.padding.right != 0.0 || style.border.right != 0.0 || margin.right != 0.0,
+    );
     let mut outer = LBox::boxes(vec![inner]);
     // The ink covers the box and any glyph overhang past it: an italic letter's slant can reach
     // beyond its advance, and that does not stop at an edge that sits only on the other side.
@@ -503,17 +508,19 @@ fn inflate<Id: Copy>(
         descent: inner_metrics.descent + edges.bottom,
         ink_left,
         ink_width: ink_right - ink_left,
-        // Edges add to the default placement instead of replacing it, so that a small margin or
-        // padding is a small adjustment of what the font and the layout algorithm would do.
-        italic_correction: inner_metrics.italic_correction,
+        // A script or the next atom attaches to the margin box. With an edge on the right the
+        // glyph's overhang is no longer what the neighbour has to clear, and the edge sets the
+        // distance instead of the italic correction.
+        italic_correction: if edged.1 {
+            0.0
+        } else {
+            inner_metrics.italic_correction
+        },
         top_accent_attachment: inner_metrics.top_accent_attachment + edges.left,
     };
     outer.margin = margin;
     outer.border = style.border;
     outer.edges = edges;
-    outer.edged = (
-        style.padding.left != 0.0 || style.border.left != 0.0 || margin.left != 0.0,
-        style.padding.right != 0.0 || style.border.right != 0.0 || margin.right != 0.0,
-    );
+    outer.edged = edged;
     outer
 }
