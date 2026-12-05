@@ -354,3 +354,144 @@ fn a_stretched_variant_has_the_italic_correction_of_the_variant() {
     let gap = laid.x(&[0, 0, 1]) - laid.x(&operator);
     assert_eq!(gap, laid.width(&operator) - 540.0);
 }
+
+/// Like a browser, which does not kern two glyphs across the boundary of an inline box with
+/// padding, border or margin there, formel does not apply the font's cut-in kerning (which
+/// describes the corners of glyphs) to a side with one of these edges. The script attaches to
+/// the margin box, one italic correction further. Edges at the far side and above or below leave
+/// the kerning alone.
+#[test]
+fn an_edge_on_the_side_of_a_script_removes_kerning_but_other_edges_do_not() {
+    let gap = |element: &str, base: &str, style: &str, script_style: &str| {
+        let variant = if base == "A" || element == "msub" {
+            "normal"
+        } else {
+            "italic"
+        };
+        let laid = lay_out(&format!(
+            "<math><{element}><mi style=\"{style}\" mathvariant=\"{variant}\">{base}</mi>\
+             <mi mathvariant=\"normal\" style=\"{script_style}\">A</mi></{element}></math>"
+        ));
+        laid.x(&[0, 1]) - laid.x(&[0, 0])
+    };
+    // T: advance 610, italic correction 65, kern 30
+    assert_eq!(gap("msup", "T", "", ""), 705.0);
+    // an edge to the right of the glyph: no kern; the script sits one correction past the margin
+    // box, so a small edge is a small adjustment
+    for edge in [
+        "padding-right: 10px",
+        "margin-right: 10px",
+        "border-right: solid 10px",
+        "margin-right: 0.5px",
+    ] {
+        let size: f32 = edge
+            .rsplit(' ')
+            .next()
+            .unwrap()
+            .trim_end_matches("px")
+            .parse()
+            .unwrap();
+        assert_eq!(gap("msup", "T", edge, ""), 610.0 + 65.0 + size, "{edge}");
+    }
+    // other edges leave the kern; edges to the left shift the glyph and so the gap
+    assert_eq!(gap("msup", "T", "padding-left: 10px", ""), 715.0);
+    assert_eq!(gap("msup", "T", "margin-left: 10px", ""), 705.0);
+    assert_eq!(
+        gap(
+            "msup",
+            "T",
+            "border-top: solid 10px; padding-bottom: 7px",
+            ""
+        ),
+        705.0
+    );
+    assert_eq!(gap("msup", "T", "margin-top: 100px", ""), 705.0);
+    // an edge that cancels against another is still an edge
+    assert_eq!(gap("msup", "A", "", ""), 652.0); // upright A: kern -66
+    assert_eq!(
+        gap(
+            "msup",
+            "A",
+            "border-right: solid 1px; margin-right: -1px",
+            ""
+        ),
+        718.0
+    );
+    assert_eq!(gap("msup", "A", "padding-right: 1px", ""), 719.0);
+    // border-style none is no border
+    assert_eq!(gap("msup", "A", "border-right: none 40px", ""), 652.0);
+    // the kern at the bottom right goes the same way
+    assert_eq!(gap("msub", "T", "", ""), 643.0);
+    assert_eq!(gap("msub", "T", "padding-right: 40px", ""), 643.0);
+    // an edge on the script's side facing the base removes the base's kern too
+    assert_eq!(gap("msup", "A", "", "padding-left: 5px"), 718.0);
+    assert_eq!(gap("msup", "A", "", "margin-left: 5px"), 723.0);
+    assert_eq!(gap("msup", "A", "", "padding-right: 5px"), 652.0);
+    // edges of a wrapper reach the glyph on the way down
+    let laid = lay_out(
+        "<math><msup><mrow style=\"margin-right: 3px\"><mi mathvariant=\"normal\">A</mi></mrow>\
+         <mi mathvariant=\"normal\">A</mi></msup></math>",
+    );
+    assert_eq!(laid.x(&[0, 1]) - laid.x(&[0, 0]), 721.0);
+    // while an edge around both glyphs of the base leaves the kern inside it alone
+    let kern_inside = |style: &str| {
+        let laid = lay_out(&format!(
+            "<math><msup><mrow style=\"{style}\"><mi mathvariant=\"normal\">A</mi>\
+             <mi mathvariant=\"normal\">V</mi></mrow><mn>2</mn></msup></math>"
+        ));
+        laid.x(&[0, 0, 1]) - laid.x(&[0, 0, 0])
+    };
+    assert_eq!(
+        kern_inside("margin: 3px; padding: 3px; border: solid 1px"),
+        kern_inside("")
+    );
+}
+
+/// The italic correction of a large operator is the offset between its scripts. An edge does
+/// not change it (MathML Core 3.1.2 and Chromium): the scripts attach to the margin box and
+/// keep their offset from one another.
+#[test]
+fn an_edge_on_a_large_operator_keeps_the_offset_of_its_scripts() {
+    let positions = |element: &str, style: &str, scripts: usize| {
+        let scripts = A.repeat(scripts);
+        let laid = lay_out(&format!(
+            "<math display=\"block\"><{element}><mo style=\"{style}\">\u{222B}</mo>{scripts}</{element}></math>"
+        ));
+        let base = laid.x(&[0, 0]);
+        let glyph = laid.glyph(&[0, 0]);
+        let xs: Vec<f32> = (1..=scripts_count(element))
+            .map(|i| laid.x(&[0, i]) - base)
+            .collect();
+        (glyph, xs)
+    };
+    fn scripts_count(element: &str) -> usize {
+        if element == "msubsup" { 2 } else { 1 }
+    }
+    let (glyph, plain) = positions("msubsup", "", 2);
+    let correction = glyph.italic_correction as f32;
+    assert_eq!(plain[1] - plain[0], correction);
+    // plain limits are offset from one another by the correction
+    let (_, under) = positions("munder", "", 1);
+    let (_, over) = positions("mover", "", 1);
+    assert_eq!(over[0] - under[0], correction);
+    for edge in [
+        "padding-right",
+        "margin-right",
+        "border-right: solid; border-right-width",
+    ] {
+        for size in [1.0f32, 10.0] {
+            let style = format!("{edge}: {size}px");
+            // both scripts at the margin box of the operator
+            let (_, edged) = positions("msubsup", &style, 2);
+            assert_eq!(edged[1] - edged[0], correction, "{style}");
+            assert_eq!(edged[1], plain[1] + size, "{style}");
+            // the limits keep their offset, and the base is centred over its margin box
+            let (_, under) = positions("munder", &style, 1);
+            let (_, over) = positions("mover", &style, 1);
+            assert_eq!(over[0] - under[0], correction, "{style}");
+        }
+    }
+    // so does a left edge
+    let (_, left) = positions("msubsup", "padding-left: 10px", 2);
+    assert_eq!(left[1] - left[0], correction);
+}

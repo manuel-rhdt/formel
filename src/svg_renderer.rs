@@ -10,7 +10,7 @@ use crate::host::{Fragment, NodeLayout, Point, Rect};
 use crate::standalone::{MathDocument, NodeId};
 use cssparser::ToCss;
 use cssparser_color::Color;
-use paint::Paint;
+use paint::{LineStyle, Paint};
 
 use writer::{COORD, SCALE, attr, attr_num, escape, num};
 
@@ -575,6 +575,87 @@ fn write_line(
     close_empty(out);
 }
 
+/// Paints the border of a node's border box `(x, y, width, height)`. A solid side is a trapezoid
+/// that meets its neighbours on the diagonal of the corner, as in CSS. A dashed or dotted side is
+/// a stroke along the middle of the border.
+fn write_borders(
+    out: &mut String,
+    (x, y, width, height): (f32, f32, f32, f32),
+    widths: crate::host::Edges<f32>,
+    node_paint: &Paint,
+    color: Option<&Color>,
+    default: &str,
+) {
+    if widths.is_zero() {
+        return;
+    }
+    let (right, bottom) = (x + width, y + height);
+    let (ix, iy, ir, ib) = (
+        x + widths.left,
+        y + widths.top,
+        right - widths.right,
+        bottom - widths.bottom,
+    );
+    // top, right, bottom, left: the outer corners and the inner corners the side joins
+    let sides = [
+        (widths.top, [(x, y), (right, y), (ir, iy), (ix, iy)]),
+        (
+            widths.right,
+            [(right, y), (right, bottom), (ir, ib), (ir, iy)],
+        ),
+        (
+            widths.bottom,
+            [(right, bottom), (x, bottom), (ix, ib), (ir, ib)],
+        ),
+        (widths.left, [(x, bottom), (x, y), (ix, iy), (ix, ib)]),
+    ];
+    // the centre line of a side, for strokes
+    let middles = [
+        ((x, y + widths.top / 2.0), (right, y + widths.top / 2.0)),
+        (
+            (right - widths.right / 2.0, y),
+            (right - widths.right / 2.0, bottom),
+        ),
+        (
+            (x, bottom - widths.bottom / 2.0),
+            (right, bottom - widths.bottom / 2.0),
+        ),
+        ((x + widths.left / 2.0, y), (x + widths.left / 2.0, bottom)),
+    ];
+    for (i, (thickness, corners)) in sides.into_iter().enumerate() {
+        let side = &node_paint.borders[i];
+        let stroke = side.color.as_ref().or(color);
+        if thickness <= 0.0 || side.style == LineStyle::None {
+            continue;
+        }
+        match side.style {
+            LineStyle::Dashed | LineStyle::Dotted => {
+                let dashes = if side.style == LineStyle::Dashed {
+                    (3.0 * thickness, 2.0 * thickness)
+                } else {
+                    (thickness, thickness)
+                };
+                let (start, end) = middles[i];
+                write_line(out, start, end, stroke, default, thickness, Some(dashes));
+            }
+            _ => {
+                out.push_str("<polygon points=\"");
+                for (n, (px, py)) in corners.into_iter().enumerate() {
+                    if n > 0 {
+                        out.push(' ');
+                    }
+                    num(out, px, COORD);
+                    out.push(',');
+                    num(out, py, COORD);
+                }
+                out.push('"');
+                attr_paint(out, "fill", stroke, default);
+                close_empty(out);
+            }
+        }
+    }
+}
+
 /// Draws the formula into `out`, inside the `<svg>` element.
 ///
 /// The foreground, which is nearly all of the output, is written straight into `out`, and so is the
@@ -639,6 +720,14 @@ fn draw<F: GlyphOutlines + ?Sized>(
             }
             close_empty(&mut backgrounds);
         }
+        write_borders(
+            &mut backgrounds,
+            (origin.x, origin.y, width, height),
+            layout.border,
+            &node_paint,
+            color.as_ref(),
+            paint,
+        );
 
         // A colour of the node (or inherited) is a group around its fragments.
         let colored = color.as_ref().filter(|_| !layout.fragments.is_empty());

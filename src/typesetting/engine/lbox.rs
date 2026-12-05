@@ -73,6 +73,14 @@ pub(crate) struct LBox<Id> {
     pub node: Option<Id>,
     /// The node's margins; `metrics` include them.
     pub margin: Edges<f32>,
+    /// The node's border widths.
+    pub border: Edges<f32>,
+    /// Padding, border and margin together: the space between the box's outer edge and its
+    /// content, which `metrics` include.
+    pub edges: Edges<f32>,
+    /// Whether any of padding, border and margin is non-zero on the left and on the right. Such
+    /// a side has no italic correction and no cut-in kerning, see `inflate`.
+    pub edged: (bool, bool),
     /// Lay out but don't paint the contents (`<mphantom>`).
     pub phantom: bool,
     /// Whether the rendered character uses TeX's top accent placement.
@@ -87,6 +95,9 @@ impl<Id: Copy> LBox<Id> {
             content,
             node: None,
             margin: Edges::default(),
+            border: Edges::default(),
+            edges: Edges::default(),
+            edged: (false, false),
             phantom: false,
             tex_top_accent: false,
         }
@@ -256,8 +267,12 @@ impl<Id: Copy> LBox<Id> {
     }
 
     /// The first glyph in this box (searching the first child recursively), with the run's
-    /// owner and scale.
+    /// owner and scale. There is none behind an edge on the left, in this box or in one on the
+    /// way to the glyph (see `inflate`).
     pub fn first_glyph(&self) -> Option<(MathGlyph, Id, f32)> {
+        if self.edged.0 {
+            return None;
+        }
         match &self.content {
             Content::Glyphs(run) => run.glyphs.first().map(|(_, g)| (*g, run.owner, run.scale)),
             Content::Boxes(children) => children.first().and_then(LBox::first_glyph),
@@ -265,7 +280,12 @@ impl<Id: Copy> LBox<Id> {
         }
     }
 
+    /// The last glyph, or none behind an edge on the right; see
+    /// [`first_glyph`](Self::first_glyph).
     pub fn last_glyph(&self) -> Option<(MathGlyph, Id, f32)> {
+        if self.edged.1 {
+            return None;
+        }
         match &self.content {
             Content::Glyphs(run) => run.glyphs.last().map(|(_, g)| (*g, run.owner, run.scale)),
             Content::Boxes(children) => children.last().and_then(LBox::last_glyph),

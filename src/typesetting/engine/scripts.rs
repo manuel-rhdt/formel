@@ -268,6 +268,9 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         LBox::boxes(result)
     }
 
+    /// Places a script after the nucleus at its advance, which includes the nucleus's edges (the
+    /// margin box), plus the nucleus's italic correction and the cut-in kerning. Edges on the
+    /// nucleus or the script remove the latter two on their side, see `inflate`.
     fn position_attachment(
         &self,
         attachment: &mut Box_<T>,
@@ -306,16 +309,21 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         else {
             return 0.0;
         };
+        // The heights are those of the glyphs' boxes: padding, border and margin above and below
+        // shift the scripts but do not move the glyph corners that the font kerns. (An edge at
+        // the side of the corner removes the kerning, see `inflate`.)
+        let (nucleus_ascent, nucleus_descent) = (
+            nucleus.metrics.ascent - nucleus.edges.top,
+            nucleus.metrics.descent - nucleus.edges.bottom,
+        );
+        let (attachment_ascent, attachment_descent) = (
+            attachment.metrics.ascent - attachment.edges.top,
+            attachment.metrics.descent - attachment.edges.bottom,
+        );
         let (base_height, attachment_height) = if position.is_top() {
-            (
-                shift - attachment.metrics.descent,
-                nucleus.metrics.ascent - shift,
-            )
+            (shift - attachment_descent, nucleus_ascent - shift)
         } else {
-            (
-                -shift + attachment.metrics.ascent,
-                shift - nucleus.metrics.descent,
-            )
+            (-shift + attachment_ascent, shift - nucleus_descent)
         };
         let nucleus_font = self.font(nucleus_owner, &self.tree.style(nucleus_owner));
         let attachment_font = self.font(attachment_owner, &self.tree.style(attachment_owner));

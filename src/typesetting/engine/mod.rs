@@ -355,6 +355,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                     ink_left: metrics.ink_left - m.left,
                     ink_width: metrics.ink_width,
                     baseline: metrics.ascent - m.top,
+                    border: lbox.border,
                     fragments: own_fragments,
                 };
                 if return_layout {
@@ -461,6 +462,29 @@ fn with_strut<Id: Copy>(content: LBox<Id>, ascent: f32, descent: f32) -> LBox<Id
 
 /// Applies the CSS box model (MathML Core 3.1.1): adds padding, border and (unless this is the
 /// root) margin around a node's content box.
+///
+/// # Edges and the glyph's own metrics
+///
+/// A script, or the next atom in a row, attaches to the margin box of its neighbour (Core 3.1.2),
+/// and the italic correction is a property of the content that edges do not change: a
+/// superscript sits one correction past the margin box, and for a large operator the scripts
+/// and limits keep their offset from one another. Core words this as the correction growing by
+/// the inline-end edges, which, with the margin box already including them, would count a right
+/// edge twice; Chromium moves a superscript by the edge once, and so do we.
+///
+/// The cut-in kerning of the MATH table (not in Core) describes the corners of a glyph, not
+/// those of a box. So a non-zero padding, border or margin on the side where the neighbour
+/// attaches removes it: `LBox::first_glyph` and `LBox::last_glyph` find no glyph behind an edge.
+///
+/// The kerning is lost abruptly: any non-zero edge, however small, removes it. This mirrors
+/// browsers, which stop kerning two glyphs across an inline box boundary that has a non-zero
+/// margin, padding or border there (checked in Chromium; far-side, vertical and enclosing edges
+/// leave kerning alone). An edge on the far side, above or below, or around both glyphs changes
+/// nothing, and neither does `border-style: none`, whose used width is 0.
+///
+/// Each of padding, border and margin is tested on its own, so a border that a negative margin
+/// cancels still counts. The glyph's ink may still reach past the box: the ink extent is
+/// widened by any overhang on a side without an edge.
 fn inflate<Id: Copy>(
     content: LBox<Id>,
     style: &MathComputedStyle,
@@ -472,36 +496,48 @@ fn inflate<Id: Copy>(
         Edges::default()
     };
     let edges = style.padding + style.border + margin;
-    if edges.is_zero() {
+    // Not `edges.is_zero()`: a border and a negative margin can cancel, and the node still has
+    // a border to report and to kern around.
+    if edges.is_zero() && style.border.is_zero() && style.padding.is_zero() && margin.is_zero() {
         return content;
     }
     let inner_metrics = content.metrics;
     let mut inner = content;
     inner.origin.x += edges.left;
+    // Each component on its own: a border and a negative margin can cancel in `edges`.
+    let edged = (
+        style.padding.left != 0.0 || style.border.left != 0.0 || margin.left != 0.0,
+        style.padding.right != 0.0 || style.border.right != 0.0 || margin.right != 0.0,
+    );
     let advance = inner_metrics.advance + edges.horizontal();
     let horizontal_edges = edges.left != 0.0 || edges.right != 0.0;
     let mut outer = LBox::boxes(vec![inner]);
+    // The ink covers the box and any glyph overhang past it: an italic letter's slant can reach
+    // beyond its advance, and that does not stop at an edge that sits only on the other side.
+    let (ink_left, ink_right) = if horizontal_edges {
+        (
+            (inner_metrics.ink_left + edges.left).min(0.0),
+            (inner_metrics.ink_left + inner_metrics.ink_width + edges.left).max(advance),
+        )
+    } else {
+        (
+            inner_metrics.ink_left,
+            inner_metrics.ink_left + inner_metrics.ink_width,
+        )
+    };
     outer.metrics = Metrics {
         advance,
         ascent: inner_metrics.ascent + edges.top,
         descent: inner_metrics.descent + edges.bottom,
-        ink_left: if horizontal_edges {
-            0.0
-        } else {
-            inner_metrics.ink_left
-        },
-        ink_width: if horizontal_edges {
-            advance
-        } else {
-            inner_metrics.ink_width
-        },
-        italic_correction: if edges.right == 0.0 {
-            inner_metrics.italic_correction
-        } else {
-            0.0
-        },
+        ink_left,
+        ink_width: ink_right - ink_left,
+        // Unchanged: see the discussion of edges above.
+        italic_correction: inner_metrics.italic_correction,
         top_accent_attachment: inner_metrics.top_accent_attachment + edges.left,
     };
     outer.margin = margin;
+    outer.border = style.border;
+    outer.edges = edges;
+    outer.edged = edged;
     outer
 }

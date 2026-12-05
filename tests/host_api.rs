@@ -238,15 +238,14 @@ fn padding_and_border_inflate_the_box() {
     doc.run(row);
 
     let extra = 3.0 + 4.0 + 1.0 + 2.0;
-    // Without padding, `b` follows `a`'s italic correction. Right padding replaces it.
+    // `b` follows `a`'s italic correction, which an edge does not change: the margin box moves
+    // `b` by the edge alone.
     let italic_correction = plain_b_x - plain_a.size.width;
-    assert_close(
-        doc.layout(row).size.width,
-        plain_row_width + extra - italic_correction,
-    );
+    assert!(italic_correction > 0.0);
+    assert_close(doc.layout(row).size.width, plain_row_width + extra);
     assert_close(doc.layout(a).size.width, plain_a.size.width + extra);
     assert_close(doc.layout(a).size.height, plain_a.size.height + 3.0);
-    assert_close(doc.layout(b).location.x, plain_a.size.width + extra);
+    assert_close(doc.layout(b).location.x, plain_b_x + extra);
     // the glyphs sit inside the padding and border
     match &doc.layout(a).fragments[0] {
         Fragment::Glyphs { origin, .. } => assert_close(origin.x, 3.0 + 1.0),
@@ -256,11 +255,8 @@ fn padding_and_border_inflate_the_box() {
     // margins move the box and its siblings, and are not part of the border box
     doc.style_mut(b).margin.left = 5.0;
     doc.run(row);
-    assert_close(doc.layout(b).location.x, plain_a.size.width + extra + 5.0);
-    assert_close(
-        doc.layout(row).size.width,
-        plain_row_width + extra - italic_correction + 5.0,
-    );
+    assert_close(doc.layout(b).location.x, plain_b_x + extra + 5.0);
+    assert_close(doc.layout(row).size.width, plain_row_width + extra + 5.0);
 }
 
 #[test]
@@ -1920,4 +1916,245 @@ fn scripts_over_and_under_any_base_get_the_limit_gaps() {
         };
         assert!(gap >= min_gap - 0.01, "under={under}: {gap} < {min_gap}");
     }
+}
+
+// ---- the box model on elements that do their own layout ----
+
+const BOX: Edges<f32> = Edges {
+    top: 1.0,
+    right: 2.0,
+    bottom: 3.0,
+    left: 4.0,
+};
+
+/// Padding, border and margin on the container, `BOX` of each: 1 + 1 + 1 per side in total
+/// counts for the border box (margins are outside it).
+fn box_around(doc: &mut Doc, node: Id) {
+    let style = doc.style_mut(node);
+    style.padding = BOX;
+    style.border = BOX;
+    style.margin = BOX;
+}
+
+/// A container with its own layout algorithm inflates by padding + border and moves its children
+/// inside; the margin shifts the box in its parent but is not part of its size.
+fn check_container(build: &dyn Fn(&mut Doc) -> (Id, Vec<Id>), name: &str) {
+    let mut doc = Doc::new();
+    let (node, children) = build(&mut doc);
+    let root = doc.el(Math, &[node]);
+    doc.run(root);
+    let plain = doc.layout(node).clone();
+    let plain_children: Vec<_> = children
+        .iter()
+        .map(|&c| doc.absolute_rect(root, c))
+        .collect();
+    let plain_origin = doc.absolute_rect(root, node);
+
+    box_around(&mut doc, node);
+    doc.run(root);
+    let inflated = doc.layout(node).clone();
+    let inner = BOX.horizontal() * 2.0;
+    let inner_v = BOX.vertical() * 2.0;
+    assert_close(inflated.size.width, plain.size.width + inner);
+    assert_close(inflated.size.height, plain.size.height + inner_v);
+    assert_close(inflated.baseline, plain.baseline + BOX.top * 2.0);
+    assert_eq!(inflated.border, BOX, "{name}");
+    // the margin box of the node sits at the origin: the border box starts at the margin
+    let origin = doc.absolute_rect(root, node);
+    assert_close(origin.origin.x - plain_origin.origin.x, BOX.left);
+    assert_close(origin.origin.y - plain_origin.origin.y, BOX.top);
+    // children keep their sizes and move in by padding + border
+    for (&c, before) in children.iter().zip(&plain_children) {
+        let after = doc.absolute_rect(root, c);
+        assert_close(after.size.width, before.size.width);
+        assert_close(after.size.height, before.size.height);
+        assert_close(
+            after.origin.x - origin.origin.x,
+            before.origin.x - plain_origin.origin.x + BOX.left * 2.0,
+        );
+        assert_close(
+            after.origin.y - origin.origin.y,
+            before.origin.y - plain_origin.origin.y + BOX.top * 2.0,
+        );
+    }
+}
+
+#[test]
+fn box_model_on_layout_containers() {
+    check_container(
+        &|doc| {
+            let (a, b) = (doc.tok(Mi, "a"), doc.tok(Mi, "b"));
+            (doc.el(Mfrac, &[a, b]), vec![a, b])
+        },
+        "mfrac",
+    );
+    check_container(
+        &|doc| {
+            let (a, b) = (doc.tok(Mi, "a"), doc.tok(Mn, "2"));
+            (doc.el(Msup, &[a, b]), vec![a, b])
+        },
+        "msup",
+    );
+    check_container(
+        &|doc| {
+            let (a, b) = (doc.tok(Mi, "a"), doc.tok(Mn, "2"));
+            (doc.el(MathElement::Msub, &[a, b]), vec![a, b])
+        },
+        "msub",
+    );
+    check_container(
+        &|doc| {
+            let a = doc.tok(Mi, "a");
+            (doc.el(Msqrt, &[a]), vec![a])
+        },
+        "msqrt",
+    );
+    check_container(
+        &|doc| {
+            let (a, b) = (doc.tok(Mi, "a"), doc.tok(Mn, "2"));
+            (doc.el(Munder, &[a, b]), vec![a, b])
+        },
+        "munder",
+    );
+    for notation in ["box", "left right", "updiagonalstrike"] {
+        let name = format!("menclose {notation}");
+        check_container(
+            &|doc| {
+                let a = doc.tok(Mi, "a");
+                let e = doc.el(Menclose, &[a]);
+                doc.set_attr(e, "notation", notation);
+                (e, vec![a])
+            },
+            &name,
+        );
+    }
+}
+
+/// A border on a child changes the child's box, and the container lays out around the child's
+/// margin box (MathML Core 3.3.2, 3.4.2).
+#[test]
+fn box_model_on_children_of_layout_containers() {
+    // numerator and denominator are centred by their margin boxes
+    let mut doc = Doc::new();
+    let (n, d) = (doc.tok(Mi, "a"), doc.tok(Mi, "b"));
+    let frac = doc.el(Mfrac, &[n, d]);
+    let root = doc.el(Math, &[frac]);
+    doc.run(root);
+    let (plain_frac, plain_n) = (doc.layout(frac).clone(), doc.layout(n).clone());
+    box_around(&mut doc, n);
+    doc.run(root);
+    let n_rect = doc.absolute_rect(root, n);
+    let frac_rect = doc.absolute_rect(root, frac);
+    assert_close(
+        doc.layout(n).size.width,
+        plain_n.size.width + BOX.horizontal() * 2.0,
+    );
+    // the fraction is at least as wide as the numerator's margin box
+    assert!(doc.layout(frac).size.width >= doc.layout(n).size.width + BOX.horizontal() - 1e-3);
+    assert!(doc.layout(frac).size.height > plain_frac.size.height);
+    // the numerator stays inside the fraction and above the bar and the denominator
+    assert!(n_rect.origin.x >= frac_rect.origin.x - 1e-3);
+    assert!(n_rect.right() <= frac_rect.right() + 1e-3);
+    assert!(n_rect.bottom() <= doc.absolute_rect(root, d).origin.y + 1e-3);
+    // margin boxes centred: equal space left and right of the numerator's margin box
+    let left = n_rect.origin.x - BOX.left - frac_rect.origin.x;
+    let right = frac_rect.right() - (n_rect.right() + BOX.right);
+    assert_close(left, right);
+
+    // a script's box does not touch the base, and the base keeps its size
+    for (element, name) in [(Msup, "msup"), (MathElement::Msub, "msub")] {
+        let mut doc = Doc::new();
+        let (base, script) = (doc.tok(Mi, "a"), doc.tok(Mn, "2"));
+        let node = doc.el(element, &[base, script]);
+        let root = doc.el(Math, &[node]);
+        doc.run(root);
+        let plain_base = doc.layout(base).clone();
+        let plain_script = doc.absolute_rect(root, script);
+        let plain_node = doc.layout(node).clone();
+        box_around(&mut doc, script);
+        doc.run(root);
+        let (b, s) = (
+            doc.absolute_rect(root, base),
+            doc.absolute_rect(root, script),
+        );
+        assert_close(doc.layout(base).size.width, plain_base.size.width);
+        assert_close(
+            doc.layout(script).size.width,
+            plain_script.size.width + BOX.horizontal() * 2.0,
+        );
+        // the border box of the script starts after the base plus the script's left margin
+        assert!(s.origin.x >= b.right() + BOX.left - 1e-3, "{name}");
+        // and the scripted node covers the script's whole margin box
+        let node_rect = doc.absolute_rect(root, node);
+        assert!(s.right() + BOX.right <= node_rect.right() + 1e-3, "{name}");
+        assert!(
+            doc.layout(node).size.width > plain_node.size.width,
+            "{name}"
+        );
+    }
+
+    // an enclosed child with a border: the enclosure grows around its margin box
+    let mut doc = Doc::new();
+    let a = doc.tok(Mi, "a");
+    let e = doc.el(Menclose, &[a]);
+    doc.set_attr(e, "notation", "box");
+    let root = doc.el(Math, &[e]);
+    doc.run(root);
+    let plain = doc.layout(e).clone();
+    box_around(&mut doc, a);
+    doc.run(root);
+    assert_close(
+        doc.layout(e).size.width,
+        plain.size.width + BOX.horizontal() * 3.0,
+    );
+    let (er, ar) = (doc.absolute_rect(root, e), doc.absolute_rect(root, a));
+    assert!(ar.origin.x >= er.origin.x && ar.right() <= er.right());
+    assert!(ar.origin.y >= er.origin.y && ar.bottom() <= er.bottom());
+}
+
+/// Edges on one side do not hide the overhang of an italic glyph on the other: the ink extent
+/// still covers it, shifted by the edge.
+#[test]
+fn ink_extent_keeps_the_overhang_next_to_edges() {
+    let mut doc = Doc::new();
+    let f = doc.tok(Mi, "\u{1D453}");
+    let root = doc.el(Math, &[f]);
+    doc.run(root);
+    let plain = doc.layout(f).clone();
+    let overhang = plain.ink_left + plain.ink_width - plain.size.width;
+    assert!(overhang > 0.5, "the italic f leans over its advance");
+
+    doc.style_mut(f).padding.left = 5.0;
+    doc.run(root);
+    let padded = doc.layout(f).clone();
+    assert_close(padded.ink_left, 0.0);
+    assert_close(
+        padded.ink_left + padded.ink_width,
+        plain.ink_left + plain.ink_width + 5.0,
+    );
+
+    // a right edge wider than the overhang contains it
+    doc.style_mut(f).padding.right = overhang + 1.0;
+    doc.run(root);
+    let both = doc.layout(f).clone();
+    assert_close(both.ink_width, both.size.width);
+}
+
+/// A border that a negative margin cancels out is still a border: it is reported, and the box
+/// takes up no more room than without either.
+#[test]
+fn a_border_cancelled_by_a_negative_margin_is_still_reported() {
+    let mut doc = Doc::new();
+    let a = doc.tok(Mi, "a");
+    let root = doc.el(Math, &[a]);
+    let plain_root = doc.run(root);
+    let plain = doc.layout(a).clone();
+    doc.style_mut(a).border = Edges::uniform(2.0);
+    doc.style_mut(a).margin = Edges::uniform(-2.0);
+    let row = doc.run(root);
+    assert_eq!(doc.layout(a).border, Edges::uniform(2.0));
+    assert_close(doc.layout(a).size.width, plain.size.width + 4.0);
+    // the margin cancels against the border
+    assert_close(row.size.width, plain_root.size.width);
+    assert_close(doc.layout(a).location.x, -2.0);
 }

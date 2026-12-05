@@ -67,6 +67,46 @@ fn inline_padding_applies_to_the_math_root_and_tokens() {
     );
 }
 
+/// Inline `border` widths count only for sides whose style paints a line, are part of the border
+/// box, and are reported on the layout.
+#[test]
+fn inline_border_widths_inflate_the_border_box() {
+    let mut plain = 0.0;
+    layout_xml(
+        r#"<math><mi mathvariant="normal">A</mi></math>"#,
+        |doc, layout| {
+            plain = layout(doc.node(doc.root().unwrap()).children[0]).size.width;
+        },
+    );
+    let width_of = |style: &str| {
+        let xml = format!(r#"<math><mi mathvariant="normal" style="{style}">A</mi></math>"#);
+        let mut result = None;
+        layout_xml(&xml, |doc, layout| {
+            let token = layout(doc.node(doc.root().unwrap()).children[0]);
+            result = Some((token.size.width, token.border));
+        });
+        result.unwrap()
+    };
+    // a width alone does not draw a border: the style is `none`
+    assert_eq!(width_of("border-width: 4px").0, plain);
+    let (w, border) = width_of("border: 2px solid red");
+    assert!((w - plain - 4.0).abs() < 1e-3);
+    assert_eq!(border.left, 2.0);
+    assert_eq!(border.top, 2.0);
+    // longhands and shorthands in declaration order; `medium` is 3px
+    let (w, border) =
+        width_of("border-style: solid; border-left-width: 5px; border-right: medium dashed");
+    assert!((w - plain - 8.0).abs() < 1e-3, "{w} {plain}");
+    assert_eq!((border.left, border.right, border.top), (5.0, 3.0, 3.0));
+    // hidden sides take no room, and invalid declarations are ignored
+    let (_, border) =
+        width_of("border: 2px solid; border-top-style: none; border-width: 1px bogus");
+    assert_eq!((border.top, border.bottom), (0.0, 2.0));
+    // a colour with spaces is one token and does not become a width
+    let (_, border) = width_of("border: 1px solid rgb(0 0 0 / 50%)");
+    assert_eq!(border.left, 1.0);
+}
+
 #[test]
 fn mathml_test() {
     let bytes = include_bytes!("testfiles/simple.xml");
@@ -927,6 +967,26 @@ mod svg_writer_tests {
             );
             svg_renderer::render_to_string_with(&doc, &typeset.layouts, font, upem, flags, a11y)
         })
+    }
+
+    #[test]
+    fn borders_are_painted_per_side() {
+        let svg = render(
+            r#"<math><mi style="border: 2px solid; border-bottom: 1px dashed blue; border-left-color: red">x</mi></math>"#,
+            Flags::default(),
+            A11y::NONE,
+        );
+        // solid top and right in the text colour, a red left side, a dashed blue bottom
+        assert_eq!(svg.matches("<polygon").count(), 3, "{svg}");
+        assert!(svg.contains(r#"fill="rgb(255, 0, 0)""#), "{svg}");
+        assert_eq!(svg.matches("<line").count(), 1, "{svg}");
+        assert!(svg.contains(r#"stroke-dasharray="3 2""#), "{svg}");
+        let none = render(
+            r#"<math><mi style="border-width: 2px">x</mi></math>"#,
+            Flags::default(),
+            A11y::NONE,
+        );
+        assert!(!none.contains("<polygon"), "{none}");
     }
 
     /// The groups come in a fixed order whichever of them there are: backgrounds, ink boxes,

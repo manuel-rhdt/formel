@@ -54,6 +54,8 @@ mod ua_style;
 use std::borrow::Cow;
 
 pub use self::css::parse_font_feature_settings;
+#[cfg(feature = "svg")]
+pub(crate) use self::css::{border_line_style, border_property, split_value};
 
 use crate::host::{
     FontFeatures, LayoutCollector, MathComputedStyle, MathElement, MathFont, MathStyle, MathTree,
