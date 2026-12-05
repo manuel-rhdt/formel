@@ -501,11 +501,9 @@ fn inflate<Id: Copy>(
         descent: inner_metrics.descent + edges.bottom,
         ink_left,
         ink_width: ink_right - ink_left,
-        italic_correction: if edges.right == 0.0 {
-            inner_metrics.italic_correction
-        } else {
-            0.0
-        },
+        // Edges add to the default placement instead of replacing it, so that a small margin or
+        // padding is a small adjustment of what the font and the layout algorithm would do.
+        italic_correction: inner_metrics.italic_correction,
         top_accent_attachment: inner_metrics.top_accent_attachment + edges.left,
     };
     outer.margin = margin;

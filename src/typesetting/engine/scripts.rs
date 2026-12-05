@@ -276,13 +276,24 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         position: CornerPosition,
         shift: f32,
     ) {
-        let kern = self.attachment_kern(nucleus, attachment, position, shift);
+        let mut kern = self.attachment_kern(nucleus, attachment, position, shift);
+        // Kerning tucks a script under or against the base's glyph. Edges leave that in place
+        // (they add to it), but a border must not be drawn through the other box: a script
+        // does not tuck into the nucleus's right border, nor start with its own left border
+        // over the nucleus.
+        if attachment.border.left > 0.0 {
+            kern = kern.max(0.0);
+        }
         let italic_correction = match (nucleus_is_largeop, position.is_top()) {
             (true, false) => -nucleus.metrics.italic_correction,
             (false, true) => nucleus.metrics.italic_correction,
             _ => 0.0,
         };
-        attachment.origin.x = nucleus.origin.x + nucleus.metrics.advance + italic_correction + kern;
+        let mut x = nucleus.origin.x + nucleus.metrics.advance + italic_correction + kern;
+        if nucleus.border.right > 0.0 {
+            x = x.max(nucleus.origin.x + nucleus.metrics.advance - nucleus.margin.right);
+        }
+        attachment.origin.x = x;
         attachment.origin.y = nucleus.origin.y + if position.is_top() { -shift } else { shift };
     }
 
@@ -306,16 +317,20 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         else {
             return 0.0;
         };
+        // The heights are those of the glyphs' boxes: padding, border and margin of the two
+        // boxes shift the scripts but do not move the glyph corners that the font kerns.
+        let (nucleus_ascent, nucleus_descent) = (
+            nucleus.metrics.ascent - nucleus.edges.top,
+            nucleus.metrics.descent - nucleus.edges.bottom,
+        );
+        let (attachment_ascent, attachment_descent) = (
+            attachment.metrics.ascent - attachment.edges.top,
+            attachment.metrics.descent - attachment.edges.bottom,
+        );
         let (base_height, attachment_height) = if position.is_top() {
-            (
-                shift - attachment.metrics.descent,
-                nucleus.metrics.ascent - shift,
-            )
+            (shift - attachment_descent, nucleus_ascent - shift)
         } else {
-            (
-                -shift + attachment.metrics.ascent,
-                shift - nucleus.metrics.descent,
-            )
+            (-shift + attachment_ascent, shift - nucleus_descent)
         };
         let nucleus_font = self.font(nucleus_owner, &self.tree.style(nucleus_owner));
         let attachment_font = self.font(attachment_owner, &self.tree.style(attachment_owner));
