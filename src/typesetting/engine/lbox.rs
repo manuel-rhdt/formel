@@ -73,6 +73,8 @@ pub(crate) struct LBox<Id> {
     pub node: Option<Id>,
     /// The node's margins; `metrics` include them.
     pub margin: Edges<f32>,
+    /// The node's border widths.
+    pub border: Edges<f32>,
     /// Lay out but don't paint the contents (`<mphantom>`).
     pub phantom: bool,
     /// Whether the rendered character uses TeX's top accent placement.
@@ -87,6 +89,7 @@ impl<Id: Copy> LBox<Id> {
             content,
             node: None,
             margin: Edges::default(),
+            border: Edges::default(),
             phantom: false,
             tex_top_accent: false,
         }

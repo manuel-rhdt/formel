@@ -172,7 +172,185 @@ pub(super) fn apply_inline_margin(style: &mut MathComputedStyle, inline: &str, e
     style.margin = margin;
 }
 
-fn expand_edges(values: &[f32]) -> Option<Edges<f32>> {
+/// What an inline style says about one side of a border: its specified width and whether its
+/// style paints a line (`none` and `hidden` do not, and are the initial value).
+#[derive(Clone, Copy)]
+struct BorderSide {
+    width: f32,
+    visible: bool,
+}
+
+/// `medium`, the initial border width.
+const MEDIUM_BORDER: f32 = 3.0;
+
+const ALL_SIDES: &[usize] = &[0, 1, 2, 3];
+
+/// The sides (0 top, 1 right, 2 bottom, 3 left) a physical `border*` property sets, and which
+/// part of the border: `""` for the shorthands, else `"width"`, `"style"` or `"color"`.
+pub(crate) fn border_property(name: &str) -> Option<(&'static [usize], &'static str)> {
+    let rest = name.strip_prefix("border")?;
+    if rest.is_empty() {
+        return Some((ALL_SIDES, ""));
+    }
+    let rest = rest.strip_prefix('-')?;
+    let part = |part: &str| match part {
+        "" => Some(""),
+        "-width" => Some("width"),
+        "-style" => Some("style"),
+        "-color" => Some("color"),
+        _ => None,
+    };
+    match rest {
+        "width" | "style" | "color" => Some((ALL_SIDES, part(&format!("-{rest}"))?)),
+        _ => [("top", 0), ("right", 1), ("bottom", 2), ("left", 3)]
+            .iter()
+            .find_map(|&(side, i)| {
+                let tail = rest.strip_prefix(side)?;
+                let targets: &'static [usize] = &ALL_SIDES[i..=i];
+                Some((targets, part(tail)?))
+            }),
+    }
+}
+
+/// Splits a CSS value at whitespace outside parentheses, so that `rgb(0 0 0 / 50%)` is one token.
+pub(crate) fn split_value(value: &str) -> Vec<&str> {
+    let mut tokens = Vec::new();
+    let (mut depth, mut start) = (0usize, None);
+    for (i, c) in value.char_indices() {
+        match c {
+            '(' => {
+                depth += 1;
+                start.get_or_insert(i);
+            }
+            ')' => depth = depth.saturating_sub(1),
+            c if c.is_whitespace() && depth == 0 => {
+                if let Some(s) = start.take() {
+                    tokens.push(&value[s..i]);
+                }
+            }
+            _ => {
+                start.get_or_insert(i);
+            }
+        }
+    }
+    if let Some(s) = start {
+        tokens.push(&value[s..]);
+    }
+    tokens
+}
+
+/// Whether a `<line-style>` keyword paints a line; `None` if `token` is not one.
+pub(crate) fn border_line_style(token: &str) -> Option<bool> {
+    match token.to_ascii_lowercase().as_str() {
+        "none" | "hidden" => Some(false),
+        "dotted" | "dashed" | "solid" | "double" | "groove" | "ridge" | "inset" | "outset" => {
+            Some(true)
+        }
+        _ => None,
+    }
+}
+
+/// Applies the physical `border`, `border-width` and `border-style` properties (shorthands and
+/// longhands) of an inline style attribute and sets the used border widths: 0 for a side whose
+/// style is `none` or `hidden`, which is the initial style. Colours are not layout, see
+/// the SVG renderer for those.
+pub(super) fn apply_inline_border(style: &mut MathComputedStyle, inline: &str, ex_in_em: f32) {
+    let width = |token: &str| -> Option<f32> {
+        match token.to_ascii_lowercase().as_str() {
+            "thin" => Some(1.0),
+            "medium" => Some(MEDIUM_BORDER),
+            "thick" => Some(5.0),
+            lower => parse_length(lower, style, || ex_in_em)
+                .filter(|length| length.is_finite() && *length >= 0.0),
+        }
+    };
+    let initial = BorderSide {
+        width: MEDIUM_BORDER,
+        visible: false,
+    };
+    // top, right, bottom, left
+    let mut sides = [initial; 4];
+    let mut seen = false;
+    for (name, value) in inline
+        .split(';')
+        .filter_map(|declaration| declaration.split_once(':'))
+    {
+        let tokens = split_value(value.trim());
+        let Some((targets, part)) = border_property(&name.trim().to_ascii_lowercase()) else {
+            continue;
+        };
+        match part {
+            // `[<width> || <style> || <color>]`; what is neither width nor style must be the
+            // one colour.
+            "" => {
+                let (mut w, mut s, mut other) = (None, None, 0);
+                let mut valid = !tokens.is_empty();
+                for token in &tokens {
+                    if let (Some(v), None) = (width(token), w) {
+                        w = Some(v);
+                    } else if let (Some(v), None) = (border_line_style(token), s) {
+                        s = Some(v);
+                    } else {
+                        other += 1;
+                        valid &= other == 1;
+                    }
+                }
+                if valid {
+                    seen = true;
+                    for &i in targets {
+                        sides[i] = BorderSide {
+                            width: w.unwrap_or(MEDIUM_BORDER),
+                            visible: s.unwrap_or(false),
+                        };
+                    }
+                }
+            }
+            "width" => {
+                let widths = tokens.iter().map(|t| width(t)).collect::<Option<Vec<_>>>();
+                if let Some(edges) = widths.as_deref().and_then(expand_edges) {
+                    seen = true;
+                    if targets.len() == 4 {
+                        let e = [edges.top, edges.right, edges.bottom, edges.left];
+                        for (side, w) in sides.iter_mut().zip(e) {
+                            side.width = w;
+                        }
+                    } else if let [w] = widths.as_deref().unwrap_or(&[]) {
+                        sides[targets[0]].width = *w;
+                    }
+                }
+            }
+            "style" => {
+                let styles = tokens
+                    .iter()
+                    .map(|t| border_line_style(t))
+                    .collect::<Option<Vec<_>>>();
+                if let Some(edges) = styles.as_deref().and_then(expand_edges) {
+                    seen = true;
+                    if targets.len() == 4 {
+                        let e = [edges.top, edges.right, edges.bottom, edges.left];
+                        for (side, v) in sides.iter_mut().zip(e) {
+                            side.visible = v;
+                        }
+                    } else if let [v] = styles.as_deref().unwrap_or(&[]) {
+                        sides[targets[0]].visible = *v;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if seen {
+        let used = |side: BorderSide| if side.visible { side.width } else { 0.0 };
+        style.border = Edges {
+            top: used(sides[0]),
+            right: used(sides[1]),
+            bottom: used(sides[2]),
+            left: used(sides[3]),
+        };
+    }
+}
+
+fn expand_edges<T: Copy>(values: &[T]) -> Option<Edges<T>> {
     let (top, right, bottom, left) = match *values {
         [all] => (all, all, all, all),
         [vertical, horizontal] => (vertical, horizontal, vertical, horizontal),

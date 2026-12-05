@@ -355,6 +355,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                     ink_left: metrics.ink_left - m.left,
                     ink_width: metrics.ink_width,
                     baseline: metrics.ascent - m.top,
+                    border: lbox.border,
                     fragments: own_fragments,
                 };
                 if return_layout {
@@ -503,5 +504,6 @@ fn inflate<Id: Copy>(
         top_accent_attachment: inner_metrics.top_accent_attachment + edges.left,
     };
     outer.margin = margin;
+    outer.border = style.border;
     outer
 }

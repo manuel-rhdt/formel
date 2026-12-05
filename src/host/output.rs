@@ -1,7 +1,7 @@
 //! The layout results handed back to the host.
 
 use super::font::GlyphCode;
-use super::geometry::{Point, Rect, Size};
+use super::geometry::{Edges, Point, Rect, Size};
 
 /// The margin-box metrics of foreign content, measured from its baseline.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
@@ -28,6 +28,9 @@ pub struct NodeLayout {
     pub ink_width: f32,
     /// Distance from the top of the border box to the alphabetic baseline.
     pub baseline: f32,
+    /// The used border widths, inside `size`. Formel reserves the space but leaves painting
+    /// the border (style and colour) to the host.
+    pub border: Edges<f32>,
     /// What this node paints itself, relative to its border box. Fragments of descendant nodes
     /// are reported on those nodes.
     pub fragments: Vec<Fragment>,

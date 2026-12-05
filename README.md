@@ -53,6 +53,7 @@ only requires a **small WebAssembly bundle of ~600 KB gzipped**.
   - [`flac`](#flac)
   - [`font-size`](#font-size)
   - [`font-feature-settings`](#font-feature-settings)
+  - [Margin, padding and border](#margin-padding-and-border)
   - [Color](#color)
   - [`alttext`](#alttext)
 - [Gallery](#gallery)
@@ -1187,6 +1188,24 @@ The property is inherited, so it can be set on `<math>`, on `<mstyle>` or on a s
 `normal` resets it. From Rust, set `StyleOptions::font_features` for the whole formula, or
 `MathComputedStyle::font_features` per node when you implement `MathTree` yourself. In JavaScript,
 call `renderer.set_font_features("'ss03'")`.
+
+---
+
+### Margin, padding and border
+
+Every element has a CSS box: formel lays out `margin`, `padding` and border widths around the content
+of any node, so that a formula composes with a CSS layout engine. The border box is what
+`NodeLayout::size` reports; margins sit outside it and the border widths are reported in
+`NodeLayout::border`. Hosts set `MathComputedStyle::{margin, padding, border}` (used values in px)
+and paint the border themselves.
+
+Without a host, the standalone parser reads physical `margin*`, `padding*`, `border`, `border-width`,
+`border-style` and the per-side forms (`border-left`, `border-top-width`, …) from an inline `style`.
+As in CSS, a border without a line style has no width. The SVG renderer paints `border-color` and
+`border-style` too: `solid` as mitred sides, `dashed` and `dotted` as strokes, and `double`, `groove`,
+`ridge`, `inset` and `outset` as solid. Border radii, logical properties and `calc()` are not supported.
+
+`<mi style="margin: 0 0.2em; padding: 2px 4px; border: 1px solid red">x</mi>`
 
 ---
 
