@@ -357,9 +357,9 @@ fn a_stretched_variant_has_the_italic_correction_of_the_variant() {
 
 /// Like a browser, which does not kern two glyphs across the boundary of an inline box with
 /// padding, border or margin there, formel does not apply the font's cut-in kerning (which
-/// describes the corners of glyphs) to a side with one of these edges. The italic correction
-/// goes inside the box, before the edge, and the script attaches to the margin box. Edges at the far side and above or below leave the
-/// kerning alone.
+/// describes the corners of glyphs) to a side with one of these edges. The script attaches to
+/// the margin box, one italic correction further. Edges at the far side and above or below leave
+/// the kerning alone.
 #[test]
 fn an_edge_on_the_side_of_a_script_removes_kerning_but_other_edges_do_not() {
     let gap = |element: &str, base: &str, style: &str, script_style: &str| {
@@ -376,8 +376,8 @@ fn an_edge_on_the_side_of_a_script_removes_kerning_but_other_edges_do_not() {
     };
     // T: advance 610, italic correction 65, kern 30
     assert_eq!(gap("msup", "T", "", ""), 705.0);
-    // an edge to the right of the glyph: no kern; the correction is inside the box, before the
-    // edge, so a small edge is a small adjustment
+    // an edge to the right of the glyph: no kern; the script sits one correction past the margin
+    // box, so a small edge is a small adjustment
     for edge in [
         "padding-right: 10px",
         "margin-right: 10px",
@@ -447,12 +447,11 @@ fn an_edge_on_the_side_of_a_script_removes_kerning_but_other_edges_do_not() {
     );
 }
 
-/// The italic correction of a large operator is the offset between its scripts, not an overhang
-/// past its advance. An edge on the right does not enclose it (there is no overhang) but drops it
-/// like any other: scripts and limits are no longer offset from one another and attach to the
-/// margin box.
+/// The italic correction of a large operator is the offset between its scripts. An edge does
+/// not change it (MathML Core 3.1.2 and Chromium): the scripts attach to the margin box and
+/// keep their offset from one another.
 #[test]
-fn an_edge_on_a_large_operator_removes_the_offset_of_its_scripts() {
+fn an_edge_on_a_large_operator_keeps_the_offset_of_its_scripts() {
     let positions = |element: &str, style: &str, scripts: usize| {
         let scripts = A.repeat(scripts);
         let laid = lay_out(&format!(
@@ -484,15 +483,15 @@ fn an_edge_on_a_large_operator_removes_the_offset_of_its_scripts() {
             let style = format!("{edge}: {size}px");
             // both scripts at the margin box of the operator
             let (_, edged) = positions("msubsup", &style, 2);
-            assert_eq!(edged[0], edged[1], "{style}");
+            assert_eq!(edged[1] - edged[0], correction, "{style}");
             assert_eq!(edged[1], plain[1] + size, "{style}");
-            // limits no longer offset from one another: both centred on the same box
+            // the limits keep their offset, and the base is centred over its margin box
             let (_, under) = positions("munder", &style, 1);
             let (_, over) = positions("mover", &style, 1);
-            assert_eq!(under[0], over[0], "{style}");
+            assert_eq!(over[0] - under[0], correction, "{style}");
         }
     }
-    // a left edge keeps the offset
+    // so does a left edge
     let (_, left) = positions("msubsup", "padding-left: 10px", 2);
     assert_eq!(left[1] - left[0], correction);
 }

@@ -180,11 +180,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             Some((ascent, descent)) => with_strut(content, ascent, descent),
             None => content,
         };
-        // The correction of a large operator is not an overhang to enclose, see `inflate`.
-        let largeop = self
-            .embellished_properties(node, ctx.form)
-            .is_some_and(|p| p.largeop);
-        let mut node_box = inflate(content, &style, include_margin, !largeop);
+        let mut node_box = inflate(content, &style, include_margin);
         node_box.node = Some(node);
         node_box.phantom |= element == MathElement::Mphantom;
         node_box
@@ -469,23 +465,16 @@ fn with_strut<Id: Copy>(content: LBox<Id>, ascent: f32, descent: f32) -> LBox<Id
 ///
 /// # Edges and the glyph's own metrics
 ///
-/// A script, or the next atom in a row, attaches to the margin box of its neighbour. The italic
-/// correction and the cut-in kerning of the MATH table describe the shape of a glyph (its
-/// overhang and its corners), not that of a box. So a non-zero padding, border or margin on the
-/// side where the neighbour attaches changes both there:
+/// A script, or the next atom in a row, attaches to the margin box of its neighbour (Core 3.1.2),
+/// and the italic correction is a property of the content that edges do not change: a
+/// superscript sits one correction past the margin box, and for a large operator the scripts
+/// and limits keep their offset from one another. Core words this as the correction growing by
+/// the inline-end edges, which, with the margin box already including them, would count a right
+/// edge twice; Chromium moves a superscript by the edge once, and so do we.
 ///
-/// - the italic correction becomes part of the content: the box is that much wider, so that the
-///   edge goes after the glyph's overhang instead of through it, and the box passes on no
-///   correction of its own (as for the last glyph of a formula). The neighbour is then placed
-///   by the box alone, and a small edge is a small adjustment of where it would have been;
-/// - `LBox::first_glyph` and `LBox::last_glyph` find no glyph behind an edge, so there is no
-///   kerning against it.
-///
-/// For a large operator the italic correction is the offset between its scripts (the subscript
-/// sits one correction left of the superscript, and limits are shifted by half of it each way),
-/// not an overhang past its advance. There is nothing to enclose, so it is not added to the
-/// content, but it is dropped like any other: with an edge on the right the scripts and the
-/// limits are no longer offset from one another, and sit at the margin box.
+/// The cut-in kerning of the MATH table (not in Core) describes the corners of a glyph, not
+/// those of a box. So a non-zero padding, border or margin on the side where the neighbour
+/// attaches removes it: `LBox::first_glyph` and `LBox::last_glyph` find no glyph behind an edge.
 ///
 /// The kerning is lost abruptly: any non-zero edge, however small, removes it. This mirrors
 /// browsers, which stop kerning two glyphs across an inline box boundary that has a non-zero
@@ -500,7 +489,6 @@ fn inflate<Id: Copy>(
     content: LBox<Id>,
     style: &MathComputedStyle,
     include_margin: bool,
-    pack_correction: bool,
 ) -> LBox<Id> {
     let margin = if include_margin {
         style.margin
@@ -521,14 +509,7 @@ fn inflate<Id: Copy>(
         style.padding.left != 0.0 || style.border.left != 0.0 || margin.left != 0.0,
         style.padding.right != 0.0 || style.border.right != 0.0 || margin.right != 0.0,
     );
-    // With an edge on the right the italic correction is part of the content, like at the end
-    // of a formula: the edge goes after the glyph's overhang instead of through it.
-    let packed = if edged.1 && pack_correction {
-        inner_metrics.italic_correction
-    } else {
-        0.0
-    };
-    let advance = inner_metrics.advance + packed + edges.horizontal();
+    let advance = inner_metrics.advance + edges.horizontal();
     let horizontal_edges = edges.left != 0.0 || edges.right != 0.0;
     let mut outer = LBox::boxes(vec![inner]);
     // The ink covers the box and any glyph overhang past it: an italic letter's slant can reach
@@ -550,12 +531,8 @@ fn inflate<Id: Copy>(
         descent: inner_metrics.descent + edges.bottom,
         ink_left,
         ink_width: ink_right - ink_left,
-        // See the discussion of edges above.
-        italic_correction: if edged.1 {
-            0.0
-        } else {
-            inner_metrics.italic_correction
-        },
+        // Unchanged: see the discussion of edges above.
+        italic_correction: inner_metrics.italic_correction,
         top_accent_attachment: inner_metrics.top_accent_attachment + edges.left,
     };
     outer.margin = margin;
