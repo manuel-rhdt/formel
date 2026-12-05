@@ -268,6 +268,9 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         LBox::boxes(result)
     }
 
+    /// Places a script after the nucleus at its advance, which includes the nucleus's edges (the
+    /// margin box), plus the nucleus's italic correction and the cut-in kerning. Edges on the
+    /// nucleus or the script remove the latter two on their side, see `inflate`.
     fn position_attachment(
         &self,
         attachment: &mut Box_<T>,
@@ -308,7 +311,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         };
         // The heights are those of the glyphs' boxes: padding, border and margin above and below
         // shift the scripts but do not move the glyph corners that the font kerns. (An edge at
-        // the side of the corner removes the kerning, see `LBox::first_glyph`.)
+        // the side of the corner removes the kerning, see `inflate`.)
         let (nucleus_ascent, nucleus_descent) = (
             nucleus.metrics.ascent - nucleus.edges.top,
             nucleus.metrics.descent - nucleus.edges.bottom,

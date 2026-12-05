@@ -78,10 +78,8 @@ pub(crate) struct LBox<Id> {
     /// Padding, border and margin together: the space between the box's outer edge and its
     /// content, which `metrics` include.
     pub edges: Edges<f32>,
-    /// Whether any of padding, border and margin is non-zero on the left and on the right.
-    /// Like a browser, which does not kern a pair of glyphs across an inline box boundary that
-    /// has such an edge, there is no cut-in kerning at a side with an edge: the corners there
-    /// are those of a box. Edges at the far side and above or below leave it alone.
+    /// Whether any of padding, border and margin is non-zero on the left and on the right. Such
+    /// a side has no italic correction and no cut-in kerning, see `inflate`.
     pub edged: (bool, bool),
     /// Lay out but don't paint the contents (`<mphantom>`).
     pub phantom: bool,
@@ -269,8 +267,8 @@ impl<Id: Copy> LBox<Id> {
     }
 
     /// The first glyph in this box (searching the first child recursively), with the run's
-    /// owner and scale.
-    /// There is none behind an edge on the left, in this box or one on the way to the glyph.
+    /// owner and scale. There is none behind an edge on the left, in this box or in one on the
+    /// way to the glyph (see `inflate`).
     pub fn first_glyph(&self) -> Option<(MathGlyph, Id, f32)> {
         if self.edged.0 {
             return None;
@@ -282,7 +280,8 @@ impl<Id: Copy> LBox<Id> {
         }
     }
 
-    /// See [`first_glyph`](Self::first_glyph).
+    /// The last glyph, or none behind an edge on the right; see
+    /// [`first_glyph`](Self::first_glyph).
     pub fn last_glyph(&self) -> Option<(MathGlyph, Id, f32)> {
         if self.edged.1 {
             return None;

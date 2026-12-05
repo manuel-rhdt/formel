@@ -462,6 +462,29 @@ fn with_strut<Id: Copy>(content: LBox<Id>, ascent: f32, descent: f32) -> LBox<Id
 
 /// Applies the CSS box model (MathML Core 3.1.1): adds padding, border and (unless this is the
 /// root) margin around a node's content box.
+///
+/// # Edges and the glyph's own metrics
+///
+/// A script, or the next atom in a row, attaches to the margin box of its neighbour. The italic
+/// correction and the cut-in kerning of the MATH table describe the shape of a glyph (its
+/// overhang and its corners), not that of a box. So a non-zero padding, border or margin on the
+/// side where the neighbour attaches removes both there:
+///
+/// - the italic correction is zeroed in the metrics of the box (see `edged` below), so that
+///   neither a script nor the following atom of a row is offset by it, and the edge alone sets
+///   the distance;
+/// - `LBox::first_glyph` and `LBox::last_glyph` find no glyph behind an edge, so there is no
+///   kerning against it.
+///
+/// This is deliberately discontinuous: any non-zero edge, however small, removes both. It mirrors
+/// browsers, which stop kerning two glyphs across an inline box boundary that has a non-zero
+/// margin, padding or border there (checked in Chromium; far-side, vertical and enclosing edges
+/// leave kerning alone). An edge on the far side, above or below, or around both glyphs changes
+/// nothing, and neither does `border-style: none`, whose used width is 0.
+///
+/// Each of padding, border and margin is tested on its own, so a border that a negative margin
+/// cancels still counts. The glyph's ink may still reach past the box: the ink extent is
+/// widened by the overhang on the side without an edge.
 fn inflate<Id: Copy>(
     content: LBox<Id>,
     style: &MathComputedStyle,
@@ -508,9 +531,7 @@ fn inflate<Id: Copy>(
         descent: inner_metrics.descent + edges.bottom,
         ink_left,
         ink_width: ink_right - ink_left,
-        // A script or the next atom attaches to the margin box. With an edge on the right the
-        // glyph's overhang is no longer what the neighbour has to clear, and the edge sets the
-        // distance instead of the italic correction.
+        // See the discussion of edges above.
         italic_correction: if edged.1 {
             0.0
         } else {
