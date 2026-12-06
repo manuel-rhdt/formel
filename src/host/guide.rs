@@ -200,31 +200,19 @@
 //!
 //! ## 4. Tables
 //!
-//! formel applies MathML Core's cell padding and, like Gecko, trims it at the left and right of
-//! the table. The first and last row keep their vertical padding, as in MathML Core, except in a
-//! framed table, which reserves its own spacing. Inline padding on an individual cell overrides
-//! the defaults.
+//! Every `<mtable>` has the same default spacing, whether it is a matrix, `cases` or an
+//! alignment, as MathML does not tell them apart:
 //!
-//! ```css
-//! mtd { padding: 0.5ex 0.4em; }
-//! :is(mtr, mlabeledtr) > mtd:first-child { padding-left: 0; }
-//! :is(mtr, mlabeledtr) > mtd:last-child { padding-right: 0; }
-//! mtable:is([frame="solid"], [frame="dashed"]) > :is(mtr, mlabeledtr):first-child > mtd {
-//!     padding-top: 0;
-//! }
-//! mtable:is([frame="solid"], [frame="dashed"]) > :is(mtr, mlabeledtr):last-child > mtd {
-//!     padding-bottom: 0;
-//! }
-//! ```
+//! - Every cell holds a strut as in TeX, `0.84em` above the baseline and `0.36em` below
+//!   ([`MathTree::table_row_strut`]).
+//! - Rows are `0.2em` apart and columns `0.8em`, as cell padding of half the gap on either side.
+//!   Ordinary rows have their baselines `1.4em` apart.
+//! - There is no padding around the table. A framed table has its `framespacing` there.
 //!
-//! The standalone renderer deliberately leaves LaTeX's environment-specific spacing to the
-//! MathML producer. For example, [amsmath's `cases`] sets `\arraystretch` to `1.2`. A producer
-//! can preserve that kind of spacing by setting cell padding and adding a zero-width space,
-//! such as `<mspace width="0" height="0.84em" depth="0.36em"/>` for an ordinary matrix.
-//! A host can also supply its own minimum cell ascent and descent with
-//! [`MathTree::table_row_strut`].
-//!
-//! [amsmath's `cases`]: https://github.com/latex3/latex2e/blob/main/required/amsmath/amsmath.dtx#L2565-L2579
+//! The MathML 3 attributes `rowspacing` and `columnspacing` of `<mtable>` replace the two gaps;
+//! both take a list, whose last value repeats. Inline padding on an individual cell overrides the
+//! defaults. MathML Core instead pads every cell by `0.5ex 0.4em` on all sides, has no strut and
+//! ignores these attributes.
 //!
 //! ## 5. What formel does itself
 //!

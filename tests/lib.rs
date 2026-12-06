@@ -189,58 +189,88 @@ fn fraction_centering_test() {
     })
 }
 
-/// The x-height of the test font, in font units.
-fn test_ex() -> f32 {
+/// The padding (top, right, bottom, left) in em of every `<mtd>`, in document order.
+fn cell_paddings(xml: &str) -> Vec<[f32; 4]> {
+    use formel::host::MathTree;
+
+    let doc = mathmlparser::parse(xml.as_bytes()).unwrap();
     TEST_FONT.with(|font| {
-        font.x_height()
-            .unwrap_or_else(|| font.shape("x", Default::default())[0].extents.ascent) as f32
+        let em = font.units_per_em() as f32;
+        let options = StyleOptions {
+            font_size: em,
+            ..Default::default()
+        };
+        let styled = doc.style(font, options);
+        (0..doc.len())
+            .filter(|&id| doc.node(id).element == MathElement::Mtd)
+            .map(|id| {
+                let p = styled.style(id).padding;
+                [p.top, p.right, p.bottom, p.left].map(|v| (v / em * 1000.0).round() / 1000.0)
+            })
+            .collect()
     })
 }
 
 #[test]
-fn framed_table_does_not_add_cell_padding_to_the_frame_spacing() {
-    for frame in ["solid", "dashed"] {
-        let xml = format!(r#"<mtable frame="{frame}"><mtr><mtd><mn>1</mn></mtd></mtr></mtable>"#);
-        layout_xml(&xml, |doc, layout| {
-            let find = |element| {
-                (0..doc.len())
-                    .find(|&id| doc.node(id).element == element)
-                    .expect("element exists")
-            };
-            let cell = layout(find(MathElement::Mtd));
-            let number = layout(find(MathElement::Mn));
-            assert!((cell.size.height - number.size.height).abs() < 1e-2);
-        });
-    }
-}
-
-#[test]
-fn single_cell_table_has_vertical_padding_only_and_no_strut() {
-    layout_xml(
-        "<mtable><mtr><mtd><mn>1</mn></mtd></mtr></mtable>",
-        |doc, layout| {
-            let find = |element| {
-                (0..doc.len())
-                    .find(|&id| doc.node(id).element == element)
-                    .expect("element exists")
-            };
-            let (cell, number) = (
-                layout(find(MathElement::Mtd)),
-                layout(find(MathElement::Mn)),
-            );
-            let ex = test_ex();
-            assert!((cell.size.width - number.size.width).abs() < 1e-2);
-            assert!((cell.size.height - number.size.height - ex).abs() < 1e-2);
-            assert!((cell.baseline - number.baseline - ex / 2.0).abs() < 1e-2);
-        },
+fn table_spacing_is_only_between_cells() {
+    assert_eq!(
+        cell_paddings(
+            "<mtable><mtr><mtd/><mtd/></mtr><mtr><mtd/><mtd/></mtr><mtr><mtd/><mtd/></mtr></mtable>"
+        ),
+        [
+            [0.0, 0.4, 0.1, 0.0],
+            [0.0, 0.0, 0.1, 0.4],
+            [0.1, 0.4, 0.1, 0.0],
+            [0.1, 0.0, 0.1, 0.4],
+            [0.1, 0.4, 0.0, 0.0],
+            [0.1, 0.0, 0.0, 0.4],
+        ]
     );
 }
 
 #[test]
-fn table_pads_between_cells_and_above_and_below() {
+fn rowspacing_and_columnspacing_replace_the_default_gaps() {
+    // the last value repeats
+    assert_eq!(
+        cell_paddings(
+            r#"<mtable rowspacing="0.4em" columnspacing="1em 0em">
+            <mtr><mtd/><mtd/><mtd/><mtd/></mtr><mtr><mtd/></mtr></mtable>"#
+        ),
+        [
+            [0.0, 0.5, 0.2, 0.0],
+            [0.0, 0.0, 0.2, 0.5],
+            [0.0, 0.0, 0.2, 0.0],
+            [0.0, 0.0, 0.2, 0.0],
+            [0.2, 0.0, 0.0, 0.0],
+        ]
+    );
+}
+
+#[test]
+fn spanning_and_labeled_cells_are_spaced_by_their_grid_position() {
+    assert_eq!(
+        cell_paddings(
+            r#"<mtable rowspacing="0.2em 0.6em" columnspacing="0.2em 0.6em">
+            <mtr><mtd columnspan="2"/><mtd rowspan="2"/></mtr>
+            <mlabeledtr><mtd/><mtd/><mtd/></mlabeledtr>
+            <mtr><mtd/></mtr></mtable>"#
+        ),
+        [
+            [0.0, 0.3, 0.1, 0.0],
+            [0.0, 0.0, 0.3, 0.3],
+            // the label
+            [0.0, 0.0, 0.0, 0.0],
+            [0.1, 0.1, 0.3, 0.0],
+            [0.1, 0.0, 0.3, 0.1],
+            [0.3, 0.0, 0.0, 0.0],
+        ]
+    );
+}
+
+#[test]
+fn table_rows_have_a_strut_and_a_gap() {
     layout_xml(
-        "<mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>1</mn></mtd></mtr>\
-         <mtr><mtd><mn>1</mn></mtd><mtd><mn>1</mn></mtd></mtr></mtable>",
+        "<mtable><mtr><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd></mtr></mtable>",
         |doc, layout| {
             let find_all = |element| {
                 (0..doc.len())
@@ -252,16 +282,39 @@ fn table_pads_between_cells_and_above_and_below() {
                 .into_iter()
                 .map(&layout)
                 .collect();
-            let number = layout(find_all(MathElement::Mn)[0]);
             let em = TEST_FONT.with(|font| font.units_per_em() as f32);
-            let ex = test_ex();
-            assert!((table.size.width - 2.0 * number.size.width - 0.8 * em).abs() < 1e-2);
             let first_baseline = rows[0].location.y + rows[0].baseline;
             let second_baseline = rows[1].location.y + rows[1].baseline;
-            assert!((second_baseline - first_baseline - number.size.height - ex).abs() < 1e-2);
-            assert!((table.size.height - 2.0 * number.size.height - 2.0 * ex).abs() < 1e-2);
+            assert!((second_baseline - first_baseline - 1.4 * em).abs() < 1e-2);
+            assert!((table.size.height - 2.6 * em).abs() < 1e-2);
         },
     );
+}
+
+/// The strut and the padding both wrap the content of a cell.
+#[test]
+fn alignment_groups_work_with_the_default_strut_and_padding() {
+    let row = |lhs: &str| {
+        format!(
+            "<mtr><mtd><maligngroup groupalign=\"right\"/><mn>{lhs}</mn>\
+             <maligngroup groupalign=\"left\"/><mo>=</mo></mtd><mtd/></mtr>"
+        )
+    };
+    let xml = format!("<mtable>{}{}</mtable>", row("1"), row("1000"));
+    layout_xml(&xml, |doc, layout| {
+        let find_all = |element| {
+            (0..doc.len())
+                .filter(|&id| doc.node(id).element == element)
+                .collect::<Vec<_>>()
+        };
+        let operators: Vec<_> = find_all(MathElement::Mo).into_iter().map(&layout).collect();
+        assert!((operators[0].location.x - operators[1].location.x).abs() < 1e-2);
+        let cells: Vec<_> = find_all(MathElement::Mtd)
+            .into_iter()
+            .map(&layout)
+            .collect();
+        assert!((cells[0].size.width - cells[2].size.width).abs() < 1e-2);
+    });
 }
 
 #[test]
@@ -313,7 +366,7 @@ fn table_row_grows_to_fit_tall_content_and_inline_padding() {
             let row = layout(row);
             let em = TEST_FONT.with(|font| font.units_per_em() as f32);
             assert!((row.baseline - 1.1 * em).abs() < 1e-2);
-            assert!((row.size.height - row.baseline - 0.5 * em - test_ex() / 2.0).abs() < 1e-2);
+            assert!((row.size.height - row.baseline - 0.5 * em).abs() < 1e-2);
         },
     );
 }

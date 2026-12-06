@@ -182,6 +182,10 @@ impl MathTree for Doc {
     fn font(&self, _node: Id) -> Self::Font {
         self.font.clone()
     }
+    // the table tests here are about the host's own geometry
+    fn table_row_strut(&self, _table: Id) -> Option<(f32, f32)> {
+        None
+    }
     fn text(&self, node: Id) -> Option<Cow<'_, str>> {
         self.nodes[node].text.as_deref().map(Cow::Borrowed)
     }
