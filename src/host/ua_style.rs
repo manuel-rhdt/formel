@@ -297,7 +297,10 @@ where
     }
 
     /// Uses [Gecko's table padding defaults]: `0.5ex` vertically and `0.4em` horizontally
-    /// per cell side, trimmed at the perimeter. The layout engine handles frame spacing.
+    /// per cell side, trimmed at the left and right of the table. Unlike Gecko, and as MathML
+    /// Core does, the first and last row keep their vertical padding, so that delimiters
+    /// around a table are not too small. A framed table trims it too: the layout engine adds
+    /// the frame spacing.
     ///
     /// This deliberately departs from LaTeX's environment-specific struts and gaps. A bare
     /// `<mtable>` does not tell us whether it came from a matrix, `cases`, or an alignment.
@@ -340,6 +343,9 @@ where
         }
         if let Some((table, row_index)) = grandparent
             && structure.element(table) == Some(MathElement::Mtable)
+            && structure
+                .attribute(table, "frame")
+                .is_some_and(|frame| matches!(frame.trim(), "solid" | "dashed"))
         {
             if row_index == 0 {
                 style.padding.top = 0.0;
