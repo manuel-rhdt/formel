@@ -189,8 +189,33 @@ fn fraction_centering_test() {
     })
 }
 
+/// The x-height of the test font, in font units.
+fn test_ex() -> f32 {
+    TEST_FONT.with(|font| {
+        font.x_height()
+            .unwrap_or_else(|| font.shape("x", Default::default())[0].extents.ascent) as f32
+    })
+}
+
 #[test]
-fn single_cell_table_has_no_perimeter_padding_or_strut() {
+fn framed_table_does_not_add_cell_padding_to_the_frame_spacing() {
+    for frame in ["solid", "dashed"] {
+        let xml = format!(r#"<mtable frame="{frame}"><mtr><mtd><mn>1</mn></mtd></mtr></mtable>"#);
+        layout_xml(&xml, |doc, layout| {
+            let find = |element| {
+                (0..doc.len())
+                    .find(|&id| doc.node(id).element == element)
+                    .expect("element exists")
+            };
+            let cell = layout(find(MathElement::Mtd));
+            let number = layout(find(MathElement::Mn));
+            assert!((cell.size.height - number.size.height).abs() < 1e-2);
+        });
+    }
+}
+
+#[test]
+fn single_cell_table_has_vertical_padding_only_and_no_strut() {
     layout_xml(
         "<mtable><mtr><mtd><mn>1</mn></mtd></mtr></mtable>",
         |doc, layout| {
@@ -203,15 +228,16 @@ fn single_cell_table_has_no_perimeter_padding_or_strut() {
                 layout(find(MathElement::Mtd)),
                 layout(find(MathElement::Mn)),
             );
+            let ex = test_ex();
             assert!((cell.size.width - number.size.width).abs() < 1e-2);
-            assert!((cell.size.height - number.size.height).abs() < 1e-2);
-            assert!((cell.baseline - number.baseline).abs() < 1e-2);
+            assert!((cell.size.height - number.size.height - ex).abs() < 1e-2);
+            assert!((cell.baseline - number.baseline - ex / 2.0).abs() < 1e-2);
         },
     );
 }
 
 #[test]
-fn table_pads_between_cells_but_not_at_the_perimeter() {
+fn table_pads_between_cells_and_above_and_below() {
     layout_xml(
         "<mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>1</mn></mtd></mtr>\
          <mtr><mtd><mn>1</mn></mtd><mtd><mn>1</mn></mtd></mtr></mtable>",
@@ -228,16 +254,12 @@ fn table_pads_between_cells_but_not_at_the_perimeter() {
                 .collect();
             let number = layout(find_all(MathElement::Mn)[0]);
             let em = TEST_FONT.with(|font| font.units_per_em() as f32);
-            let ex = TEST_FONT.with(|font| {
-                font.x_height()
-                    .unwrap_or_else(|| font.shape("x", Default::default())[0].extents.ascent)
-                    as f32
-            });
+            let ex = test_ex();
             assert!((table.size.width - 2.0 * number.size.width - 0.8 * em).abs() < 1e-2);
             let first_baseline = rows[0].location.y + rows[0].baseline;
             let second_baseline = rows[1].location.y + rows[1].baseline;
             assert!((second_baseline - first_baseline - number.size.height - ex).abs() < 1e-2);
-            assert!((table.size.height - 2.0 * number.size.height - ex).abs() < 1e-2);
+            assert!((table.size.height - 2.0 * number.size.height - 2.0 * ex).abs() < 1e-2);
         },
     );
 }
@@ -291,7 +313,7 @@ fn table_row_grows_to_fit_tall_content_and_inline_padding() {
             let row = layout(row);
             let em = TEST_FONT.with(|font| font.units_per_em() as f32);
             assert!((row.baseline - 1.1 * em).abs() < 1e-2);
-            assert!((row.size.height - row.baseline - 0.5 * em).abs() < 1e-2);
+            assert!((row.size.height - row.baseline - 0.5 * em - test_ex() / 2.0).abs() < 1e-2);
         },
     );
 }

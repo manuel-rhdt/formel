@@ -200,16 +200,21 @@
 //!
 //! ## 4. Tables
 //!
-//! Like Gecko, formel applies MathML Core's cell padding between cells and trims it at the
-//! perimeter. Table frames reserve their own spacing. Inline padding on an individual cell
-//! overrides the defaults.
+//! formel applies MathML Core's cell padding and, like Gecko, trims it at the left and right of
+//! the table. The first and last row keep their vertical padding, as in MathML Core, except in a
+//! framed table, which reserves its own spacing. Inline padding on an individual cell overrides
+//! the defaults.
 //!
 //! ```css
 //! mtd { padding: 0.5ex 0.4em; }
 //! :is(mtr, mlabeledtr) > mtd:first-child { padding-left: 0; }
 //! :is(mtr, mlabeledtr) > mtd:last-child { padding-right: 0; }
-//! mtable > :is(mtr, mlabeledtr):first-child > mtd { padding-top: 0; }
-//! mtable > :is(mtr, mlabeledtr):last-child > mtd { padding-bottom: 0; }
+//! mtable:is([frame="solid"], [frame="dashed"]) > :is(mtr, mlabeledtr):first-child > mtd {
+//!     padding-top: 0;
+//! }
+//! mtable:is([frame="solid"], [frame="dashed"]) > :is(mtr, mlabeledtr):last-child > mtd {
+//!     padding-bottom: 0;
+//! }
 //! ```
 //!
 //! The standalone renderer deliberately leaves LaTeX's environment-specific spacing to the
