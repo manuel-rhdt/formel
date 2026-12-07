@@ -200,14 +200,15 @@
 //!
 //! ## 4. Tables
 //!
-//! Every `<mtable>` has the same default spacing, whether it is a matrix, `cases` or an
-//! alignment, as MathML does not tell them apart:
+//! MathML does not say whether an `<mtable>` is a matrix, `cases` or an alignment, so the default
+//! spacing depends only on `displaystyle`:
 //!
 //! - Every cell holds a strut as in TeX, `0.84em` above the baseline and `0.36em` below
 //!   ([`MathTree::table_row_strut`]).
-//! - Rows are `0.2em` apart and columns `1em`, as cell padding of half the gap on either side.
-//!   Ordinary rows have their baselines `1.4em` apart. The column gap is that of LaTeX's
-//!   matrices; their rows have no gap, which is too tight for alignments.
+//! - Rows are `0.2em` apart, or `0.35em` in a table with `displaystyle="true"`, so that
+//!   ordinary rows have their baselines `1.4em` or `1.55em` apart.
+//! - Columns are `1em` apart, as in LaTeX's matrices. Each cell gets half of a gap as padding on
+//!   either side of the boundary.
 //! - There is no padding around the table. A framed table has its `framespacing` there.
 //!
 //! The MathML 3 attributes `rowspacing` and `columnspacing` of `<mtable>` replace the two gaps;

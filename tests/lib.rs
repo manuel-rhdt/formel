@@ -318,22 +318,21 @@ fn alignment_groups_work_with_the_default_strut_and_padding() {
 }
 
 #[test]
-fn display_style_does_not_change_default_cell_padding() {
-    let height = |display| {
-        let xml = format!(
-            r#"<mtable displaystyle="{display}"><mtr><mtd><mn>1</mn></mtd></mtr>
-            <mtr><mtd><mn>1</mn></mtd></mtr></mtable>"#
-        );
-        let mut height = 0.0;
-        layout_xml(&xml, |doc, layout| {
-            let table = (0..doc.len())
-                .find(|&id| doc.node(id).element == MathElement::Mtable)
-                .unwrap();
-            height = layout(table).size.height;
-        });
-        height
+fn display_style_tables_have_a_wider_row_gap() {
+    let table = |attributes: &str| {
+        cell_paddings(&format!(
+            "<mtable {attributes}><mtr><mtd/></mtr><mtr><mtd/></mtr></mtable>"
+        ))
     };
-    assert_eq!(height(true), height(false));
+    assert_eq!(
+        table(r#"displaystyle="true""#),
+        [[0.0, 0.0, 0.175, 0.0], [0.175, 0.0, 0.0, 0.0]]
+    );
+    assert_eq!(table(r#"displaystyle="false""#), table(""));
+    assert_eq!(
+        table(r#"displaystyle="true" rowspacing="0.2em""#),
+        table("")
+    );
 }
 
 #[test]
