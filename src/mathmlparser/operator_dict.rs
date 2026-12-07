@@ -98,7 +98,7 @@ pub static DICTIONARY: [_Entry<u8>; 1155] = [
     _Entry { character: '\u{60}', form: Form::Postfix, lspace: 0, rspace: 0, flags: 0 },
     _Entry { character: '\u{7B}', form: Form::Prefix, lspace: 0, rspace: 0, flags: FENCE | STRETCHY | SYMMETRIC },
     _Entry { character: '\u{7C}', form: Form::Prefix, lspace: 0, rspace: 0, flags: FENCE | STRETCHY | SYMMETRIC },
-    _Entry { character: '\u{7C}', form: Form::Infix, lspace: 5, rspace: 5, flags: FENCE },
+    _Entry { character: '\u{7C}', form: Form::Infix, lspace: 2, rspace: 2, flags: FENCE | STRETCHY | SYMMETRIC },
     _Entry { character: '\u{7C}', form: Form::Postfix, lspace: 0, rspace: 0, flags: FENCE | STRETCHY | SYMMETRIC },
     _Entry { character: '\u{7D}', form: Form::Postfix, lspace: 0, rspace: 0, flags: FENCE | STRETCHY | SYMMETRIC },
     _Entry { character: '\u{7E}', form: Form::Postfix, lspace: 0, rspace: 0, flags: STRETCHY },
@@ -130,8 +130,8 @@ pub static DICTIONARY: [_Entry<u8>; 1155] = [
     _Entry { character: '\u{2F7}', form: Form::Postfix, lspace: 0, rspace: 0, flags: STRETCHY },
     _Entry { character: '\u{302}', form: Form::Postfix, lspace: 0, rspace: 0, flags: STRETCHY },
     _Entry { character: '\u{311}', form: Form::Postfix, lspace: 0, rspace: 0, flags: 0 },
-    _Entry { character: '\u{2016}', form: Form::Prefix, lspace: 0, rspace: 0, flags: FENCE | STRETCHY | SYMMETRIC },
-    _Entry { character: '\u{2016}', form: Form::Postfix, lspace: 0, rspace: 0, flags: FENCE | STRETCHY | SYMMETRIC },
+    _Entry { character: '\u{2016}', form: Form::Prefix, lspace: 0, rspace: 0, flags: FENCE | STRETCHY },
+    _Entry { character: '\u{2016}', form: Form::Postfix, lspace: 0, rspace: 0, flags: FENCE | STRETCHY },
     _Entry { character: '\u{2018}', form: Form::Prefix, lspace: 0, rspace: 0, flags: FENCE },
     _Entry { character: '\u{2019}', form: Form::Postfix, lspace: 0, rspace: 0, flags: FENCE },
     _Entry { character: '\u{201A}', form: Form::Postfix, lspace: 0, rspace: 0, flags: 0 },
@@ -1283,11 +1283,40 @@ mod tests {
         assert_eq!(spacing(entry('\u{D7}', Form::Infix)), (3, 3));
         assert_eq!(spacing(entry('+', Form::Infix)), (4, 4));
         assert_eq!(spacing(entry('+', Form::Prefix)), (0, 0));
-        // a relation has thick space, and the vertical bar is not stretchy as an infix operator
+        // a relation has thick space
         assert_eq!(spacing(entry('=', Form::Infix)), (5, 5));
-        assert!(!entry('|', Form::Infix).flags.contains(Flags::STRETCHY));
         assert!(entry('(', Form::Prefix).flags.contains(Flags::FENCE));
         assert!(entry(',', Form::Infix).flags.contains(Flags::SEPARATOR));
+    }
+
+    /// Where Core is a regression from MathML 3 the MathML 3 rows are used (`OVERRIDES` of the
+    /// generator): an absolute value written without an enclosing mrow has an infix bar, which
+    /// is thin (2/18 em) and stretchy there, and Core's 5/18 em makes it look like a binary
+    /// operator. The double bar is not symmetric.
+    #[test]
+    fn the_vertical_bars_follow_the_mathml3_table() {
+        let entry = |c, form| find_entry(c, form).unwrap();
+        let bar = entry('|', Form::Infix);
+        assert_eq!((bar.lspace, bar.rspace), (2, 2));
+        assert!(
+            bar.flags
+                .contains(Flags::STRETCHY | Flags::SYMMETRIC | Flags::FENCE)
+        );
+        for form in [Form::Prefix, Form::Postfix] {
+            let bar = entry('|', form);
+            assert_eq!((bar.lspace, bar.rspace), (0, 0));
+            assert!(bar.flags.contains(Flags::STRETCHY | Flags::SYMMETRIC));
+            let double = entry('\u{2016}', form);
+            assert_eq!((double.lspace, double.rspace), (0, 0));
+            assert!(double.flags.contains(Flags::STRETCHY | Flags::FENCE));
+            assert!(!double.flags.contains(Flags::SYMMETRIC));
+        }
+        // the divides and parallel signs are binary relations that do not stretch
+        for c in ['\u{2223}', '\u{2225}'] {
+            let e = entry(c, Form::Infix);
+            assert_eq!((e.lspace, e.rspace), (5, 5));
+            assert!(!e.flags.contains(Flags::STRETCHY));
+        }
     }
 
     /// MathML Core gives large operators a thin space (3/18 em) on both sides, as TeX puts
