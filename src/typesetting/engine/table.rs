@@ -8,8 +8,9 @@
 //! `rowlines`, `frame`, `framespacing` and `align`, `side` and `minlabelspacing` (for the labels of
 //! `<mlabeledtr>`). List-valued attributes repeat their last value.
 //!
-//! Adjacent cells touch. Spacing comes from cell padding around any strut supplied by the host
-//! (a minimum size of the content of every cell). The legacy `columnspacing` and `rowspacing` attributes are ignored.
+//! Adjacent cells touch. Spacing comes from cell padding around the strut of the host (a minimum
+//! size of the content of every cell). The `columnspacing` and `rowspacing` attributes are part
+//! of the default padding (see [`resolve_ua_styles`](crate::host::resolve_ua_styles)).
 //! Cells may span rows and columns with `rowspan` and `columnspan`; table lines stop at the
 //! cells that span them.
 
@@ -532,15 +533,27 @@ fn has_nested_row<Id>(cell: &LBox<Id>) -> bool {
     matches!(&cell.content, Content::Boxes(v) if v.len() == 1 && v[0].node.is_none())
 }
 
-/// The box holding a cell's children: the cell's own box, or the box inside it if the cell has
-/// padding, a border or a margin.
+/// The box holding a cell's children: the cell's own box, or the box inside the wrappers that a
+/// strut and padding, a border or a margin put around it.
 fn cell_row_mut<Id>(cell: &mut LBox<Id>) -> &mut LBox<Id> {
     if !has_nested_row(cell) {
         return cell;
     }
     match &mut cell.content {
-        Content::Boxes(v) => &mut v[0],
+        Content::Boxes(v) => cell_row_mut(&mut v[0]),
         _ => unreachable!("checked by has_nested_row"),
+    }
+}
+
+/// Widens the wrappers around a cell's row (see [`cell_row_mut`]) by `delta`.
+fn widen_wrappers<Id>(cell: &mut LBox<Id>, delta: f32) {
+    if !has_nested_row(cell) {
+        return;
+    }
+    cell.metrics.advance += delta;
+    cell.metrics.ink_width += delta;
+    if let Content::Boxes(v) = &mut cell.content {
+        widen_wrappers(&mut v[0], delta);
     }
 }
 
@@ -582,9 +595,9 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             let Some(groups) = groups else { continue };
             let column = &columns[cell.column];
             let total: f32 = column.iter().map(|(left, right)| left + right).sum();
-            let nested = has_nested_row(&cell.lbox);
+            let delta = total - cell_row_mut(&mut cell.lbox).metrics.advance;
+            widen_wrappers(&mut cell.lbox, delta);
             let row = cell_row_mut(&mut cell.lbox);
-            let delta = total - row.metrics.advance;
             let Content::Boxes(boxes) = &mut row.content else {
                 continue;
             };
@@ -599,10 +612,6 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             row.metrics.advance = total;
             row.metrics.ink_left = 0.0;
             row.metrics.ink_width = total;
-            if nested {
-                cell.lbox.metrics.advance += delta;
-                cell.lbox.metrics.ink_width += delta;
-            }
         }
     }
 

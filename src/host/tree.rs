@@ -152,9 +152,13 @@ pub trait MathTree {
 
     /// The strut of a MathML table: the minimum (ascent, descent) in px of the content box of
     /// each of its cells, inside the cell's padding, as TeX puts a strut into every cell. Rows
-    /// without cells are this tall too. With no strut, rows take their size from their cells.
-    fn table_row_strut(&self, _table: Self::NodeId) -> Option<(f32, f32)> {
-        None
+    /// without cells are this tall too.
+    ///
+    /// The default is TeX's `\strut` at a 10pt font: `0.84em` above the baseline and `0.36em`
+    /// below, in the table's font size. With `None`, rows take their size from their cells.
+    fn table_row_strut(&self, table: Self::NodeId) -> Option<(f32, f32)> {
+        let font_size = self.style(table).font_size;
+        Some((0.84 * font_size, 0.36 * font_size))
     }
 
     /// The first available math font of `node`'s computed `font-family`.

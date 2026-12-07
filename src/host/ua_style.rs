@@ -296,63 +296,104 @@ where
         }
     }
 
-    /// Uses [Gecko's table padding defaults]: `0.5ex` vertically and `0.4em` horizontally
-    /// per cell side, trimmed at the left and right of the table. Unlike Gecko, and as MathML
-    /// Core does, the first and last row keep their vertical padding, so that delimiters
-    /// around a table are not too small. A framed table trims it too: the layout engine adds
-    /// the frame spacing.
-    ///
-    /// This deliberately departs from LaTeX's environment-specific struts and gaps. A bare
-    /// `<mtable>` does not tell us whether it came from a matrix, `cases`, or an alignment.
-    /// Padding gives generic MathML an overridable default. Producers can set cell padding
-    /// and add explicit struts to preserve their source environment's spacing.
-    ///
-    /// [Gecko's table padding defaults]: https://searchfox.org/firefox-main/source/layout/mathml/mathml.css#293
+    /// MathML does not say whether an `<mtable>` is a matrix, `cases` or an alignment, so the
+    /// default spacing is much the same for all: `0.1em` between rows, or `0.35em` if the table
+    /// has `displaystyle="true"` (whose rows tend to be tall), and `1em` between columns (as in
+    /// LaTeX's matrices). Each cell gets half of a gap as padding on either side of the
+    /// boundary, and there is nothing around the table. The table's MathML 3 attributes
+    /// `rowspacing` and `columnspacing` replace the two gaps. With the strut of
+    /// [`MathTree::table_row_strut`](super::MathTree::table_row_strut) the baselines of ordinary
+    /// rows are `1.3em` apart (`1.55em` in display style).
     fn apply_cell_padding(
         &self,
         style: &mut MathComputedStyle,
         position: Option<Position<S::NodeId>>,
     ) {
         let structure = self.structure;
-        let half_row_gap = 0.5 * self.ex_in_em() * style.font_size;
-        style.padding = Edges {
-            top: half_row_gap,
-            right: 0.4 * style.font_size,
-            bottom: half_row_gap,
-            left: 0.4 * style.font_size,
-        };
         let Some(Position {
-            parent: row,
-            index: column,
+            parent,
+            index,
             grandparent,
         }) = position
         else {
             return;
         };
-        if !matches!(
-            structure.element(row),
-            Some(MathElement::Mtr | MathElement::Mlabeledtr)
-        ) {
+        let span = |node, name| {
+            structure
+                .attribute(node, name)
+                .and_then(|value| value.trim().parse::<usize>().ok())
+        };
+        let column_span = |node| span(node, "columnspan").filter(|&n| n > 0).unwrap_or(1);
+        let Some(node) = structure.children(parent).nth(index) else {
             return;
-        }
-        if column == 0 {
-            style.padding.left = 0.0;
-        }
-        if column + 1 == structure.children(row).count() {
-            style.padding.right = 0.0;
-        }
-        if let Some((table, row_index)) = grandparent
-            && structure.element(table) == Some(MathElement::Mtable)
-            && structure
-                .attribute(table, "frame")
-                .is_some_and(|frame| matches!(frame.trim(), "solid" | "dashed"))
-        {
-            if row_index == 0 {
-                style.padding.top = 0.0;
+        };
+        // the table, the cell's row, its first column and whether it ends its row
+        let (table, row, column, last_column) = match (structure.element(parent), grandparent) {
+            // a cell without a row is a row of its own
+            (Some(MathElement::Mtable), _) => (parent, index, 0, true),
+            (Some(element @ (MathElement::Mtr | MathElement::Mlabeledtr)), Some((table, row))) => {
+                // the first child of `<mlabeledtr>` is its label, which gets no padding
+                let labels = usize::from(element == MathElement::Mlabeledtr);
+                if index < labels {
+                    return;
+                }
+                let column = structure
+                    .children(parent)
+                    .take(index)
+                    .skip(labels)
+                    .map(column_span)
+                    .sum::<usize>();
+                let last_column = index + 1 == structure.children(parent).count();
+                (table, row, column, last_column)
             }
-            if row_index + 1 == structure.children(table).count() {
-                style.padding.bottom = 0.0;
-            }
-        }
+            _ => return,
+        };
+        let row_count = structure.children(table).count();
+        let end_row = match span(node, "rowspan") {
+            Some(0) => row_count,
+            Some(n) => row.saturating_add(n).min(row_count),
+            None => row + 1,
+        };
+        let end_column = column + column_span(node);
+
+        // The gap after row or column `i`: the last value of the list repeats.
+        let gap = |name, i: usize, default_em: f32| {
+            structure
+                .attribute(table, name)
+                .and_then(|list| {
+                    list.split_whitespace()
+                        .filter_map(|value| {
+                            parse_math_length_with_ex(value, style, || self.ex_in_em())
+                        })
+                        .filter(|&length| length >= 0.0)
+                        .take(i + 1)
+                        .last()
+                })
+                .unwrap_or(default_em * style.font_size)
+        };
+        let display = structure
+            .attribute(table, "displaystyle")
+            .is_some_and(|value| value.trim() == "true");
+        let default_row_gap = if display { 0.35 } else { 0.1 };
+        let row_gap = |i| gap("rowspacing", i, default_row_gap) / 2.0;
+        let column_gap = |i| gap("columnspacing", i, 1.0) / 2.0;
+        style.padding = Edges {
+            top: if row == 0 { 0.0 } else { row_gap(row - 1) },
+            right: if last_column {
+                0.0
+            } else {
+                column_gap(end_column - 1)
+            },
+            bottom: if end_row >= row_count {
+                0.0
+            } else {
+                row_gap(end_row - 1)
+            },
+            left: if column == 0 {
+                0.0
+            } else {
+                column_gap(column - 1)
+            },
+        };
     }
 }
