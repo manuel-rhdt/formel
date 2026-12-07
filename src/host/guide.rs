@@ -205,8 +205,8 @@
 //!
 //! - Every cell holds a strut as in TeX, `0.84em` above the baseline and `0.36em` below
 //!   ([`MathTree::table_row_strut`]).
-//! - Rows are `0.2em` apart, or `0.35em` in a table with `displaystyle="true"`, so that
-//!   ordinary rows have their baselines `1.4em` or `1.55em` apart.
+//! - Rows are `0.1em` apart, or `0.35em` in a table with `displaystyle="true"`, so that
+//!   ordinary rows have their baselines `1.3em` or `1.55em` apart.
 //! - Columns are `1em` apart, as in LaTeX's matrices. Each cell gets half of a gap as padding on
 //!   either side of the boundary.
 //! - There is no padding around the table. A framed table has its `framespacing` there.

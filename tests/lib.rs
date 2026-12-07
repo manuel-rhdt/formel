@@ -218,12 +218,12 @@ fn table_spacing_is_only_between_cells() {
             "<mtable><mtr><mtd/><mtd/></mtr><mtr><mtd/><mtd/></mtr><mtr><mtd/><mtd/></mtr></mtable>"
         ),
         [
-            [0.0, 0.5, 0.1, 0.0],
-            [0.0, 0.0, 0.1, 0.5],
-            [0.1, 0.5, 0.1, 0.0],
-            [0.1, 0.0, 0.1, 0.5],
-            [0.1, 0.5, 0.0, 0.0],
-            [0.1, 0.0, 0.0, 0.5],
+            [0.0, 0.5, 0.05, 0.0],
+            [0.0, 0.0, 0.05, 0.5],
+            [0.05, 0.5, 0.05, 0.0],
+            [0.05, 0.0, 0.05, 0.5],
+            [0.05, 0.5, 0.0, 0.0],
+            [0.05, 0.0, 0.0, 0.5],
         ]
     );
 }
@@ -285,8 +285,8 @@ fn table_rows_have_a_strut_and_a_gap() {
             let em = TEST_FONT.with(|font| font.units_per_em() as f32);
             let first_baseline = rows[0].location.y + rows[0].baseline;
             let second_baseline = rows[1].location.y + rows[1].baseline;
-            assert!((second_baseline - first_baseline - 1.4 * em).abs() < 1e-2);
-            assert!((table.size.height - 2.6 * em).abs() < 1e-2);
+            assert!((second_baseline - first_baseline - 1.3 * em).abs() < 1e-2);
+            assert!((table.size.height - 2.5 * em).abs() < 1e-2);
         },
     );
 }
@@ -330,7 +330,7 @@ fn display_style_tables_have_a_wider_row_gap() {
     );
     assert_eq!(table(r#"displaystyle="false""#), table(""));
     assert_eq!(
-        table(r#"displaystyle="true" rowspacing="0.2em""#),
+        table(r#"displaystyle="true" rowspacing="0.1em""#),
         table("")
     );
 }
