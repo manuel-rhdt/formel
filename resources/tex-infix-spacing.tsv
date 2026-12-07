@@ -3,10 +3,7 @@
 # the properties stay those of the Core table. The class is that of unicode-math-table.tex. The
 # MathML 3 table (formel's before it was generated from Core, commit f9a8d5c) has the same value
 # for most of these. Used by generate_operator_dict.py.
-# The typed colon is a relation in TeX (LuaLaTeX with unicode-math and New Computer Modern: x:y is as
-# wide as x\mathrel{:}y), though the unicode-math table lists \mathcolon as punctuation.
 # codepoint	lspace	rspace	class	name	core	mathml3
-U+003A	5	5	rel	colon	0/3	1/2
 U+003F	0	0	ord	question mark	3/3	1/1
 U+0040	0	0	ord	commercial at	3/3	1/1
 U+00B7	4	4	bin	middle dot	3/3	4/4
