@@ -9,6 +9,11 @@ TeX is the reference: the test `tex_oracle` (tests/tex_oracle.rs) lays out the M
   code that walks the box is glyphs.lua): glyph index in the font, x from the left edge of the
   box, y up from the baseline.
 
+The table constructs of docs/tex-to-mathml.md have references of their own, from
+tables-cases.tsv to tables-golden.tsv and tables-glyphs.tsv (tests/tex_constructs.rs):
+
+    python3 tests/tex_oracle/generate.py --tables
+
 To refresh the reference from Overleaf after changing or adding a case:
 
     python3 tests/tex_oracle/generate.py --overleaf /path/to/formel-oracle.txt
@@ -33,11 +38,15 @@ FONT = HERE.parent / "testfiles" / "newcomputermodern-math.otf"
 SP_PER_UNIT = 65536 / 100  # 1 unit = 1/1000 em = 0.01pt at 10pt/em
 
 cases = []
-for line in (HERE / "cases.tsv").read_text(encoding="utf-8").splitlines():
-    if line.strip() and not line.startswith("#"):
-        name, mode, latex = line.split("\t")
-        assert mode in ("d", "t") and re.fullmatch(r"[a-z0-9-]+", name), line
-        cases.append((name, mode, latex))
+prefix = "newcm"
+
+
+def read_cases(file):
+    for line in (HERE / file).read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.startswith("#"):
+            name, mode, latex = line.split("\t")
+            assert mode in ("d", "t") and re.fullmatch(r"[a-z0-9-]+", name), line
+            cases.append((name, mode, latex))
 
 
 def measure_with_tex():
@@ -63,6 +72,8 @@ def measure_with_tex():
         r"\begin{document}",
         r"\renewcommand\mathrm[1]{\symup{#1}}",
         *body,
+        # ends the line of the last glyph record, which TeX would otherwise write on
+        r"\typeout{ORACLE-DONE}",
         r"\end{document}",
     ])
 
@@ -105,8 +116,8 @@ def write_reference(log, version, font_name):
         "# name\tmode\twidth\theight\tdepth   (font units, 1000 per em; height and depth measured from the baseline)",
     ]
     out += [f"{n}\t{mode}\t" + "\t".join(f"{v:.1f}" for v in measured[n]) for n, mode, _ in cases]
-    (HERE / "newcm-golden.tsv").write_text("\n".join(out) + "\n", encoding="utf-8")
-    print(f"wrote {len(cases)} cases to newcm-golden.tsv")
+    (HERE / f"{prefix}-golden.tsv").write_text("\n".join(out) + "\n", encoding="utf-8")
+    print(f"wrote {len(cases)} cases to {prefix}-golden.tsv")
 
     out = [
         header,
@@ -115,8 +126,8 @@ def write_reference(log, version, font_name):
     for name, mode, _ in cases:
         for index, x, y in glyphs[name]:
             out.append(f"{name}\t{index}\t{x:.1f}\t{y:.1f}")
-    (HERE / "newcm-glyphs.tsv").write_text("\n".join(out) + "\n", encoding="utf-8")
-    print(f"wrote {sum(map(len, glyphs.values()))} glyphs to newcm-glyphs.tsv")
+    (HERE / f"{prefix}-glyphs.tsv").write_text("\n".join(out) + "\n", encoding="utf-8")
+    print(f"wrote {sum(map(len, glyphs.values()))} glyphs to {prefix}-glyphs.tsv")
 
 
 def import_overleaf(path):
@@ -134,7 +145,11 @@ def import_overleaf(path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--overleaf", type=Path, help="import a New Computer Modern oracle dump")
+    parser.add_argument("--tables", action="store_true", help="measure tables-cases.tsv instead")
     args = parser.parse_args()
+    if args.tables:
+        prefix = "tables"
+    read_cases("tables-cases.tsv" if args.tables else "cases.tsv")
     if args.overleaf:
         import_overleaf(args.overleaf)
     else:

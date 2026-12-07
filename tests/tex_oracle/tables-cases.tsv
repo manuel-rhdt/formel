@@ -1,0 +1,9 @@
+# name <TAB> mode <TAB> LaTeX; the MathML is in docs/tex-to-mathml.md
+matrix-bare	d	\begin{matrix}a&b\\c&d\end{matrix}
+matrix-2x2	d	\begin{pmatrix}a&b\\c&d\end{pmatrix}
+matrix-3x3	d	\begin{pmatrix}1&0&0\\0&1&0\\0&0&1\end{pmatrix}
+matrix-fractions	d	\begin{pmatrix}\frac{1}{2}&0\\0&\frac{1}{n}\end{pmatrix}
+cases	d	f(x)=\begin{cases}1&x>0\\0&x\le 0\end{cases}
+aligned	d	\begin{aligned}a&=b+c\\d&=\frac{e}{f}\end{aligned}
+substack	d	\sum_{\substack{i<n\\j<m}}a
+smallmatrix	d	\left(\begin{smallmatrix}a&b\\c&d\end{smallmatrix}\right)
