@@ -256,6 +256,5 @@ size-big-bracket	t	\big[x\big]
 size-big-bracket-pandoc	t	\big[x\big]
 size-big-bar	t	\big|x\big|
 size-big-bar-pandoc	t	\big|x\big|
-colon-bare	t	x:y
 colon-as-relation	t	x\mathrel{:}y
 colon-as-punct	t	x\mathpunct{:}y
