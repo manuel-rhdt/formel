@@ -22,13 +22,6 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         // If this row is an embellished operator, its core child takes the row's place for
         // operator form and stretch size.
         let core_child = self.embellished_row_child(node);
-        // The spacing of an embellished operator is applied once, by the row that contains the
-        // outermost of its wrappers, so not again by a wrapper around the core operator (`<mrow>`
-        // with a single `<mo>`, as MathJax writes every ordinary `|`). The math root has no row
-        // around it and applies the spacing itself.
-        let spacing_comes_from_outside =
-            core_child.is_some() && self.element(node) != Some(MathElement::Math);
-
         let in_flow: Vec<usize> = (0..children.len())
             .filter(|&i| !self.is_space_like(children[i]))
             .collect();
@@ -85,6 +78,10 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             boxes[i] = Some(self.layout_node(children[i], child_ctx));
         }
 
+        // A row that is itself an embellished operator gets its spacing from its parent, so it
+        // adds none around its core (MathML Core 3.3.1.2). `<math>` and other rows that are not
+        // embellished operators space their only operator themselves.
+        let spaced_by_parent = self.core_operator(node).and(core_child);
         let function_spaces = self.function_application_spaces(children);
         let mut cursor = 0.0;
         let mut previous_italic_correction = 0.0;
@@ -92,9 +89,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         for (i, child_box) in boxes.into_iter().enumerate() {
             let mut child_box = child_box.expect("every child was laid out");
             let (lspace, rspace) = match properties[i] {
-                Some(_) if spacing_comes_from_outside && Some(children[i]) == core_child => {
-                    (0.0, 0.0)
-                }
+                _ if spaced_by_parent == Some(children[i]) => (0.0, 0.0),
                 Some(p) if self.applies_operator_spacing(children[i]) => (p.lspace, p.rspace),
                 Some(_) => self.explicit_operator_spacing(children[i]),
                 None => (0.0, 0.0),

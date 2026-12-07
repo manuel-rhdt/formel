@@ -1,6 +1,6 @@
 //! The bits of CSS the built-in styling engine reads from inline `style` attributes.
 
-use crate::host::{Edges, FontFeatures, MathComputedStyle, MathStyle};
+use crate::host::{Edges, FontFeatures, LineHeight, MathComputedStyle, MathStyle};
 use crate::mathmlparser::parse_length;
 
 /// The value of `property` in an inline `style` attribute (the last declaration wins).
@@ -100,6 +100,33 @@ pub fn parse_font_feature_settings(value: &str) -> Option<FontFeatures> {
         features.set(tag, number);
     }
     Some(features)
+}
+
+/// Applies `line-height`: `normal`, a number, a length or a percentage. Invalid and negative
+/// values are ignored.
+pub(super) fn apply_inline_line_height(style: &mut MathComputedStyle, inline: &str, ex_in_em: f32) {
+    let parse = |value: &str| {
+        let value = value.trim().to_ascii_lowercase();
+        let valid = |number: &f32| number.is_finite() && *number >= 0.0;
+        if value == "normal" {
+            Some(LineHeight::Normal)
+        } else if let Ok(number) = value.parse::<f32>() {
+            Some(number).filter(valid).map(LineHeight::Number)
+        } else if let Some(percent) = value.strip_suffix('%') {
+            let percent = percent.parse::<f32>().ok().filter(valid)?;
+            Some(LineHeight::Length(percent / 100.0 * style.font_size))
+        } else {
+            parse_length(&value, style, || ex_in_em)
+                .filter(valid)
+                .map(LineHeight::Length)
+        }
+    };
+    if let Some(line_height) = inline_style_values(inline, "line-height")
+        .filter_map(parse)
+        .last()
+    {
+        style.line_height = line_height;
+    }
 }
 
 /// Applies the `padding` shorthand and the `padding-*` longhands of an inline style attribute.

@@ -189,32 +189,88 @@ fn fraction_centering_test() {
     })
 }
 
+/// The padding (top, right, bottom, left) in em of every `<mtd>`, in document order.
+fn cell_paddings(xml: &str) -> Vec<[f32; 4]> {
+    use formel::host::MathTree;
+
+    let doc = mathmlparser::parse(xml.as_bytes()).unwrap();
+    TEST_FONT.with(|font| {
+        let em = font.units_per_em() as f32;
+        let options = StyleOptions {
+            font_size: em,
+            ..Default::default()
+        };
+        let styled = doc.style(font, options);
+        (0..doc.len())
+            .filter(|&id| doc.node(id).element == MathElement::Mtd)
+            .map(|id| {
+                let p = styled.style(id).padding;
+                [p.top, p.right, p.bottom, p.left].map(|v| (v / em * 1000.0).round() / 1000.0)
+            })
+            .collect()
+    })
+}
+
 #[test]
-fn single_cell_table_has_no_perimeter_padding_or_strut() {
-    layout_xml(
-        "<mtable><mtr><mtd><mn>1</mn></mtd></mtr></mtable>",
-        |doc, layout| {
-            let find = |element| {
-                (0..doc.len())
-                    .find(|&id| doc.node(id).element == element)
-                    .expect("element exists")
-            };
-            let (cell, number) = (
-                layout(find(MathElement::Mtd)),
-                layout(find(MathElement::Mn)),
-            );
-            assert!((cell.size.width - number.size.width).abs() < 1e-2);
-            assert!((cell.size.height - number.size.height).abs() < 1e-2);
-            assert!((cell.baseline - number.baseline).abs() < 1e-2);
-        },
+fn table_spacing_is_only_between_cells() {
+    assert_eq!(
+        cell_paddings(
+            "<mtable><mtr><mtd/><mtd/></mtr><mtr><mtd/><mtd/></mtr><mtr><mtd/><mtd/></mtr></mtable>"
+        ),
+        [
+            [0.0, 0.5, 0.05, 0.0],
+            [0.0, 0.0, 0.05, 0.5],
+            [0.05, 0.5, 0.05, 0.0],
+            [0.05, 0.0, 0.05, 0.5],
+            [0.05, 0.5, 0.0, 0.0],
+            [0.05, 0.0, 0.0, 0.5],
+        ]
     );
 }
 
 #[test]
-fn table_pads_between_cells_but_not_at_the_perimeter() {
+fn rowspacing_and_columnspacing_replace_the_default_gaps() {
+    // the last value repeats
+    assert_eq!(
+        cell_paddings(
+            r#"<mtable rowspacing="0.4em" columnspacing="1em 0em">
+            <mtr><mtd/><mtd/><mtd/><mtd/></mtr><mtr><mtd/></mtr></mtable>"#
+        ),
+        [
+            [0.0, 0.5, 0.2, 0.0],
+            [0.0, 0.0, 0.2, 0.5],
+            [0.0, 0.0, 0.2, 0.0],
+            [0.0, 0.0, 0.2, 0.0],
+            [0.2, 0.0, 0.0, 0.0],
+        ]
+    );
+}
+
+#[test]
+fn spanning_and_labeled_cells_are_spaced_by_their_grid_position() {
+    assert_eq!(
+        cell_paddings(
+            r#"<mtable rowspacing="0.2em 0.6em" columnspacing="0.2em 0.6em">
+            <mtr><mtd columnspan="2"/><mtd rowspan="2"/></mtr>
+            <mlabeledtr><mtd/><mtd/><mtd/></mlabeledtr>
+            <mtr><mtd/></mtr></mtable>"#
+        ),
+        [
+            [0.0, 0.3, 0.1, 0.0],
+            [0.0, 0.0, 0.3, 0.3],
+            // the label
+            [0.0, 0.0, 0.0, 0.0],
+            [0.1, 0.1, 0.3, 0.0],
+            [0.1, 0.0, 0.3, 0.1],
+            [0.3, 0.0, 0.0, 0.0],
+        ]
+    );
+}
+
+#[test]
+fn table_rows_have_a_strut_and_a_gap() {
     layout_xml(
-        "<mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>1</mn></mtd></mtr>\
-         <mtr><mtd><mn>1</mn></mtd><mtd><mn>1</mn></mtd></mtr></mtable>",
+        "<mtable><mtr><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd></mtr></mtable>",
         |doc, layout| {
             let find_all = |element| {
                 (0..doc.len())
@@ -226,39 +282,88 @@ fn table_pads_between_cells_but_not_at_the_perimeter() {
                 .into_iter()
                 .map(&layout)
                 .collect();
-            let number = layout(find_all(MathElement::Mn)[0]);
             let em = TEST_FONT.with(|font| font.units_per_em() as f32);
-            let ex = TEST_FONT.with(|font| {
-                font.x_height()
-                    .unwrap_or_else(|| font.shape("x", Default::default())[0].extents.ascent)
-                    as f32
-            });
-            assert!((table.size.width - 2.0 * number.size.width - 0.8 * em).abs() < 1e-2);
             let first_baseline = rows[0].location.y + rows[0].baseline;
             let second_baseline = rows[1].location.y + rows[1].baseline;
-            assert!((second_baseline - first_baseline - number.size.height - ex).abs() < 1e-2);
-            assert!((table.size.height - 2.0 * number.size.height - ex).abs() < 1e-2);
+            assert!((second_baseline - first_baseline - 1.3 * em).abs() < 1e-2);
+            assert!((table.size.height - 2.5 * em).abs() < 1e-2);
         },
     );
 }
 
+/// The strut and the padding both wrap the content of a cell.
 #[test]
-fn display_style_does_not_change_default_cell_padding() {
-    let height = |display| {
-        let xml = format!(
-            r#"<mtable displaystyle="{display}"><mtr><mtd><mn>1</mn></mtd></mtr>
-            <mtr><mtd><mn>1</mn></mtd></mtr></mtable>"#
-        );
-        let mut height = 0.0;
-        layout_xml(&xml, |doc, layout| {
-            let table = (0..doc.len())
-                .find(|&id| doc.node(id).element == MathElement::Mtable)
-                .unwrap();
-            height = layout(table).size.height;
-        });
-        height
+fn alignment_groups_work_with_the_default_strut_and_padding() {
+    let row = |lhs: &str| {
+        format!(
+            "<mtr><mtd><maligngroup groupalign=\"right\"/><mn>{lhs}</mn>\
+             <maligngroup groupalign=\"left\"/><mo>=</mo></mtd><mtd/></mtr>"
+        )
     };
-    assert_eq!(height(true), height(false));
+    let xml = format!("<mtable>{}{}</mtable>", row("1"), row("1000"));
+    layout_xml(&xml, |doc, layout| {
+        let find_all = |element| {
+            (0..doc.len())
+                .filter(|&id| doc.node(id).element == element)
+                .collect::<Vec<_>>()
+        };
+        let operators: Vec<_> = find_all(MathElement::Mo).into_iter().map(&layout).collect();
+        assert!((operators[0].location.x - operators[1].location.x).abs() < 1e-2);
+        let cells: Vec<_> = find_all(MathElement::Mtd)
+            .into_iter()
+            .map(&layout)
+            .collect();
+        assert!((cells[0].size.width - cells[2].size.width).abs() < 1e-2);
+    });
+}
+
+/// The strut of a cell is 0.7 and 0.3 of its line height, which is inherited.
+#[test]
+fn line_height_sets_the_strut_of_table_cells() {
+    // (height of the first row in em, its baseline in em)
+    let row = |table: &str, row: &str, cell: &str| {
+        let xml = format!(
+            "<mtable {table}><mtr {row}><mtd {cell}><mspace width=\"1em\"/></mtd></mtr></mtable>"
+        );
+        let mut result = (0.0, 0.0);
+        layout_xml(&xml, |doc, layout| {
+            let row = (0..doc.len())
+                .find(|&id| doc.node(id).element == MathElement::Mtr)
+                .unwrap();
+            let row = layout(row);
+            let em = TEST_FONT.with(|font| font.units_per_em() as f32);
+            let round = |v: f32| (v / em * 1000.0).round() / 1000.0;
+            result = (round(row.size.height), round(row.baseline));
+        });
+        result
+    };
+    let style = |value: &str| format!("style=\"line-height: {value}\"");
+    assert_eq!(row("", "", ""), (1.2, 0.84));
+    assert_eq!(row(&style("normal"), "", ""), (1.2, 0.84));
+    assert_eq!(row(&style("1.44"), "", ""), (1.44, 1.008));
+    assert_eq!(row("", &style("2em"), ""), (2.0, 1.4));
+    assert_eq!(row("", "", &style("150%")), (1.5, 1.05));
+    assert_eq!(row(&style("2"), "", &style("0")), (0.0, 0.0));
+    // invalid values are ignored
+    assert_eq!(row(&style("-1"), "", ""), (1.2, 0.84));
+}
+
+#[test]
+fn display_style_tables_have_a_wider_row_gap() {
+    let table = |attributes: &str| {
+        cell_paddings(&format!(
+            "<mtable {attributes}><mtr><mtd/></mtr><mtr><mtd/></mtr></mtable>"
+        ))
+    };
+    assert_eq!(
+        table(r#"displaystyle="true""#),
+        [[0.0, 0.0, 0.175, 0.0], [0.175, 0.0, 0.0, 0.0]]
+    );
+    assert_eq!(table(r#"displaystyle="false""#), table(""));
+    assert_eq!(
+        table(r#"displaystyle="true" rowspacing="0.1em""#),
+        table("")
+    );
 }
 
 #[test]
@@ -621,6 +726,57 @@ fn large_operator_italic_correction_is_reserved_for_scripts() {
         (grouped - f - alone).abs() < 1e-2,
         "{grouped} != {f} + {alone}"
     );
+}
+
+/// A row around an operator is itself an embellished operator, and its parent spaces it once
+/// (MathML Core 3.3.1.2).
+#[test]
+fn wrapping_an_operator_in_rows_does_not_add_spacing() {
+    let width = |operator: &str| {
+        let mut width = 0.0;
+        let xml = format!("<mi>a</mi>{operator}<mi>b</mi>");
+        layout_xml(&xml, |doc, layout| {
+            width = layout(doc.root().unwrap()).size.width
+        });
+        width
+    };
+    let sum = "<munder><mo movablelimits=\"false\">&#x2211;</mo><mi>i</mi></munder>";
+    for operator in ["<mo>=</mo>", sum] {
+        let plain = width(operator);
+        for wrapped in [
+            format!("<mrow>{operator}</mrow>"),
+            format!("<mrow><mstyle>{operator}</mstyle></mrow>"),
+            format!("<mpadded>{operator}</mpadded>"),
+        ] {
+            let wrapped_width = width(&wrapped);
+            assert!(
+                (wrapped_width - plain).abs() < 1e-2,
+                "{wrapped}: {wrapped_width} != {plain}"
+            );
+        }
+    }
+}
+
+/// `<math>` and `<mtd>` are not embellished operators: they space a lone operator themselves.
+#[test]
+fn math_and_cells_space_a_lone_operator() {
+    let width = |xml: &str| {
+        let mut width = 0.0;
+        layout_xml(xml, |doc, layout| {
+            width = layout(doc.root().unwrap()).size.width
+        });
+        width
+    };
+    let tight = r#"<mo lspace="0" rspace="0">=</mo>"#;
+    for (open, close) in [("", ""), ("<mtable><mtr><mtd>", "</mtd></mtr></mtable>")] {
+        let spaced = width(&format!("{open}<mo>=</mo>{close}"));
+        let unspaced = width(&format!("{open}{tight}{close}"));
+        // a relation has 5/18 em on each side
+        assert!(
+            (spaced - unspaced - 10000.0 / 18.0).abs() < 1e-1,
+            "{open}: {spaced} - {unspaced}"
+        );
+    }
 }
 
 /// MathML Core 3.3.2 (and TeX): the numerator and the denominator are centred by their margin
