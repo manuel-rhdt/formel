@@ -254,3 +254,5 @@ size-big-bracket	t	1252.0	847.6	347.6
 size-big-bracket-pandoc	t	1252.0	847.6	347.6
 size-big-bar	t	1238.0	851.0	351.0
 size-big-bar-pandoc	t	1238.0	851.0	351.0
+colon-as-relation	t	1923.5	442.0	205.0
+colon-as-punct	t	1534.7	442.0	205.0
