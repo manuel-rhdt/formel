@@ -13,7 +13,9 @@ is replaced. What is taken from the table, per (character, form):
 - lspace and rspace, in 1/18 em (every value in the table is a multiple of that),
 - the properties fence, separator, stretchy, symmetric, largeop and movablelimits.
 
-Where Core is a regression from MathML 3, the MathML 3 row is used instead (OVERRIDES below).
+Where Core is a regression from MathML 3, the MathML 3 row is used instead: the spacing of every
+infix operator that differs (mathml3-infix-spacing.tsv, spacing only) and a few complete rows
+(OVERRIDES below).
 
 Not taken: the stretch axis (the engine decides from the element the operator is in), and nothing
 for characters that have no entry: they get the default spacing of 5/18 em at lookup.
@@ -60,6 +62,17 @@ for row in re.findall(r"<tr>(.*?)</tr>", TABLE.read_text(encoding="utf-8"), re.S
     key = (codepoint, list(FORMS).index(form))
     assert key not in entries, f"{what} twice"
     entries[key] = (eighteenths(cells[3], what), eighteenths(cells[4], what), sorted(props))
+
+# The spacing of the infix operators of MathML 3's dictionary, where it differs from Core's: its
+# thick, medium and thin spaces are 5, 4 and 3 /18 em, so Core's 3/18 em for a multiplication sign
+# or a middle dot is thinner than the medium space that TeX puts around a binary operator.
+for row in (HERE / "mathml3-infix-spacing.tsv").read_text(encoding="utf-8").splitlines():
+    if not row or row.startswith("#"):
+        continue
+    cp, lspace, rspace = row.split("\t")[:3]
+    key = (int(cp[2:], 16), list(FORMS).index("infix"))
+    assert key in entries, f"{cp} infix is not in the Core table"
+    entries[key] = (int(lspace), int(rspace), entries[key][2])
 
 # Rows of MathML 3's dictionary (https://www.w3.org/TR/MathML3/appendixc.html) that replace Core's.
 # Core makes an infix vertical bar a plain 5/18 em operator that does not stretch, which is wrong

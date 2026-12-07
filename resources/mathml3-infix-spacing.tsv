@@ -1,0 +1,81 @@
+# Infix operators whose spacing is that of the MathML 3 operator dictionary, not MathML Core's.
+# lspace and rspace in 1/18 em; the properties stay those of the Core table.
+# The rows are those of MathML 3 at commit f9a8d5c (the table formel had before it was generated
+# from Core) that differ from the Core table. Used by generate_operator_dict.py.
+# codepoint	lspace	rspace	character	core
+U+002F	1	1	solidus	0/0
+U+003A	1	2	colon	0/3
+U+003F	1	1	question mark	3/3
+U+0040	1	1	commercial at	3/3
+U+005E	1	1	circumflex accent	3/3
+U+005F	1	1	low line	0/0
+U+00B7	4	4	middle dot	3/3
+U+00D7	4	4	multiplication sign	3/3
+U+2022	4	4	bullet	3/3
+U+2206	3	3	increment	0/0
+U+2217	4	4	asterisk operator	3/3
+U+2218	4	4	ring operator	3/3
+U+2219	4	4	bullet operator	3/3
+U+2236	5	5	ratio	4/4
+U+223A	4	4	geometric proportion	5/5
+U+2240	4	4	wreath product	3/3
+U+2297	4	4	circled times	3/3
+U+2299	4	4	circled dot operator	3/3
+U+229A	4	4	circled ring operator	3/3
+U+229B	4	4	circled asterisk operator	3/3
+U+229C	4	4	circled equals	5/5
+U+22A0	4	4	squared times	3/3
+U+22A1	4	4	squared dot operator	3/3
+U+22BA	4	4	intercalate	3/3
+U+22C4	4	4	diamond operator	3/3
+U+22C5	4	4	dot operator	3/3
+U+22C6	4	4	star operator	3/3
+U+22C7	4	4	division times	3/3
+U+22C9	4	4	left normal factor semidirect product	3/3
+U+22CA	4	4	right normal factor semidirect product	3/3
+U+22CB	4	4	left semidirect product	3/3
+U+22CC	4	4	right semidirect product	3/3
+U+2981	3	3	z notation spot	5/5
+U+2982	3	3	z notation type colon	5/5
+U+29B6	4	4	circled vertical bar	5/5
+U+29B7	4	4	circled parallel	5/5
+U+29B9	4	4	circled perpendicular	5/5
+U+29C6	4	4	squared asterisk	3/3
+U+29C7	4	4	squared small circle	3/3
+U+29C8	4	4	squared square	3/3
+U+29D4	5	5	times with left half black	3/3
+U+29D5	5	5	times with right half black	3/3
+U+29D6	4	4	white hourglass	3/3
+U+29D7	4	4	black hourglass	3/3
+U+29DF	3	3	double-ended multimap	5/5
+U+29E2	4	4	shuffle product	3/3
+U+29F8	3	3	big solidus	4/4
+U+29F9	3	3	big reverse solidus	4/4
+U+29FA	3	3	double plus	4/4
+U+29FB	3	3	triple plus	4/4
+U+2A1F	3	3	z notation schema composition	4/4
+U+2A20	3	3	z notation schema piping	4/4
+U+2A21	3	3	z notation schema projection	4/4
+U+2A2F	4	4	vector or cross product	3/3
+U+2A30	4	4	multiplication sign with dot above	3/3
+U+2A31	4	4	multiplication sign with underbar	3/3
+U+2A32	4	4	semidirect product with bottom closed	3/3
+U+2A33	4	4	smash product	3/3
+U+2A34	4	4	multiplication sign in left half circle	3/3
+U+2A35	4	4	multiplication sign in right half circle	3/3
+U+2A36	4	4	circled multiplication sign with circumflex accent	3/3
+U+2A37	4	4	multiplication sign in double circle	3/3
+U+2A3B	4	4	multiplication sign in triangle	3/3
+U+2A3C	4	4	interior product	3/3
+U+2A3D	4	4	righthand interior product	3/3
+U+2A3F	4	4	amalgamation or coproduct	3/3
+U+2A50	4	4	closed union with serifs and smash product	3/3
+U+2A59	5	5	logical or overlapping logical and	4/4
+U+2A64	4	4	z notation domain antirestriction	3/3
+U+2A65	4	4	z notation range antirestriction	3/3
+U+2A71	4	4	equals sign above plus sign	5/5
+U+2A72	4	4	plus sign above equals sign	5/5
+U+2ADB	5	5	transversal intersection	4/4
+U+2ADD	5	5	nonforking	3/3
+U+2AF4	4	4	triple vertical bar binary relation	5/5
+U+2AF5	4	4	triple vertical bar with horizontal stroke	5/5
