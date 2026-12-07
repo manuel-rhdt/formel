@@ -258,3 +258,27 @@ size-big-bar	t	\big|x\big|
 size-big-bar-pandoc	t	\big|x\big|
 colon-as-relation	t	x\mathrel{:}y
 colon-as-punct	t	x\mathpunct{:}y
+matrix-bmatrix	d	\begin{bmatrix}a&b\\c&d\end{bmatrix}
+matrix-bbmatrix	d	\begin{Bmatrix}a&b\\c&d\end{Bmatrix}
+matrix-vmatrix	d	\begin{vmatrix}a&b\\c&d\end{vmatrix}
+matrix-vvmatrix	d	\begin{Vmatrix}a&b\\c&d\end{Vmatrix}
+matrix-3x3	d	\begin{pmatrix}a&b&c\\d&e&f\\g&h&i\end{pmatrix}
+matrix-column	d	\begin{pmatrix}a\\b\\c\end{pmatrix}
+matrix-row	d	\begin{pmatrix}a&b&c\end{pmatrix}
+matrix-fractions	d	\begin{pmatrix}\frac{a}{b}&c\\d&e\end{pmatrix}
+matrix-scripts	d	\begin{pmatrix}x^2&y_1\\z&w\end{pmatrix}
+matrix-text	t	\begin{pmatrix}a&b\\c&d\end{pmatrix}
+matrix-in-equation	d	A=\begin{pmatrix}a&b\\c&d\end{pmatrix}
+smallmatrix	t	\left(\begin{smallmatrix}a&b\\c&d\end{smallmatrix}\right)
+cases-fraction	d	f(x)=\begin{cases}\frac{a}{b}&x>0\\0&x\le 0\end{cases}
+cases-three	d	f(x)=\begin{cases}0&x<0\\1&x=0\\2&x>0\end{cases}
+aligned-continued	d	\begin{aligned}a&=b+c\\&=d\end{aligned}
+aligned-simple	d	\begin{aligned}a&=b\\cde&=f\end{aligned}
+aligned-two-pairs	d	\begin{aligned}a&=b&c&=d\\e&=f&g&=h\end{aligned}
+gathered	d	\begin{gathered}a=b\\cde=f\end{gathered}
+array-lcr	d	\begin{array}{lcr}a&bb&c\\aaa&b&ccc\end{array}
+stack-substack	d	\sum_{\substack{i<n\\j<m}}x
+stack-substack-text	t	\sum_{\substack{i<n\\j<m}}x
+stack-substack-both	d	\sum_{\substack{0<i<n\\j\in S}}^{m}f
+stack-atop	d	{a\atop b}
+stack-underset	t	\underset{b}{a}
