@@ -93,3 +93,22 @@ fn flat_double_bars_have_no_space() {
     close(gaps(&t, 2).0, 0.0);
     close(gaps(&t, 2).1, 0.0);
 }
+
+/// The spacing of an operator is applied once, whatever wraps it: MathJax writes every ordinary
+/// `|` as `<mrow><mo>|</mo></mrow>`, and an operator under an `msup` or in two nested rows is the
+/// same operator.
+#[test]
+fn wrapping_an_operator_in_an_mrow_does_not_change_its_spacing() {
+    let bare = tokens("<math><mi>a</mi><mo>+</mo><mi>b</mi></math>");
+    for wrapped in [
+        "<math><mi>a</mi><mrow><mo>+</mo></mrow><mi>b</mi></math>",
+        "<math><mi>a</mi><mrow><mrow><mo>+</mo></mrow></mrow><mi>b</mi></math>",
+    ] {
+        let t = tokens(wrapped);
+        close(t[2].0, bare[2].0);
+    }
+    let bare = tokens("<math><mi>a</mi><msup><mo>+</mo><mn>2</mn></msup><mi>b</mi></math>");
+    let t =
+        tokens("<math><mi>a</mi><msup><mrow><mo>+</mo></mrow><mn>2</mn></msup><mi>b</mi></math>");
+    close(t.last().unwrap().0, bare.last().unwrap().0);
+}
