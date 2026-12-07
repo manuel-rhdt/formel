@@ -297,12 +297,12 @@ where
     }
 
     /// The default spacing of a table is the same for every `<mtable>`, since MathML does not say
-    /// whether one is a matrix, `cases` or an alignment. It is that of LaTeX's matrices: nothing
-    /// between rows and `1em` between columns, half of it as padding on either side of the
+    /// whether one is a matrix, `cases` or an alignment. `0.2em` between rows and
+    /// `1em` between columns (as in LaTeX's matrices), half of it as padding on either side of the
     /// boundary, and nothing around the table. The table's MathML 3 attributes `rowspacing` and
     /// `columnspacing` replace the two gaps. With the strut of
     /// [`MathTree::table_row_strut`](super::MathTree::table_row_strut) the baselines of ordinary
-    /// rows are `1.2em` apart.
+    /// rows are `1.4em` apart.
     fn apply_cell_padding(
         &self,
         style: &mut MathComputedStyle,
@@ -370,7 +370,7 @@ where
                 })
                 .unwrap_or(default_em * style.font_size)
         };
-        let row_gap = |i| gap("rowspacing", i, 0.0) / 2.0;
+        let row_gap = |i| gap("rowspacing", i, 0.2) / 2.0;
         let column_gap = |i| gap("columnspacing", i, 1.0) / 2.0;
         style.padding = Edges {
             top: if row == 0 { 0.0 } else { row_gap(row - 1) },

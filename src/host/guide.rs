@@ -205,9 +205,9 @@
 //!
 //! - Every cell holds a strut as in TeX, `0.84em` above the baseline and `0.36em` below
 //!   ([`MathTree::table_row_strut`]).
-//! - There is no gap between rows, so ordinary rows have their baselines `1.2em` apart, and
-//!   columns are `1em` apart, as cell padding of half the gap on either side. This is the
-//!   spacing of LaTeX's matrices. `cases` and alignments are looser in LaTeX.
+//! - Rows are `0.2em` apart and columns `1em`, as cell padding of half the gap on either side.
+//!   Ordinary rows have their baselines `1.4em` apart. The column gap is that of LaTeX's
+//!   matrices; their rows have no gap, which is too tight for alignments.
 //! - There is no padding around the table. A framed table has its `framespacing` there.
 //!
 //! The MathML 3 attributes `rowspacing` and `columnspacing` of `<mtable>` replace the two gaps;

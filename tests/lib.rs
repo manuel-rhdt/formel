@@ -218,12 +218,12 @@ fn table_spacing_is_only_between_cells() {
             "<mtable><mtr><mtd/><mtd/></mtr><mtr><mtd/><mtd/></mtr><mtr><mtd/><mtd/></mtr></mtable>"
         ),
         [
-            [0.0, 0.5, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 0.5],
-            [0.0, 0.5, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 0.5],
-            [0.0, 0.5, 0.0, 0.0],
-            [0.0, 0.0, 0.0, 0.5],
+            [0.0, 0.5, 0.1, 0.0],
+            [0.0, 0.0, 0.1, 0.5],
+            [0.1, 0.5, 0.1, 0.0],
+            [0.1, 0.0, 0.1, 0.5],
+            [0.1, 0.5, 0.0, 0.0],
+            [0.1, 0.0, 0.0, 0.5],
         ]
     );
 }
@@ -268,7 +268,7 @@ fn spanning_and_labeled_cells_are_spaced_by_their_grid_position() {
 }
 
 #[test]
-fn table_rows_are_as_tall_as_the_strut() {
+fn table_rows_have_a_strut_and_a_gap() {
     layout_xml(
         "<mtable><mtr><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd></mtr></mtable>",
         |doc, layout| {
@@ -285,8 +285,8 @@ fn table_rows_are_as_tall_as_the_strut() {
             let em = TEST_FONT.with(|font| font.units_per_em() as f32);
             let first_baseline = rows[0].location.y + rows[0].baseline;
             let second_baseline = rows[1].location.y + rows[1].baseline;
-            assert!((second_baseline - first_baseline - 1.2 * em).abs() < 1e-2);
-            assert!((table.size.height - 2.4 * em).abs() < 1e-2);
+            assert!((second_baseline - first_baseline - 1.4 * em).abs() < 1e-2);
+            assert!((table.size.height - 2.6 * em).abs() < 1e-2);
         },
     );
 }
