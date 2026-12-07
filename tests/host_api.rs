@@ -2037,9 +2037,9 @@ fn box_model_on_layout_containers() {
 /// margin box (MathML Core 3.3.2, 3.4.2).
 #[test]
 fn box_model_on_children_of_layout_containers() {
-    // numerator and denominator are centred by their margin boxes
+    // numerator and denominator are centred by their margin boxes (digits: no italic correction)
     let mut doc = Doc::new();
-    let (n, d) = (doc.tok(Mi, "a"), doc.tok(Mi, "b"));
+    let (n, d) = (doc.tok(Mn, "1"), doc.tok(Mn, "2"));
     let frac = doc.el(Mfrac, &[n, d]);
     let root = doc.el(Math, &[frac]);
     doc.run(root);

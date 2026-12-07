@@ -91,17 +91,20 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             denominator.origin.y = shift_down;
         }
 
-        // Centre the numerator and the denominator by their margin boxes (MathML Core 3.3.2, and TeX
-        // does the same), not by their ink: the fraction is as wide as the wider one, and the bar
-        // spans all of it.
-        let width = numerator.metrics.advance.max(denominator.metrics.advance);
+        // Centre the numerator and the denominator by their margin boxes (MathML Core 3.3.2), not by
+        // their ink: the fraction is as wide as the wider one, and the bar spans all of it. TeX also
+        // counts the italic correction of a trailing letter in that width (`\frac{a}{b}` centres
+        // `b` as 14 units wider), so does this: MathML Core is silent on it.
+        let numerator_width = numerator.metrics.advance + numerator.metrics.italic_correction;
+        let denominator_width = denominator.metrics.advance + denominator.metrics.italic_correction;
+        let width = numerator_width.max(denominator_width);
         // TeX sets a fraction between two empty delimiters, each `\nulldelimiterspace` wide.
         // It is a fixed length: it does not shrink in a script (unlike the font size).
         let text_size =
             style.font_size / script_scale_factor(&self.tree.font(node), 0, style.math_depth);
         let margin = NULL_DELIMITER_SPACE * text_size;
-        numerator.origin.x = margin + (width - numerator.metrics.advance) / 2.0;
-        denominator.origin.x = margin + (width - denominator.metrics.advance) / 2.0;
+        numerator.origin.x = margin + (width - numerator_width) / 2.0;
+        denominator.origin.x = margin + (width - denominator_width) / 2.0;
 
         if thickness > 0.0 {
             let mut rule = LBox::rule(width, thickness);
