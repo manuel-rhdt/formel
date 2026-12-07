@@ -79,6 +79,10 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             boxes[i] = Some(self.layout_node(children[i], child_ctx));
         }
 
+        // A row that is itself an embellished operator gets its spacing from its parent, so it
+        // adds none around its core (MathML Core 3.3.1.2). `<math>` and other rows that are not
+        // embellished operators space their only operator themselves.
+        let spaced_by_parent = self.core_operator(node).and(core_child);
         let function_spaces = self.function_application_spaces(children);
         let mut cursor = 0.0;
         let mut previous_italic_correction = 0.0;
@@ -86,6 +90,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         for (i, child_box) in boxes.into_iter().enumerate() {
             let mut child_box = child_box.expect("every child was laid out");
             let (lspace, rspace) = match properties[i] {
+                _ if spaced_by_parent == Some(children[i]) => (0.0, 0.0),
                 Some(p) if self.applies_operator_spacing(children[i]) => (p.lspace, p.rspace),
                 Some(_) => self.explicit_operator_spacing(children[i]),
                 None => (0.0, 0.0),

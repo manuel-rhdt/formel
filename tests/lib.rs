@@ -728,6 +728,57 @@ fn large_operator_italic_correction_is_reserved_for_scripts() {
     );
 }
 
+/// A row around an operator is itself an embellished operator, and its parent spaces it once
+/// (MathML Core 3.3.1.2).
+#[test]
+fn wrapping_an_operator_in_rows_does_not_add_spacing() {
+    let width = |operator: &str| {
+        let mut width = 0.0;
+        let xml = format!("<mi>a</mi>{operator}<mi>b</mi>");
+        layout_xml(&xml, |doc, layout| {
+            width = layout(doc.root().unwrap()).size.width
+        });
+        width
+    };
+    let sum = "<munder><mo movablelimits=\"false\">&#x2211;</mo><mi>i</mi></munder>";
+    for operator in ["<mo>=</mo>", sum] {
+        let plain = width(operator);
+        for wrapped in [
+            format!("<mrow>{operator}</mrow>"),
+            format!("<mrow><mstyle>{operator}</mstyle></mrow>"),
+            format!("<mpadded>{operator}</mpadded>"),
+        ] {
+            let wrapped_width = width(&wrapped);
+            assert!(
+                (wrapped_width - plain).abs() < 1e-2,
+                "{wrapped}: {wrapped_width} != {plain}"
+            );
+        }
+    }
+}
+
+/// `<math>` and `<mtd>` are not embellished operators: they space a lone operator themselves.
+#[test]
+fn math_and_cells_space_a_lone_operator() {
+    let width = |xml: &str| {
+        let mut width = 0.0;
+        layout_xml(xml, |doc, layout| {
+            width = layout(doc.root().unwrap()).size.width
+        });
+        width
+    };
+    let tight = r#"<mo lspace="0" rspace="0">=</mo>"#;
+    for (open, close) in [("", ""), ("<mtable><mtr><mtd>", "</mtd></mtr></mtable>")] {
+        let spaced = width(&format!("{open}<mo>=</mo>{close}"));
+        let unspaced = width(&format!("{open}{tight}{close}"));
+        // a relation has 5/18 em on each side
+        assert!(
+            (spaced - unspaced - 10000.0 / 18.0).abs() < 1e-1,
+            "{open}: {spaced} - {unspaced}"
+        );
+    }
+}
+
 /// MathML Core 3.3.2 (and TeX): the numerator and the denominator are centred by their margin
 /// boxes, and the bar is as wide as the wider one. Not by their ink: that would shift the narrower
 /// part by the difference of the side bearings and the italic overhang of the two.
