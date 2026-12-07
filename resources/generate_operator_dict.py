@@ -13,9 +13,9 @@ is replaced. What is taken from the table, per (character, form):
 - lspace and rspace, in 1/18 em (every value in the table is a multiple of that),
 - the properties fence, separator, stretchy, symmetric, largeop and movablelimits.
 
-Where Core is a regression from MathML 3, the MathML 3 row is used instead: the spacing of every
-infix operator that differs (mathml3-infix-spacing.tsv, spacing only) and a few complete rows
-(OVERRIDES below).
+Where Core is a regression from MathML 3 or differs from TeX, the spacing of infix operators is
+that of TeX's atom class (tex-infix-spacing.tsv, spacing only; MathML 3 has the same for nearly
+all of them), and a few rows are replaced completely (OVERRIDES below).
 
 Not taken: the stretch axis (the engine decides from the element the operator is in), and nothing
 for characters that have no entry: they get the default spacing of 5/18 em at lookup.
@@ -63,10 +63,11 @@ for row in re.findall(r"<tr>(.*?)</tr>", TABLE.read_text(encoding="utf-8"), re.S
     assert key not in entries, f"{what} twice"
     entries[key] = (eighteenths(cells[3], what), eighteenths(cells[4], what), sorted(props))
 
-# The spacing of the infix operators of MathML 3's dictionary, where it differs from Core's: its
-# thick, medium and thin spaces are 5, 4 and 3 /18 em, so Core's 3/18 em for a multiplication sign
-# or a middle dot is thinner than the medium space that TeX puts around a binary operator.
-for row in (HERE / "mathml3-infix-spacing.tsv").read_text(encoding="utf-8").splitlines():
+# The spacing of infix operators by the class that TeX gives the character (unicode-math): binary
+# operators have the medium space (4/18 em), relations the thick space (5/18 em), ordinary symbols
+# none. Core's 3/18 em for a multiplication sign or a middle dot is thinner than TeX's, and so is
+# its 4/18 em for the relations that MathML 3 has at 5/18 em.
+for row in (HERE / "tex-infix-spacing.tsv").read_text(encoding="utf-8").splitlines():
     if not row or row.startswith("#"):
         continue
     cp, lspace, rspace = row.split("\t")[:3]
