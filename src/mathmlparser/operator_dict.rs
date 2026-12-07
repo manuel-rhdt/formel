@@ -81,7 +81,7 @@ pub static DICTIONARY: [_Entry<u8>; 1157] = [
     _Entry { character: '\u{2D}', form: Form::Infix, lspace: 4, rspace: 4, flags: 0 },
     _Entry { character: '\u{2E}', form: Form::Infix, lspace: 3, rspace: 3, flags: 0 },
     _Entry { character: '\u{2F}', form: Form::Infix, lspace: 0, rspace: 0, flags: 0 },
-    _Entry { character: '\u{3A}', form: Form::Infix, lspace: 0, rspace: 3, flags: 0 },
+    _Entry { character: '\u{3A}', form: Form::Infix, lspace: 5, rspace: 5, flags: 0 },
     _Entry { character: '\u{3B}', form: Form::Infix, lspace: 0, rspace: 3, flags: SEPARATOR },
     _Entry { character: '\u{3C}', form: Form::Infix, lspace: 5, rspace: 5, flags: 0 },
     _Entry { character: '\u{3D}', form: Form::Infix, lspace: 5, rspace: 5, flags: 0 },
