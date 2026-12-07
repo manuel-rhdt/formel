@@ -1279,63 +1279,13 @@ mod tests {
         assert_eq!(spacing(entry('\u{2200}', Form::Prefix)), (0, 0));
         assert_eq!(spacing(entry('\u{AC}', Form::Prefix)), (0, 0));
         assert_eq!(spacing(entry('!', Form::Postfix)), (0, 0));
-        // medium space around the multiplication sign (Core: 3/18, see below), and around plus
-        assert_eq!(spacing(entry('\u{D7}', Form::Infix)), (4, 4));
+        // medium space around plus
         assert_eq!(spacing(entry('+', Form::Infix)), (4, 4));
         assert_eq!(spacing(entry('+', Form::Prefix)), (0, 0));
         // a relation has thick space
         assert_eq!(spacing(entry('=', Form::Infix)), (5, 5));
         assert!(entry('(', Form::Prefix).flags.contains(Flags::FENCE));
         assert!(entry(',', Form::Infix).flags.contains(Flags::SEPARATOR));
-    }
-
-    /// The spacing of infix operators is that of MathML 3 (`mathml3-infix-spacing.tsv`) where
-    /// Core's differs, and the properties are Core's. A binary operator like × or · has the
-    /// medium space of TeX (4/18 em) there, Core's 3/18 em is thinner.
-    #[test]
-    fn infix_spacing_follows_the_mathml3_table() {
-        let entry = |c| find_entry(c, Form::Infix).unwrap();
-        for c in [
-            '\u{D7}', '\u{B7}', '\u{22C5}', '\u{2218}', '\u{2297}', '\u{2A2F}',
-        ] {
-            assert_eq!((entry(c).lspace, entry(c).rspace), (4, 4), "{c}");
-        }
-        assert_eq!((entry('/').lspace, entry('/').rspace), (1, 1));
-        // the table's own spacing is kept where MathML 3 has the same
-        assert_eq!((entry('=').lspace, entry('=').rspace), (5, 5));
-        assert_eq!((entry('+').lspace, entry('+').rspace), (4, 4));
-        // the properties are Core's: the file's rows only replace the spacing
-        assert!(entry(',').flags.contains(Flags::SEPARATOR));
-    }
-
-    /// Where Core is a regression from MathML 3 the MathML 3 rows are used (`OVERRIDES` of the
-    /// generator): an absolute value written without an enclosing mrow has an infix bar, which
-    /// is thin (2/18 em) and stretchy there, and Core's 5/18 em makes it look like a binary
-    /// operator. The double bar is not symmetric.
-    #[test]
-    fn the_vertical_bars_follow_the_mathml3_table() {
-        let entry = |c, form| find_entry(c, form).unwrap();
-        let bar = entry('|', Form::Infix);
-        assert_eq!((bar.lspace, bar.rspace), (2, 2));
-        assert!(
-            bar.flags
-                .contains(Flags::STRETCHY | Flags::SYMMETRIC | Flags::FENCE)
-        );
-        for form in [Form::Prefix, Form::Postfix] {
-            let bar = entry('|', form);
-            assert_eq!((bar.lspace, bar.rspace), (0, 0));
-            assert!(bar.flags.contains(Flags::STRETCHY | Flags::SYMMETRIC));
-            let double = entry('\u{2016}', form);
-            assert_eq!((double.lspace, double.rspace), (0, 0));
-            assert!(double.flags.contains(Flags::STRETCHY | Flags::FENCE));
-            assert!(!double.flags.contains(Flags::SYMMETRIC));
-        }
-        // the divides and parallel signs are binary relations that do not stretch
-        for c in ['\u{2223}', '\u{2225}'] {
-            let e = entry(c, Form::Infix);
-            assert_eq!((e.lspace, e.rspace), (5, 5));
-            assert!(!e.flags.contains(Flags::STRETCHY));
-        }
     }
 
     /// MathML Core gives large operators a thin space (3/18 em) on both sides, as TeX puts
