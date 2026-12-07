@@ -6,8 +6,9 @@
 //! [`css`](super::css) understands.
 
 use super::css::{
-    apply_inline_border, apply_inline_margin, apply_inline_padding, inline_style_property,
-    inline_style_values, parse_font_feature_settings, parse_font_size, parse_math_depth,
+    apply_inline_border, apply_inline_line_height, apply_inline_margin, apply_inline_padding,
+    inline_style_property, inline_style_values, parse_font_feature_settings, parse_font_size,
+    parse_math_depth,
 };
 use super::{MathDocument, NodeId, StyleOptions};
 use crate::host::{MathComputedStyle, MathFont, UaStyleHost, resolve_ua_styles};
@@ -93,6 +94,7 @@ impl UaStyleHost<NodeId> for InlineStyles<'_> {
         let Some(inline) = self.document.attribute(node, "style") else {
             return;
         };
+        apply_inline_line_height(style, inline, self.ex_in_em);
         apply_inline_padding(style, inline, self.ex_in_em);
         apply_inline_border(style, inline, self.ex_in_em);
         apply_inline_margin(style, inline, self.ex_in_em);

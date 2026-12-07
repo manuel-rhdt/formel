@@ -32,12 +32,39 @@ pub enum Direction {
     Rtl,
 }
 
+/// Computed CSS `line-height` (inherited). Layout uses it only for the strut of table cells.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub enum LineHeight {
+    /// `normal`: `1.2em`. Not taken from the font, since some math fonts declare line heights of
+    /// several em to fit their largest glyphs.
+    #[default]
+    Normal,
+    /// A multiple of the font size, which descendants inherit as a multiple.
+    Number(f32),
+    /// An absolute length in px, which is what lengths and percentages compute to.
+    Length(f32),
+}
+
+impl LineHeight {
+    /// The used line height in px.
+    pub fn to_px(self, font_size: f32) -> f32 {
+        match self {
+            LineHeight::Normal => 1.2 * font_size,
+            LineHeight::Number(factor) => factor * font_size,
+            LineHeight::Length(length) => length,
+        }
+    }
+}
+
 /// Computed style of a node, using CSS terminology.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MathComputedStyle {
     /// Computed `font-size` in px. It already includes any `font-size: math` scaling
     /// (see [`script_scale_factor`]).
     pub font_size: f32,
+    /// Computed `line-height` (inherited). It sets the minimum height of table cells: TeX's
+    /// strut, `0.7` of it above the baseline and `0.3` below.
+    pub line_height: LineHeight,
     /// Computed `math-depth`. Used to select script glyph variants (OpenType `ssty`). It
     /// does not scale the font size above.
     pub math_depth: i32,
@@ -61,6 +88,7 @@ impl Default for MathComputedStyle {
     fn default() -> Self {
         MathComputedStyle {
             font_size: 16.0,
+            line_height: LineHeight::Normal,
             math_depth: 0,
             font_features: FontFeatures::default(),
             math_style: MathStyle::Normal,

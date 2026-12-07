@@ -12,7 +12,7 @@ use std::cell::OnceCell;
 use super::font::MathFont;
 use super::geometry::Edges;
 use super::structure::{MathStructure, TokenText, script_is_accent, token_text};
-use super::style::{MathComputedStyle, MathShift, MathStyle, script_scale_factor};
+use super::style::{LineHeight, MathComputedStyle, MathShift, MathStyle, script_scale_factor};
 use super::tree::MathElement;
 use crate::mathmlparser::{parse_math_length_with_ex, x_height_em};
 use crate::unicode_math::Family;
@@ -49,7 +49,7 @@ pub trait UaStyleHost<N> {
     }
 
     /// Called when the font size and the default table cell padding are set. Changes to
-    /// `padding`, `border` and `margin` belong here.
+    /// `padding`, `border`, `margin` and `line_height` belong here.
     fn adjust_box_properties(&mut self, _node: N, _style: &mut MathComputedStyle) {}
 
     /// The computed style of `node`, and for a token element its text after `mathvariant` (see
@@ -123,6 +123,7 @@ where
         // inherited properties
         let mut style = MathComputedStyle {
             font_size: parent_style.font_size,
+            line_height: parent_style.line_height,
             math_depth: parent_style.math_depth,
             math_style: parent_style.math_style,
             math_shift: parent_style.math_shift,
@@ -136,6 +137,8 @@ where
 
         // presentational attributes
         if element == MathElement::Math {
+            // MathML Core: `math { line-height: normal }`, whatever the surrounding text has
+            style.line_height = LineHeight::Normal;
             match attribute("display").as_deref().map(str::trim) {
                 Some("block") => style.math_style = MathStyle::Normal,
                 Some("inline") => style.math_style = MathStyle::Compact,
@@ -301,9 +304,9 @@ where
     /// has `displaystyle="true"` (whose rows tend to be tall), and `1em` between columns (as in
     /// LaTeX's matrices). Each cell gets half of a gap as padding on either side of the
     /// boundary, and there is nothing around the table. The table's MathML 3 attributes
-    /// `rowspacing` and `columnspacing` replace the two gaps. With the strut of
-    /// [`MathTree::table_row_strut`](super::MathTree::table_row_strut) the baselines of ordinary
-    /// rows are `1.3em` apart (`1.55em` in display style).
+    /// `rowspacing` and `columnspacing` replace the two gaps. With the strut of a
+    /// `normal` [`line-height`](MathComputedStyle::line_height) the baselines of ordinary rows
+    /// are `1.3em` apart (`1.55em` in display style).
     fn apply_cell_padding(
         &self,
         style: &mut MathComputedStyle,

@@ -5,8 +5,9 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use formel::host::{
-    Edges, ForeignMetrics, Fragment, MathComputedStyle, MathElement, MathLayoutHost, MathShift,
-    MathStyle, MathTree, NodeKind, NodeLayout, Rect, TokenSegment, axis_height, layout_math,
+    Edges, ForeignMetrics, Fragment, LineHeight, MathComputedStyle, MathElement, MathLayoutHost,
+    MathShift, MathStyle, MathTree, NodeKind, NodeLayout, Rect, TokenSegment, axis_height,
+    layout_math,
 };
 use formel::shaper::Shaper;
 
@@ -61,6 +62,8 @@ impl Doc {
             children: children.to_vec(),
             style: MathComputedStyle {
                 font_size: 20.0,
+                // the table tests here are about the host's own geometry: no strut
+                line_height: LineHeight::Number(0.0),
                 ..Default::default()
             },
             text: text.map(str::to_owned),
@@ -181,10 +184,6 @@ impl MathTree for Doc {
     }
     fn font(&self, _node: Id) -> Self::Font {
         self.font.clone()
-    }
-    // the table tests here are about the host's own geometry
-    fn table_row_strut(&self, _table: Id) -> Option<(f32, f32)> {
-        None
     }
     fn text(&self, node: Id) -> Option<Cow<'_, str>> {
         self.nodes[node].text.as_deref().map(Cow::Borrowed)

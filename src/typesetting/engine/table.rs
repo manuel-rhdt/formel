@@ -8,8 +8,8 @@
 //! `rowlines`, `frame`, `framespacing` and `align`, `side` and `minlabelspacing` (for the labels of
 //! `<mlabeledtr>`). List-valued attributes repeat their last value.
 //!
-//! Adjacent cells touch. Spacing comes from cell padding around the strut of the host (a minimum
-//! size of the content of every cell). The `columnspacing` and `rowspacing` attributes are part
+//! Adjacent cells touch. Spacing comes from cell padding around the strut of every cell (a
+//! minimum size of its content, from its `line-height`). The `columnspacing` and `rowspacing` attributes are part
 //! of the default padding (see [`resolve_ua_styles`](crate::host::resolve_ua_styles)).
 //! Cells may span rows and columns with `rowspan` and `columnspan`; table lines stop at the
 //! cells that span them.
@@ -114,12 +114,16 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             .unwrap_or_default()
     }
 
+    /// The (ascent, descent) of the strut that `node`'s `line-height` gives, split as TeX's
+    /// `\strut` splits `\baselineskip`.
+    fn strut(&self, node: T::NodeId) -> (f32, f32) {
+        let style = self.tree.style(node);
+        let line_height = style.line_height.to_px(style.font_size);
+        (0.7 * line_height, 0.3 * line_height)
+    }
+
     pub(crate) fn layout_table(&mut self, node: T::NodeId, style: &MathComputedStyle) -> Box_<T> {
         let length = |value: &str| self.math_length(node, value, style);
-        // The strut goes into every cell, inside its padding, and also sets the height of rows
-        // without cells.
-        let strut = self.tree.table_row_strut(node);
-        let (min_row_ascent, min_row_descent) = strut.unwrap_or_default();
         let column_aligns = self.list_attribute(node, "columnalign", ColumnAlign::parse);
         let row_aligns = self.list_attribute(node, "rowalign", RowAlign::parse);
         let column_lines = self.list_attribute(node, "columnlines", LineStyle::parse);
@@ -183,6 +187,12 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 })
                 .unwrap_or(nth(&row_aligns, i, RowAlign::Baseline));
 
+            // a row without cells is as tall as its own strut
+            let (min_ascent, min_descent) = if cell_nodes.is_empty() {
+                self.strut(row_node.unwrap_or(node))
+            } else {
+                (0.0, 0.0)
+            };
             let mut column = 0;
             for cell_node in cell_nodes {
                 while occupied.contains(&(i, column)) {
@@ -219,7 +229,12 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                         occupied.insert((r, c));
                     }
                 }
-                let lbox = self.layout_cell(cell_node, strut);
+                // a foreign cell has no MathML style of its own
+                let strut_node = match self.element(cell_node) {
+                    Some(_) => cell_node,
+                    None => row_node.unwrap_or(node),
+                };
+                let lbox = self.layout_cell(cell_node, self.strut(strut_node));
                 cells.push(Cell {
                     node: cell_node,
                     lbox,
@@ -234,8 +249,8 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             }
             rows.push(Row {
                 node: row_node,
-                ascent: min_row_ascent,
-                descent: min_row_descent,
+                ascent: min_ascent,
+                descent: min_descent,
             });
         }
 
