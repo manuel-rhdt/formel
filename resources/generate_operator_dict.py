@@ -79,8 +79,11 @@ for row in (HERE / "tex-infix-spacing.tsv").read_text(encoding="utf-8").splitlin
 # Core makes an infix vertical bar a plain 5/18 em operator that does not stretch, which is wrong
 # for the absolute value |x| written without an enclosing mrow: MathML 3 has it thin (2/18 em) and
 # a stretchy symmetric fence like the prefix and postfix forms. Core also makes the double bar
-# symmetric, which MathML 3 does not.
+# symmetric, which MathML 3 does not. Core has no prefix and postfix rows for the parallel sign
+# (a pair of them is the norm, \|x\|, and pandoc writes it with form="postfix"); MathML 3 has them.
 OVERRIDES = {
+    (0x2225, "prefix"): (0, 0, ["fence", "stretchy", "symmetric"]),
+    (0x2225, "postfix"): (0, 0, ["fence", "stretchy", "symmetric"]),
     (0x7C, "infix"): (2, 2, ["fence", "stretchy", "symmetric"]),
     (0x2016, "prefix"): (0, 0, ["fence", "stretchy"]),
     (0x2016, "postfix"): (0, 0, ["fence", "stretchy"]),

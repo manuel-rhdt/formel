@@ -112,3 +112,15 @@ fn wrapping_an_operator_in_an_mrow_does_not_change_its_spacing() {
         tokens("<math><mi>a</mi><msup><mrow><mo>+</mo></mrow><mn>2</mn></msup><mi>b</mi></math>");
     close(t.last().unwrap().0, bare.last().unwrap().0);
 }
+
+/// A norm written as pandoc writes `\|x\|`: the same sign twice, both marked `form="postfix"`.
+/// TeX has no space inside the bars.
+#[test]
+fn a_pair_of_parallel_signs_has_no_space_inside() {
+    let t = tokens(
+        "<math><mrow><mo stretchy=\"false\" form=\"postfix\">\u{2225}</mo><mn>3</mn>\
+         <mo stretchy=\"false\" form=\"postfix\">\u{2225}</mo></mrow></math>",
+    );
+    close(gaps(&t, 1).0, 0.0);
+    close(gaps(&t, 1).1, 0.0);
+}
