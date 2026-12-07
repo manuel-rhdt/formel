@@ -317,6 +317,37 @@ fn alignment_groups_work_with_the_default_strut_and_padding() {
     });
 }
 
+/// The strut of a cell is 0.7 and 0.3 of its line height, which is inherited.
+#[test]
+fn line_height_sets_the_strut_of_table_cells() {
+    // (height of the first row in em, its baseline in em)
+    let row = |table: &str, row: &str, cell: &str| {
+        let xml = format!(
+            "<mtable {table}><mtr {row}><mtd {cell}><mspace width=\"1em\"/></mtd></mtr></mtable>"
+        );
+        let mut result = (0.0, 0.0);
+        layout_xml(&xml, |doc, layout| {
+            let row = (0..doc.len())
+                .find(|&id| doc.node(id).element == MathElement::Mtr)
+                .unwrap();
+            let row = layout(row);
+            let em = TEST_FONT.with(|font| font.units_per_em() as f32);
+            let round = |v: f32| (v / em * 1000.0).round() / 1000.0;
+            result = (round(row.size.height), round(row.baseline));
+        });
+        result
+    };
+    let style = |value: &str| format!("style=\"line-height: {value}\"");
+    assert_eq!(row("", "", ""), (1.2, 0.84));
+    assert_eq!(row(&style("normal"), "", ""), (1.2, 0.84));
+    assert_eq!(row(&style("1.44"), "", ""), (1.44, 1.008));
+    assert_eq!(row("", &style("2em"), ""), (2.0, 1.4));
+    assert_eq!(row("", "", &style("150%")), (1.5, 1.05));
+    assert_eq!(row(&style("2"), "", &style("0")), (0.0, 0.0));
+    // invalid values are ignored
+    assert_eq!(row(&style("-1"), "", ""), (1.2, 0.84));
+}
+
 #[test]
 fn display_style_tables_have_a_wider_row_gap() {
     let table = |attributes: &str| {

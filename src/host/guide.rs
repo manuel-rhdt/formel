@@ -53,7 +53,7 @@
 //!   changed `math_depth`.
 //! - `adjust_font_size` for the host's own font size. It runs before the table cell padding,
 //!   which depends on the font size.
-//! - `adjust_box_properties` for padding, border and margin.
+//! - `adjust_box_properties` for padding, border, margin and `line_height`.
 //!
 //! `set_style` then receives the final style and, for token elements, the text. All hooks except
 //! `set_style` are optional:
@@ -203,8 +203,8 @@
 //! MathML does not say whether an `<mtable>` is a matrix, `cases` or an alignment, so the default
 //! spacing depends only on `displaystyle`:
 //!
-//! - Every cell holds a strut as in TeX, `0.84em` above the baseline and `0.36em` below
-//!   ([`MathTree::table_row_strut`]).
+//! - Every cell holds a strut as in TeX, `0.7` of its `line-height` above the baseline and `0.3`
+//!   below. With `line-height: normal`, which is `1.2em`, that is `0.84em` and `0.36em`.
 //! - Rows are `0.1em` apart, or `0.35em` in a table with `displaystyle="true"`, so that
 //!   ordinary rows have their baselines `1.3em` or `1.55em` apart.
 //! - Columns are `1em` apart, as in LaTeX's matrices. Each cell gets half of a gap as padding on
@@ -213,7 +213,9 @@
 //!
 //! The MathML 3 attributes `rowspacing` and `columnspacing` of `<mtable>` replace the two gaps;
 //! both take a list, whose last value repeats. Inline padding on an individual cell overrides the
-//! defaults. MathML Core instead pads every cell by `0.5ex 0.4em` on all sides, has no strut and
+//! defaults. `line-height` on a table, row or cell changes the strut: `0` removes it, and `1.44` is
+//! that of LaTeX's `cases`. A host with a CSS engine passes the computed value in
+//! [`MathComputedStyle::line_height`]. MathML Core instead pads every cell by `0.5ex 0.4em` on all sides, has no strut and
 //! ignores these attributes.
 //!
 //! ## 5. What formel does itself
@@ -270,4 +272,4 @@
 //! [`script_is_accent`]: super::script_is_accent
 //! [`token_text(element, raw, variant)`]: super::token_text
 //! [`TokenText::dotless`]: super::TokenText::dotless
-//! [`MathTree::table_row_strut`]: super::MathTree::table_row_strut
+//! [`MathComputedStyle::line_height`]: super::MathComputedStyle::line_height

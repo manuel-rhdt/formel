@@ -41,7 +41,7 @@ pub use self::structure::{
     token_text,
 };
 pub use self::style::{
-    Direction, Form, MathComputedStyle, MathShift, MathStyle, OperatorOverrides,
+    Direction, Form, LineHeight, MathComputedStyle, MathShift, MathStyle, OperatorOverrides,
     script_scale_factor,
 };
 pub use self::tree::{
@@ -99,9 +99,6 @@ impl<T: MathTree> MathTree for LayoutCollector<T> {
     }
     fn style(&self, node: Self::NodeId) -> MathComputedStyle {
         self.tree.style(node)
-    }
-    fn table_row_strut(&self, table: Self::NodeId) -> Option<(f32, f32)> {
-        self.tree.table_row_strut(table)
     }
     fn font(&self, node: Self::NodeId) -> Self::Font {
         self.tree.font(node)

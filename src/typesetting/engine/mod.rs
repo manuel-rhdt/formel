@@ -146,8 +146,8 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
 
     /// Lays out a table cell whose content box is at least `strut` (ascent, descent) tall, inside
     /// its padding, as TeX puts a strut into every cell of an alignment.
-    pub(crate) fn layout_cell(&mut self, node: T::NodeId, strut: Option<(f32, f32)>) -> Box_<T> {
-        self.layout_node_with_margin(node, Ctx::plain(Form::Infix), true, strut)
+    pub(crate) fn layout_cell(&mut self, node: T::NodeId, strut: (f32, f32)) -> Box_<T> {
+        self.layout_node_with_margin(node, Ctx::plain(Form::Infix), true, Some(strut))
     }
 
     fn layout_node_with_margin(
