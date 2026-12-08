@@ -187,23 +187,23 @@ mod attribute_ranges {
         let started = Instant::now();
         for cell in [
             "columnspan=\"4294967296\"",
-            "columnspan=\"1001\"",
+            "columnspan=\"101\"",
             "columnspan=\"18446744073709551615\"",
-            "rowspan=\"65535\"",
-            "rowspan=\"18446744073709551615\" columnspan=\"1001\"",
+            "rowspan=\"101\"",
+            "rowspan=\"18446744073709551615\" columnspan=\"101\"",
         ] {
             assert_eq!(render(&table(cell)), plain, "{cell}");
         }
         assert!(started.elapsed() < Duration::from_secs(5));
         // the largest spans are still accepted
-        assert_ne!(render(&table("columnspan=\"1000\"")), plain);
+        assert_ne!(render(&table("columnspan=\"100\"")), plain);
     }
 
     #[test]
     fn spans_that_claim_too_much_are_ignored() {
-        // 2000 cells that each span 1000 columns and every row would claim 4 billion slots
+        // 200 cells that each span 100 columns and all rows would claim 60000 slots, not 10000
         let rows = "<mtr>".to_owned()
-            + &"<mtd rowspan=\"0\" columnspan=\"1000\"><mi>x</mi></mtd>".repeat(2000)
+            + &"<mtd rowspan=\"0\" columnspan=\"100\"><mi>x</mi></mtd>".repeat(200)
             + "</mtr>";
         let table = format!("<math><mtable>{}</mtable></math>", rows.repeat(3));
         let started = Instant::now();

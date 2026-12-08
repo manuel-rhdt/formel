@@ -59,6 +59,16 @@ impl<T: MathTree + ?Sized> MathStructure for T {
     }
 }
 
+/// The most columns, and the most rows, that a table cell may span. A `columnspan` or `rowspan`
+/// beyond is ignored like one that is not a number. A formula is not a general table: without
+/// a bound, `columnspan="4294967296"` allocates gigabytes.
+pub(crate) const MAX_COLUMN_SPAN: usize = 100;
+pub(crate) const MAX_ROW_SPAN: usize = 100;
+/// The most grid slots that the spanning cells of one table claim together (a 100 by 100 grid);
+/// a cell that would claim more spans one slot. Otherwise cells that all span everything take
+/// time and memory quadratic in the size of the table.
+pub(crate) const MAX_SPANNED_SLOTS: usize = MAX_COLUMN_SPAN * MAX_ROW_SPAN;
+
 /// Whether the child at `index` of `parent` is an accent: the overscript of `<mover>` or
 /// `<munderover>` (`accent`), or the underscript of `<munder>` or `<munderover>`
 /// (`accentunder`). `false` for any other child, and for a script that is missing.
@@ -72,16 +82,6 @@ impl<T: MathTree + ?Sized> MathStructure for T {
 /// An accent keeps the `math-depth` of its parent, while an ordinary script adds 1. The base
 /// under an over-accent gets `math-shift: compact`. A host's stylesheet must make the same
 /// decision as the layout, so the rule cannot be a plain attribute selector.
-/// The most columns that a table cell may span, and the most rows (the limits that HTML sets
-/// for `colspan` and `rowspan`). A `columnspan` or `rowspan` beyond is ignored like one that is
-/// not a number. Without a bound, `columnspan="4294967296"` allocates gigabytes.
-pub(crate) const MAX_COLUMN_SPAN: usize = 1000;
-pub(crate) const MAX_ROW_SPAN: usize = 65534;
-/// The most grid slots that the spanning cells of one table claim together; a cell that would
-/// claim more spans one slot. Otherwise cells that all span everything take time and memory
-/// quadratic in the size of the table.
-pub(crate) const MAX_SPANNED_SLOTS: usize = 1 << 20;
-
 pub fn script_is_accent<S: MathStructure + ?Sized>(
     structure: &S,
     parent: S::NodeId,
