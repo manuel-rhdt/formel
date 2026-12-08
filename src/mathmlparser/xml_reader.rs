@@ -8,6 +8,13 @@ use super::escape::StringExtUnescape;
 use crate::host::MathElement;
 use crate::standalone::{MathDocument, NodeId};
 
+/// The deepest element nesting [`parse`] accepts; deeper input is an error.
+///
+/// Style, layout and speech all walk the tree recursively, so unbounded nesting in untrusted
+/// input would overflow the stack (a hard abort in wasm). Real formulas stay far below this:
+/// even generated MathML with an `<mrow>` per group rarely goes past 20 levels.
+pub const MAX_NESTING_DEPTH: usize = 50;
+
 /// An element whose end tag hasn't been read yet.
 struct OpenElement {
     name: String,
@@ -36,6 +43,7 @@ pub fn parse<R: BufRead>(input: R) -> Result<MathDocument> {
         })?;
         match event {
             Event::Start(ref element) => {
+                check_depth(stack.len(), reader.buffer_position())?;
                 if let Some(token) = stack.last() {
                     if MathElement::from_local_name(&token.name).is_token() {
                         return Err(ParsingError::at(
@@ -51,6 +59,7 @@ pub fn parse<R: BufRead>(input: R) -> Result<MathDocument> {
                 stack.push(open_element(element)?);
             }
             Event::Empty(ref element) => {
+                check_depth(stack.len(), reader.buffer_position())?;
                 let id = finish(&mut document, open_element(element)?);
                 match stack.last_mut() {
                     Some(parent) => parent.children.push(id),
@@ -109,6 +118,20 @@ pub fn parse<R: BufRead>(input: R) -> Result<MathDocument> {
     };
     document.set_root(root);
     Ok(document)
+}
+
+/// Fails if an element opened inside `open` others would be nested deeper than
+/// [`MAX_NESTING_DEPTH`].
+fn check_depth(open: usize, position: u64) -> Result<()> {
+    if open >= MAX_NESTING_DEPTH {
+        return Err(ParsingError::at(
+            position,
+            ErrorType::OtherError(format!(
+                "elements are nested more than {MAX_NESTING_DEPTH} levels deep"
+            )),
+        ));
+    }
+    Ok(())
 }
 
 /// The element name without a namespace prefix.

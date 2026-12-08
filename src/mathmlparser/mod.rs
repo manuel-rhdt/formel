@@ -18,7 +18,7 @@ pub use self::length::parse_math_length;
 pub(crate) use self::length::{parse_length, parse_math_length_with_ex, x_height_em};
 pub use self::operator::{Flags, Form};
 #[cfg(feature = "mathml_parser")]
-pub use self::xml_reader::parse;
+pub use self::xml_reader::{MAX_NESTING_DEPTH, parse};
 pub use crate::unicode_math::StringExtMathml;
 
 #[cfg(all(test, feature = "mathml_parser"))]
@@ -80,6 +80,20 @@ mod tests {
     fn parse_rejects_mismatched_tags() {
         assert!(parse("<mrow><mi>x</mi></mfrac>".as_bytes()).is_err());
         assert!(parse("<mrow><mi>x</mi>".as_bytes()).is_err());
+    }
+
+    #[test]
+    fn parse_limits_nesting_depth() {
+        let nested = |levels: usize, leaf: &str| {
+            format!("{}{leaf}{}", "<mrow>".repeat(levels), "</mrow>".repeat(levels))
+        };
+        // the leaf counts as a level, empty or not
+        for leaf in ["<mi>x</mi>", "<mspace/>"] {
+            assert!(parse(nested(MAX_NESTING_DEPTH - 1, leaf).as_bytes()).is_ok());
+            assert!(parse(nested(MAX_NESTING_DEPTH, leaf).as_bytes()).is_err());
+        }
+        // far past the limit must be an error, not a stack overflow
+        assert!(parse(nested(100_000, "<mi>x</mi>").as_bytes()).is_err());
     }
 
     #[test]
