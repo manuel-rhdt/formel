@@ -11,10 +11,14 @@ TeX is the reference: the test `tex_oracle` (tests/tex_oracle.rs) lays out the M
 
 To refresh the reference from Overleaf after changing or adding a case:
 
-    python3 tests/tex_oracle/generate.py --overleaf /path/to/formel-oracle.txt
+    python3 tests/tex_oracle/generate.py --overleaf-doc /tmp/oracle   # writes main.tex, glyphs.lua, the font
 
-The raw compile log works too. Upload the repository's newcomputermodern-math.otf
-with the oracle document so its glyph indices refer to the bundled font.
+Upload the three files to an Overleaf project, set the compiler to LuaLaTeX, compile, download the
+log (Logs and output files, output.log) and import it:
+
+    python3 tests/tex_oracle/generate.py --overleaf /path/to/output.log
+
+The font is the repository's newcomputermodern-math.otf, so the glyph indices refer to the bundled font.
 
 For a local run, invoke the script without arguments. This needs LuaLaTeX with unicode-math
 and amsmath. Use the same engine version as the reference when comparing results. Both paths
@@ -40,7 +44,7 @@ for line in (HERE / "cases.tsv").read_text(encoding="utf-8").splitlines():
         cases.append((name, mode, latex))
 
 
-def measure_with_tex():
+def oracle_document(font_setup, lua_path, meta):
     body = []
     for name, mode, latex in cases:
         style = r"\displaystyle " if mode == "d" else ""
@@ -49,22 +53,40 @@ def measure_with_tex():
             rf"\typeout{{ORACLE {name} \number\wd0 \space\number\ht0 \space\number\dp0}}"
             rf'\directlua{{dump_glyphs("{name}")}}'
         )
-
-    tex = "\n".join([
+    return "\n".join([
         r"\documentclass[10pt]{article}",
         r"\usepackage{amsmath}",
         r"\usepackage{unicode-math}",
-        rf"\setmathfont{{{FONT.name}}}[Path={FONT.parent}/]",
+        font_setup,
         # \mathrm and the names of operators such as \sin are set in the text font, Latin Modern
         # Roman, unless told otherwise. It has no MATH table (no italic corrections, no top accent
         # attachments), and formel draws upright letters with the math font: use that.
         r"\setoperatorfont\symup",
-        rf'\directlua{{dofile("{HERE / "glyphs.lua"}")}}',
+        rf'\directlua{{dofile("{lua_path}")}}',
         r"\begin{document}",
         r"\renewcommand\mathrm[1]{\symup{#1}}",
+        *meta,
         *body,
+        rf"\typeout{{ORACLE-END {len(cases)}}}" if meta else "",
         r"\end{document}",
     ])
+
+
+def overleaf_document():
+    meta = [
+        r"\typeout{ORACLE-META font-source uploaded newcomputermodern-math.otf}",
+        r"\typeout{ORACLE-META size-pt 10}",
+        r'\directlua{texio.write_nl("ORACLE-META engine " .. status.banner)}',
+    ]
+    return oracle_document(
+        rf"\setmathfont{{{FONT.name}}}[Path=./]", "glyphs.lua", meta
+    )
+
+
+def measure_with_tex():
+    tex = oracle_document(
+        rf"\setmathfont{{{FONT.name}}}[Path={FONT.parent}/]", HERE / "glyphs.lua", []
+    )
 
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "oracle.tex").write_text(tex, encoding="utf-8")
@@ -134,8 +156,16 @@ def import_overleaf(path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--overleaf", type=Path, help="import a New Computer Modern oracle dump")
+    parser.add_argument("--overleaf-doc", type=Path, metavar="DIR",
+                        help="write main.tex, glyphs.lua and the font for an Overleaf project into DIR")
     args = parser.parse_args()
-    if args.overleaf:
+    if args.overleaf_doc:
+        args.overleaf_doc.mkdir(parents=True, exist_ok=True)
+        (args.overleaf_doc / "main.tex").write_text(overleaf_document(), encoding="utf-8")
+        (args.overleaf_doc / "glyphs.lua").write_bytes((HERE / "glyphs.lua").read_bytes())
+        (args.overleaf_doc / FONT.name).write_bytes(FONT.read_bytes())
+        print(f"wrote an Overleaf project to {args.overleaf_doc}")
+    elif args.overleaf:
         import_overleaf(args.overleaf)
     else:
         measure_with_tex()

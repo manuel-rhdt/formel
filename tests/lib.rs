@@ -788,7 +788,8 @@ fn fractions_centre_their_parts_by_advance() {
         let frac = doc.node(doc.root().unwrap()).children[0];
         let parts = &doc.node(frac).children;
         let (numerator, denominator) = (layout(parts[0]), layout(parts[1]));
-        // in Latin Modern Math the italic `a` is 529 units wide and `b` 429
+        // in Latin Modern Math the italic `a` is 529 units wide and `b` 429 with an italic correction
+        // of 14, which TeX counts when it centres: `b` is centred as 443 wide, at 120 + 43
         assert!((numerator.size.width - 529.0).abs() < 1e-2);
         assert!((denominator.size.width - 429.0).abs() < 1e-2);
         // all of it inside the null delimiter space of 120 units on each side
@@ -798,7 +799,7 @@ fn fractions_centre_their_parts_by_advance() {
             numerator.location
         );
         assert!(
-            (denominator.location.x - 170.0).abs() < 1e-2,
+            (denominator.location.x - 163.0).abs() < 1e-2,
             "{:?}",
             denominator.location
         );
@@ -896,13 +897,13 @@ fn check_null_delimiter_space(xml: &str) {
 
 #[test]
 fn fraction_has_null_delimiter_space_text() {
-    check_null_delimiter_space("<math><mfrac><mi>a</mi><mi>bcd</mi></mfrac></math>");
+    check_null_delimiter_space("<math><mfrac><mn>1</mn><mn>234</mn></mfrac></math>");
 }
 
 #[test]
 fn fraction_has_null_delimiter_space_display() {
     check_null_delimiter_space(
-        r#"<math display="block"><mfrac><mi>abc</mi><mi>d</mi></mfrac></math>"#,
+        r#"<math display="block"><mfrac><mn>123</mn><mn>4</mn></mfrac></math>"#,
     );
 }
 
@@ -910,7 +911,7 @@ fn fraction_has_null_delimiter_space_display() {
 fn fraction_without_bar_has_null_delimiter_space() {
     // \genfrac{}{}{0pt}{}{a}{b} (and \atop) are generalized fractions as well
     check_null_delimiter_space(
-        r#"<math><mfrac linethickness="0"><mi>a</mi><mi>bcd</mi></mfrac></math>"#,
+        r#"<math><mfrac linethickness="0"><mn>1</mn><mn>234</mn></mfrac></math>"#,
     );
 }
 

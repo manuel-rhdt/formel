@@ -1,0 +1,72 @@
+# Infix operators whose spacing is that of TeX's atom class, where MathML Core's table differs.
+# lspace and rspace in 1/18 em (TeX: binary 4, relation 5, ordinary 0, operator 3, punctuation 0|3);
+# the properties stay those of the Core table. The class is that of unicode-math-table.tex. The
+# MathML 3 table (formel's before it was generated from Core, commit f9a8d5c) has the same value
+# for most of these. Used by generate_operator_dict.py.
+# codepoint	lspace	rspace	class	name	core	mathml3
+U+003F	0	0	ord	question mark	3/3	1/1
+U+0040	0	0	ord	commercial at	3/3	1/1
+U+00B7	4	4	bin	middle dot	3/3	4/4
+U+00D7	4	4	bin	multiplication sign	3/3	4/4
+U+2022	4	4	bin	bullet	3/3	4/4
+U+2217	4	4	bin	asterisk operator	3/3	4/4
+U+2218	4	4	bin	ring operator	3/3	4/4
+U+2219	4	4	bin	bullet operator	3/3	4/4
+U+2236	5	5	rel	ratio	4/4	5/5
+U+2240	4	4	bin	wreath product	3/3	4/4
+U+2297	4	4	bin	circled times	3/3	4/4
+U+2299	4	4	bin	circled dot operator	3/3	4/4
+U+229A	4	4	bin	circled ring operator	3/3	4/4
+U+229B	4	4	bin	circled asterisk operator	3/3	4/4
+U+229C	4	4	bin	circled equals	5/5	4/4
+U+22A0	4	4	bin	squared times	3/3	4/4
+U+22A1	4	4	bin	squared dot operator	3/3	4/4
+U+22BA	4	4	bin	intercalate	3/3	4/4
+U+22C4	4	4	bin	diamond operator	3/3	4/4
+U+22C5	4	4	bin	dot operator	3/3	4/4
+U+22C6	4	4	bin	star operator	3/3	4/4
+U+22C7	4	4	bin	division times	3/3	4/4
+U+22C9	4	4	bin	left normal factor semidirect product	3/3	4/4
+U+22CA	4	4	bin	right normal factor semidirect product	3/3	4/4
+U+22CB	4	4	bin	left semidirect product	3/3	4/4
+U+22CC	4	4	bin	right semidirect product	3/3	4/4
+U+2981	0	0	ord	z notation spot	5/5	3/3
+U+29B6	4	4	bin	circled vertical bar	5/5	4/4
+U+29B7	4	4	bin	circled parallel	5/5	4/4
+U+29B9	4	4	bin	circled perpendicular	5/5	4/4
+U+29C6	4	4	bin	squared asterisk	3/3	4/4
+U+29C7	4	4	bin	squared small circle	3/3	4/4
+U+29C8	4	4	bin	squared square	3/3	4/4
+U+29D4	5	5	rel	times with left half black	3/3	5/5
+U+29D5	5	5	rel	times with right half black	3/3	5/5
+U+29D6	4	4	bin	white hourglass	3/3	4/4
+U+29D7	4	4	bin	black hourglass	3/3	4/4
+U+29E2	4	4	bin	shuffle product	3/3	4/4
+U+29F8	3	3	op	big solidus	4/4	3/3
+U+29F9	3	3	op	big reverse solidus	4/4	3/3
+U+2A1F	3	3	op	z notation schema composition	4/4	3/3
+U+2A20	3	3	op	z notation schema piping	4/4	3/3
+U+2A21	3	3	op	z notation schema projection	4/4	3/3
+U+2A2F	4	4	bin	vector or cross product	3/3	4/4
+U+2A30	4	4	bin	multiplication sign with dot above	3/3	4/4
+U+2A31	4	4	bin	multiplication sign with underbar	3/3	4/4
+U+2A32	4	4	bin	semidirect product with bottom closed	3/3	4/4
+U+2A33	4	4	bin	smash product	3/3	4/4
+U+2A34	4	4	bin	multiplication sign in left half circle	3/3	4/4
+U+2A35	4	4	bin	multiplication sign in right half circle	3/3	4/4
+U+2A36	4	4	bin	circled multiplication sign with circumflex accent	3/3	4/4
+U+2A37	4	4	bin	multiplication sign in double circle	3/3	4/4
+U+2A3B	4	4	bin	multiplication sign in triangle	3/3	4/4
+U+2A3C	4	4	bin	interior product	3/3	4/4
+U+2A3D	4	4	bin	righthand interior product	3/3	4/4
+U+2A3F	4	4	bin	amalgamation or coproduct	3/3	4/4
+U+2A50	4	4	bin	closed union with serifs and smash product	3/3	4/4
+U+2A59	5	5	rel	logical or overlapping logical and	4/4	5/5
+U+2A64	4	4	bin	z notation domain antirestriction	3/3	4/4
+U+2A65	4	4	bin	z notation range antirestriction	3/3	4/4
+U+2A71	4	4	bin	equals sign above plus sign	5/5	4/4
+U+2A72	4	4	bin	plus sign above equals sign	5/5	4/4
+U+2ADB	5	5	rel	transversal intersection	4/4	5/5
+U+2ADD	5	5	rel	nonforking	3/3	5/5
+U+2AF4	4	4	bin	triple vertical bar binary relation	5/5	4/4
+U+2AF5	4	4	bin	triple vertical bar with horizontal stroke	5/5	4/4

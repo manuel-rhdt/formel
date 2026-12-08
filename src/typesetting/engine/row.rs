@@ -22,7 +22,6 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         // If this row is an embellished operator, its core child takes the row's place for
         // operator form and stretch size.
         let core_child = self.embellished_row_child(node);
-
         let in_flow: Vec<usize> = (0..children.len())
             .filter(|&i| !self.is_space_like(children[i]))
             .collect();
