@@ -27,7 +27,10 @@ use crate::mathmlparser::{parse_math_length_with_ex, x_height_em};
 /// layout is also returned. `root`'s margins are ignored: placing the root box is the host's
 /// job (e.g. as an atomic inline, or centered with `margin: auto` for `display: block math`).
 pub fn layout_math<T: MathLayoutHost>(tree: &mut T, root: T::NodeId) -> NodeLayout {
-    let mut engine = Engine { tree };
+    let mut engine = Engine {
+        tree,
+        in_flat_relayout: false,
+    };
     let root_box = engine.layout_node_with_margin(root, Ctx::default(), false, None);
     let border_origin = Point::new(0.0, -root_box.metrics.ascent);
     engine
@@ -46,7 +49,10 @@ pub fn layout_math<T: MathLayoutHost>(tree: &mut T, root: T::NodeId) -> NodeLayo
 /// this is both the min-content and the max-content size. Nothing is reported to
 /// [`MathLayoutHost::set_layout`].
 pub fn intrinsic_inline_size<T: MathLayoutHost>(tree: &mut T, node: T::NodeId) -> f32 {
-    let mut engine = Engine { tree };
+    let mut engine = Engine {
+        tree,
+        in_flat_relayout: false,
+    };
     engine
         .layout_node_with_margin(node, Ctx::default(), false, None)
         .metrics
@@ -55,6 +61,8 @@ pub fn intrinsic_inline_size<T: MathLayoutHost>(tree: &mut T, node: T::NodeId) -
 
 pub(crate) struct Engine<'t, T: MathLayoutHost> {
     pub(crate) tree: &'t mut T,
+    /// Whether a flat accent is being laid out a second time (see `layout_under_over`).
+    pub(crate) in_flat_relayout: bool,
 }
 
 pub(crate) type Box_<T> = LBox<<T as MathTree>::NodeId>;

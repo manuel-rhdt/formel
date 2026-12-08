@@ -273,4 +273,23 @@ mod attribute_ranges {
             assert_clean(&svg);
         }
     }
+
+    /// A flat accent lays its overscript out a second time. Nested, that was 2^depth: 22 levels
+    /// took seconds, and the 50 that the parser allows would take years.
+    #[test]
+    fn nested_accents_lay_out_in_polynomial_time() {
+        let n = 48;
+        let nested = format!(
+            "<math>{}<mi>x</mi>{}</math>",
+            "<mover><mo>&#x23DE;</mo>".repeat(n),
+            "</mover>".repeat(n)
+        );
+        let started = Instant::now();
+        assert_clean(&render(&nested));
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "{:?}",
+            started.elapsed()
+        );
+    }
 }

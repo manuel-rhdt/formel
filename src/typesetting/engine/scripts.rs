@@ -509,15 +509,22 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         let font = self.font(node, style);
 
         if let Some(mut over_box) = over_box {
-            // use flattened accents over tall bases
+            // Use flattened accents over tall bases. The overscript is laid out a second time
+            // for it, since it was needed once to size the base. That doubles the work at every
+            // level of an overscript that nests such accents (`<mover><mo>⏞</mo><mover>…`), 2^n
+            // for n levels, so a layout that is itself a repeat does not repeat again: its own
+            // nested accents keep the regular glyphs. The work is quadratic at worst.
             if over_is_accent
+                && !self.in_flat_relayout
                 && nucleus.metrics.ascent >= font.constant(MathConstant::FlattenedAccentBaseHeight)
             {
                 let flat_ctx = Ctx {
                     flat_accent: true,
                     ..stretch_ctxs[1]
                 };
+                self.in_flat_relayout = true;
                 over_box = self.layout_node(over.expect("over box exists"), flat_ctx);
+                self.in_flat_relayout = false;
             }
             nucleus = self.attach_under_over(
                 node,
