@@ -1,6 +1,6 @@
 //! The bits of CSS the built-in styling engine reads from inline `style` attributes.
 
-use crate::host::{Edges, FontFeatures, LineHeight, MathComputedStyle, MathStyle};
+use crate::host::{Edges, FontFeatures, LineHeight, MAX_MATH_DEPTH, MathComputedStyle, MathStyle};
 use crate::mathmlparser::parse_length;
 
 /// The value of `property` in an inline `style` attribute (the last declaration wins).
@@ -49,25 +49,27 @@ pub(super) fn parse_font_size(
     (size.is_finite() && size >= 0.0).then_some(size)
 }
 
-/// The computed value of a CSS `math-depth` declaration; `None` if it is invalid.
+/// An integer of at most [`MAX_MATH_DEPTH`] in magnitude.
+fn in_range(value: &str) -> Option<i32> {
+    let n = value.trim().parse::<i32>().ok()?;
+    (-MAX_MATH_DEPTH..=MAX_MATH_DEPTH).contains(&n).then_some(n)
+}
+
+/// The computed value of a CSS `math-depth` declaration; `None` if it is invalid or out of range.
 pub(super) fn parse_math_depth(value: &str, parent_style: &MathComputedStyle) -> Option<i32> {
     let value = value.trim();
     if value.eq_ignore_ascii_case("auto-add") {
         let compact = parent_style.math_style == MathStyle::Compact;
-        return Some(parent_style.math_depth + i32::from(compact));
+        return Some((parent_style.math_depth + i32::from(compact)).min(MAX_MATH_DEPTH));
     }
     let lower = value.to_ascii_lowercase();
     if let Some(argument) = lower
         .strip_prefix("add(")
         .and_then(|rest| rest.strip_suffix(')'))
     {
-        return argument
-            .trim()
-            .parse::<i32>()
-            .ok()
-            .map(|n| parent_style.math_depth + n);
+        return in_range(argument).map(|n| parent_style.math_depth + n);
     }
-    value.parse::<i32>().ok()
+    in_range(value)
 }
 
 /// Parses a CSS `font-feature-settings` value such as `"ss03"`, `"ss03" 1, "cv01" 2` or

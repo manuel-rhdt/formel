@@ -149,3 +149,147 @@ fn corrupted_tables() {
         }
     }
 }
+
+/// Attribute values outside their range are ignored, like values that do not parse: they must
+/// not allocate gigabytes, overflow or turn sizes into NaN.
+mod attribute_ranges {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    fn render(mathml: &str) -> String {
+        let font = Shaper::from_slice(FONT, 0).unwrap();
+        let doc = mathmlparser::parse(mathml.as_bytes()).unwrap();
+        let upem = formel::host::MathFont::units_per_em(&font) as f32;
+        let options = StyleOptions {
+            font_size: upem,
+            ..Default::default()
+        };
+        let typeset = formel::layout(&doc, &font, options);
+        let flags = Flags {
+            font_size: Some(upem),
+            ..Default::default()
+        };
+        svg_renderer::render_to_string(&doc, &typeset.layouts, &font, upem, flags)
+    }
+
+    fn assert_clean(svg: &str) {
+        assert!(!svg.contains("NaN") && !svg.contains("inf"), "{svg}");
+    }
+
+    #[test]
+    fn huge_spans_are_ignored() {
+        let table = |cell: &str| {
+            format!(
+                "<math><mtable><mtr><mtd {cell}><mi>x</mi></mtd><mtd><mi>y</mi></mtd></mtr></mtable></math>"
+            )
+        };
+        let plain = render(&table(""));
+        let started = Instant::now();
+        for cell in [
+            "columnspan=\"4294967296\"",
+            "columnspan=\"101\"",
+            "columnspan=\"18446744073709551615\"",
+            "rowspan=\"101\"",
+            "rowspan=\"18446744073709551615\" columnspan=\"101\"",
+        ] {
+            assert_eq!(render(&table(cell)), plain, "{cell}");
+        }
+        assert!(started.elapsed() < Duration::from_secs(5));
+        // the largest spans are still accepted
+        assert_ne!(render(&table("columnspan=\"100\"")), plain);
+    }
+
+    #[test]
+    fn spans_that_claim_too_much_are_ignored() {
+        // 200 cells that each span 100 columns and all rows would claim 60000 slots, not 10000
+        let rows = "<mtr>".to_owned()
+            + &"<mtd rowspan=\"0\" columnspan=\"100\"><mi>x</mi></mtd>".repeat(200)
+            + "</mtr>";
+        let table = format!("<math><mtable>{}</mtable></math>", rows.repeat(3));
+        let started = Instant::now();
+        assert_clean(&render(&table));
+        assert!(
+            started.elapsed() < Duration::from_secs(20),
+            "{:?}",
+            started.elapsed()
+        );
+    }
+
+    #[test]
+    fn script_levels_out_of_range_are_ignored() {
+        let nested = |level: &str| {
+            format!(
+                "<math><mstyle scriptlevel=\"{level}\"><msup><mi>x</mi><msup><mi>y</mi><mi>z</mi></msup></msup></mstyle></math>"
+            )
+        };
+        let plain = render(&nested("0"));
+        for level in [
+            "+2147483647",
+            "-2147483648",
+            "2147483647",
+            "+101",
+            "-101",
+            "101",
+            "99999999999",
+        ] {
+            let svg = render(&nested(level));
+            assert_clean(&svg);
+            assert_eq!(svg, plain, "{level}");
+        }
+        assert_ne!(render(&nested("+2")), plain);
+        // math-depth in an inline style, and the depth that scripts add on top of the largest
+        for style in [
+            "math-depth: 2147483647",
+            "math-depth: add(2147483647)",
+            "math-depth: add(-99999)",
+        ] {
+            let svg = render(&format!(
+                "<math style=\"{style}\"><msup><mi>x</mi><mi>y</mi></msup></math>"
+            ));
+            assert_clean(&svg);
+        }
+        let deep = format!(
+            "<math style=\"math-depth: 100\">{}<mi>x</mi>{}</math>",
+            "<msup><mi>a</mi>".repeat(40),
+            "</msup>".repeat(40)
+        );
+        assert_clean(&render(&deep));
+    }
+
+    #[test]
+    fn sizes_are_finite_and_not_negative() {
+        let plain = render("<math><mi>x</mi></math>");
+        for size in ["NaN%", "inf%", "-50%", "-2em", "-1px"] {
+            let svg = render(&format!("<math><mi mathsize=\"{size}\">x</mi></math>"));
+            assert_clean(&svg);
+            assert_eq!(svg, plain, "{size}");
+        }
+        // a number with hundreds of digits is not a length
+        let digits = "9".repeat(400);
+        for attribute in ["lspace", "rspace"] {
+            let svg = render(&format!(
+                "<math><mo {attribute}=\"{digits}em\">+</mo></math>"
+            ));
+            assert_clean(&svg);
+        }
+    }
+
+    /// A flat accent lays its overscript out a second time. Nested, that was 2^depth: 22 levels
+    /// took seconds, and the 50 that the parser allows would take years.
+    #[test]
+    fn nested_accents_lay_out_in_polynomial_time() {
+        let n = 48;
+        let nested = format!(
+            "<math>{}<mi>x</mi>{}</math>",
+            "<mover><mo>&#x23DE;</mo>".repeat(n),
+            "</mover>".repeat(n)
+        );
+        let started = Instant::now();
+        assert_clean(&render(&nested));
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "{:?}",
+            started.elapsed()
+        );
+    }
+}

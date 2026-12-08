@@ -41,8 +41,8 @@ pub use self::structure::{
     token_text,
 };
 pub use self::style::{
-    Direction, Form, LineHeight, MathComputedStyle, MathShift, MathStyle, OperatorOverrides,
-    script_scale_factor,
+    Direction, Form, LineHeight, MAX_MATH_DEPTH, MathComputedStyle, MathShift, MathStyle,
+    OperatorOverrides, script_scale_factor,
 };
 pub use self::tree::{
     MathElement, MathLayoutHost, MathTree, NodeKind, TokenSegment, default_operator_overrides,
