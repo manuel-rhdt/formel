@@ -11,8 +11,12 @@ use std::cell::OnceCell;
 
 use super::font::MathFont;
 use super::geometry::Edges;
-use super::structure::{MathStructure, TokenText, script_is_accent, token_text};
-use super::style::{LineHeight, MathComputedStyle, MathShift, MathStyle, script_scale_factor};
+use super::structure::{
+    MAX_COLUMN_SPAN, MAX_ROW_SPAN, MathStructure, TokenText, script_is_accent, token_text,
+};
+use super::style::{
+    LineHeight, MAX_MATH_DEPTH, MathComputedStyle, MathShift, MathStyle, script_scale_factor,
+};
 use super::tree::MathElement;
 use crate::mathmlparser::{parse_math_length_with_ex, x_height_em};
 use crate::unicode_math::Family;
@@ -157,13 +161,17 @@ where
         }
         if let Some(level) = attribute("scriptlevel") {
             let level = level.trim();
+            let in_range = |n: &i32| (-MAX_MATH_DEPTH..=MAX_MATH_DEPTH).contains(n);
             if let Some(delta) = level.strip_prefix('+') {
-                style.math_depth += delta.parse::<i32>().unwrap_or(0);
+                let delta = delta.parse().ok().filter(in_range).unwrap_or(0);
+                style.math_depth += delta;
             } else if level.starts_with('-') {
-                style.math_depth += level.parse::<i32>().unwrap_or(0);
-            } else if let Ok(absolute) = level.parse::<i32>() {
+                let delta = level.parse().ok().filter(in_range).unwrap_or(0);
+                style.math_depth += delta;
+            } else if let Some(absolute) = level.parse().ok().filter(in_range) {
                 style.math_depth = absolute;
             }
+            style.math_depth = style.math_depth.clamp(-MAX_MATH_DEPTH, MAX_MATH_DEPTH);
         }
 
         self.host
@@ -176,10 +184,18 @@ where
         if let Some(size) = attribute("mathsize") {
             let size = size.trim();
             if let Some(percent) = size.strip_suffix('%') {
-                if let Ok(percent) = percent.trim().parse::<f32>() {
+                // `"NaN"` and `"inf"` parse as numbers, and a size can't be negative
+                if let Some(percent) = percent
+                    .trim()
+                    .parse::<f32>()
+                    .ok()
+                    .filter(|p| p.is_finite() && *p >= 0.0)
+                {
                     style.font_size *= percent / 100.0;
                 }
-            } else if let Some(px) = parse_math_length_with_ex(size, &style, || self.ex_in_em()) {
+            } else if let Some(px) =
+                parse_math_length_with_ex(size, &style, || self.ex_in_em()).filter(|px| *px >= 0.0)
+            {
                 style.font_size = px;
             }
         }
@@ -240,7 +256,7 @@ where
             Mfrac => {
                 // math-depth: auto-add
                 if parent_style.math_style == MathStyle::Compact {
-                    style.math_depth += 1;
+                    style.math_depth = (style.math_depth + 1).min(MAX_MATH_DEPTH);
                 }
                 style.math_style = MathStyle::Compact;
                 if index == 1 {
@@ -248,7 +264,7 @@ where
                 }
             }
             Msub | Msup | Msubsup | Mmultiscripts if index > 0 => {
-                style.math_depth += 1;
+                style.math_depth = (style.math_depth + 1).min(MAX_MATH_DEPTH);
                 style.math_style = MathStyle::Compact;
                 if self.is_subscript(parent, parent_element, index) {
                     style.math_shift = MathShift::Compact;
@@ -258,7 +274,7 @@ where
                 style.math_style = MathStyle::Compact;
                 // Accents are not scripts: they keep the base's math-depth.
                 if !script_is_accent(self.structure, parent, index) {
-                    style.math_depth += 1;
+                    style.math_depth = (style.math_depth + 1).min(MAX_MATH_DEPTH);
                 }
             }
             Munder | Mover | Munderover => {
@@ -273,7 +289,7 @@ where
                 }
             }
             Mroot if index > 0 => {
-                style.math_depth += 2;
+                style.math_depth = (style.math_depth + 2).min(MAX_MATH_DEPTH);
                 style.math_style = MathStyle::Compact;
             }
             Msqrt | Mroot => style.math_shift = MathShift::Compact,
@@ -326,7 +342,11 @@ where
                 .attribute(node, name)
                 .and_then(|value| value.trim().parse::<usize>().ok())
         };
-        let column_span = |node| span(node, "columnspan").filter(|&n| n > 0).unwrap_or(1);
+        let column_span = |node| {
+            span(node, "columnspan")
+                .filter(|n| (1..=MAX_COLUMN_SPAN).contains(n))
+                .unwrap_or(1)
+        };
         let Some(node) = structure.children(parent).nth(index) else {
             return;
         };
@@ -352,7 +372,7 @@ where
             _ => return,
         };
         let row_count = structure.children(table).count();
-        let end_row = match span(node, "rowspan") {
+        let end_row = match span(node, "rowspan").filter(|&n| n <= MAX_ROW_SPAN) {
             Some(0) => row_count,
             Some(n) => row.saturating_add(n).min(row_count),
             None => row + 1,

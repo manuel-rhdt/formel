@@ -80,7 +80,8 @@ pub(crate) fn parse_length(
         "" if number == 0.0 => 0.0,
         _ => return None,
     };
-    Some(px)
+    // `number` parses to infinity when it has hundreds of digits
+    px.is_finite().then_some(px)
 }
 
 #[cfg(test)]

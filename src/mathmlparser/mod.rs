@@ -85,7 +85,11 @@ mod tests {
     #[test]
     fn parse_limits_nesting_depth() {
         let nested = |levels: usize, leaf: &str| {
-            format!("{}{leaf}{}", "<mrow>".repeat(levels), "</mrow>".repeat(levels))
+            format!(
+                "{}{leaf}{}",
+                "<mrow>".repeat(levels),
+                "</mrow>".repeat(levels)
+            )
         };
         // the leaf counts as a level, empty or not
         for leaf in ["<mi>x</mi>", "<mspace/>"] {

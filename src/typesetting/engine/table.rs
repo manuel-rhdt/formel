@@ -16,6 +16,7 @@
 
 use super::lbox::{Content, LBox, Metrics};
 use super::{Box_, Ctx, Engine};
+use crate::host::structure::{MAX_COLUMN_SPAN, MAX_ROW_SPAN, MAX_SPANNED_SLOTS};
 use crate::host::{Form, MathComputedStyle, MathConstant, MathElement, MathLayoutHost, Point};
 use crate::mathmlparser::x_height_em;
 
@@ -157,6 +158,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         let mut cells: Vec<Cell<T::NodeId, Box_<T>>> = Vec::new();
         // grid slots taken by cells that span several rows or columns
         let mut occupied = std::collections::HashSet::new();
+        let mut claimed = 0usize;
         let table_children = self.children(node);
         let total_rows = table_children.len();
         for (i, child) in table_children.into_iter().enumerate() {
@@ -218,12 +220,22 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                         .and_then(|value| value.trim().parse::<usize>().ok())
                 };
                 // `rowspan="0"` spans all remaining rows. Spans can't reach past the last row.
-                let row_span = match span("rowspan") {
+                let row_span = match span("rowspan").filter(|&n| n <= MAX_ROW_SPAN) {
                     Some(0) => total_rows - i,
                     Some(n) => n.min(total_rows - i),
                     None => 1,
                 };
-                let column_span = span("columnspan").filter(|&n| n > 0).unwrap_or(1);
+                let column_span = span("columnspan")
+                    .filter(|n| (1..=MAX_COLUMN_SPAN).contains(n))
+                    .unwrap_or(1);
+                let (row_span, column_span) =
+                    match claimed.checked_add(row_span.saturating_mul(column_span)) {
+                        Some(total) if total <= MAX_SPANNED_SLOTS => {
+                            claimed = total;
+                            (row_span, column_span)
+                        }
+                        _ => (1, 1),
+                    };
                 for r in i..i + row_span {
                     for c in column..column + column_span {
                         occupied.insert((r, c));

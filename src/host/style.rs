@@ -128,6 +128,12 @@ pub struct OperatorOverrides {
     pub maxsize_fraction: Option<f32>,
 }
 
+/// The `scriptlevel` and `math-depth` values accepted are those from `-MAX_MATH_DEPTH` to
+/// `MAX_MATH_DEPTH`; others are ignored. The script scale is 0.71 per level, so no formula
+/// has use for more than about 15. Without a bound, the depth overflows and the scale
+/// reaches 0 or infinity.
+pub const MAX_MATH_DEPTH: i32 = 100;
+
 /// The factor by which `font-size: math` scales the font size when `math-depth` changes from
 /// `parent_depth` to `depth` (CSS Fonts 4 / MathML Core).
 ///
@@ -154,5 +160,6 @@ pub fn script_scale_factor<F: MathFont + ?Sized>(font: &F, parent_depth: i32, de
             l => b * 0.71f32.powi(l - 2),
         }
     };
-    scale_at(depth) / scale_at(parent_depth)
+    let in_range = |depth: i32| depth.clamp(-MAX_MATH_DEPTH, MAX_MATH_DEPTH);
+    scale_at(in_range(depth)) / scale_at(in_range(parent_depth))
 }
