@@ -19,7 +19,7 @@ _formel_ aims to be fast and lean without compromising on typesetting quality.
 
 **Formel is designed to be easy to embed.** Through [`formel::host`][host-api], a host application
 supplies its own DOM and computed styles, and Formel lays out the math for the host to draw.
-The optional MathML parser and SVG renderer also work together for standalone rendering.
+The optional MathML parser and SVG renderer also make it suitable for standalone use.
 
 [host-api]: https://docs.rs/formel/latest/formel/host/
 
