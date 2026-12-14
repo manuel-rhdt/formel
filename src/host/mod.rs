@@ -48,7 +48,12 @@ pub use self::tree::{
     MathElement, MathLayoutHost, MathTree, NodeKind, TokenSegment, default_operator_overrides,
 };
 pub use self::ua_style::{UaStyleHost, resolve_ua_styles};
-pub use crate::typesetting::engine::{intrinsic_inline_size, layout_math};
+pub use crate::typesetting::engine::{
+    breaks::{
+        BreakClass, BreakPreference, Breakpoint, FragmentMetrics, PreparedMath, prepare_math,
+    },
+    intrinsic_inline_size, layout_math,
+};
 
 /// The height of the math axis above the baseline of `node`.
 pub fn axis_height<T: MathTree + ?Sized>(tree: &T, node: T::NodeId) -> f32 {

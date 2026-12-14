@@ -86,6 +86,13 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         let function_spaces = self.function_application_spaces(children);
         let mut cursor = 0.0;
         let mut previous_italic_correction = 0.0;
+        // Keep the actual pen positions, including suppressed script spacing and
+        // authored overrides, only for the row selected by prepare_math.
+        let mut cursors = self
+            .breaks
+            .as_ref()
+            .filter(|d| d.row == node)
+            .map(|_| Vec::with_capacity(children.len()));
         let mut row = Vec::with_capacity(children.len());
         for (i, child_box) in boxes.into_iter().enumerate() {
             let mut child_box = child_box.expect("every child was laid out");
@@ -110,6 +117,9 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             }
             child_box.origin.x = cursor;
             cursor += child_box.metrics.advance + rspace;
+            if let Some(ends) = &mut cursors {
+                ends.push(cursor);
+            }
             // Operator correction is reserved for attached scripts.
             previous_italic_correction = if rspace == 0.0 && !is_operator {
                 child_box.metrics.italic_correction
@@ -119,6 +129,10 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             row.push(child_box);
         }
 
+        if let Some(ends) = cursors {
+            let points = self.discover_breaks(children, &properties, &row, &ends, row_stretch);
+            self.breaks.as_mut().unwrap().points = points.unwrap_or_default();
+        }
         let mut row_box = LBox::boxes(row);
         if self.element(node) == Some(MathElement::Math) {
             // Pack the final correction into the equation width at the math boundary.
