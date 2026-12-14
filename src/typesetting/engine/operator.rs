@@ -9,6 +9,9 @@ use crate::mathmlparser::operator_dict;
 /// The resolved properties of an `<mo>`.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub(crate) struct OperatorProperties {
+    pub form: Form,
+    pub flags: Flags,
+    pub explicit_right: bool,
     pub stretchy: bool,
     pub symmetric: bool,
     pub largeop: bool,
@@ -46,6 +49,9 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         let em = self.tree.style(op).font_size;
         let flags = entry.flags;
         OperatorProperties {
+            form,
+            flags,
+            explicit_right: overrides.rspace.is_some(),
             stretchy: overrides
                 .stretchy
                 .unwrap_or(flags.contains(Flags::STRETCHY)),

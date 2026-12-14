@@ -256,6 +256,69 @@
 //!   one that covers the base, which can be twice as wide as the base.
 //! - **Tables** (section 4).
 //!
+//! ## 6. Breaking inline math in a paragraph
+//!
+//! Use [`prepare_math`](super::prepare_math) instead of `layout_math` to let the paragraph
+//! breaker choose where an equation continues on another line. Keep one prepared equation per
+//! logical root. Preparation measures foreign content but does not call `set_layout`.
+//!
+//! ```
+//! use formel::host::{MathLayoutHost, BreakClass, prepare_math};
+//! use std::collections::HashMap;
+//!
+//! fn example<T: MathLayoutHost>(host: &mut T, root: T::NodeId) {
+//!     let math = prepare_math(host, root);
+//!     // Example host decision: take just the first relation, skipping binary breaks.
+//!     let mut start = 0;
+//!     let cut = math.breakpoints().iter().find(|b| b.class == BreakClass::Relation);
+//!     for end in cut.map(|b| b.cursor).into_iter().chain([math.runs()]) {
+//!         let width = math.width(start..end).unwrap();
+//!         let mut layouts = HashMap::new();
+//!         let line = math.layout(start..end, |id, layout| {
+//!             layouts.insert(id, layout);
+//!         }).unwrap();
+//!         assert_eq!(width, line.size.width);
+//!         // Place the root at the line baseline minus line.baseline. Walk the
+//!         // original tree using this line's map only, skipping absent subtrees.
+//!         start = end;
+//!     }
+//! }
+//! ```
+//!
+//! - For `a+b=c`, the three runs are `a+`, `b=` and `c`. `width(0..2)` includes the
+//!   dictionary space after `+`, but not after `=`. Explicit operator spacing and `mspace`
+//!   survive. Use `width` (constant time) rather than summing isolated runs, or insert each
+//!   breakpoint's `discarded_space()` as glue. `measure` also computes ink and vertical
+//!   metrics, scanning the selected row children without shaping or allocating.
+//! - The host assigns penalties (normally prefer a relation to a binary operator), enforces
+//!   `Newline` where wrapping is enabled and chooses boundaries together with the prose.
+//!   `0..math.runs()` always gives the original layout, even with hints. Use it for `nowrap`
+//!   or if the host knows of decorations or writing modes not represented by the math style.
+//!   An overwide indivisible run overflows; do not retry it indefinitely.
+//! - Each `layout` emits original node IDs, including the root and transparent ancestors.
+//!   Keep the maps separate. These are visual fragments of one equation, not new source nodes.
+//!
+//! ### Supported subset
+//!
+//! Only the outer left-to-right row breaks, through undecorated `math`, `semantics` (first
+//! child) and `mrow` wrappers. Groups, scripts, fractions, tables and radicals stay intact.
+//! Unmatched or ambiguous fences, negative advances, and stretching that depends on a different
+//! run disable splitting. Paired parentheses, brackets, braces, angle brackets, floors and
+//! ceilings keep their contents together.
+//!
+//! The initial policy breaks **after** complete infix operators with operands on both sides.
+//! Rather than importing all Unicode MathClass B/R entries, it opts in these common operators:
+//! binary `+ - − ± ∓ * × ÷ ⋅ ∗ ∘ ⊕ ⊗ ∪ ∩ ∧ ∨` and relations
+//! `= ≠ < > ≤ ≥ ≡ ≈ ≃ ≅ ∼ ∝ ∈ ∉ ∋ ⊂ ⊃ ⊆ ⊇ ≪ ≫`. Neither spacing nor glyph shape assigns a class.
+//!
+//! On eligible `mo` elements, `linebreak="nobreak"` removes the opportunity; `goodbreak`,
+//! `badbreak` and `newline` report preferences. These three requests can also mark an
+//! `mspace` between operands with no width, height or depth attributes. Hints do not split
+//! atomic structures. `infixlinebreakstyle` on the wrapper chain supplies the placement unless
+//! overridden on `mo`. `before` and `duplicate` suppress the opportunity rather than moving
+//! or duplicating content. Indentation, visible multiplication at a break and standalone
+//! multiline layout are not implemented.
+//!
 //! [`standalone`]: crate::standalone
 //! [`MathTree`]: super::MathTree
 //! [`MathComputedStyle`]: super::MathComputedStyle

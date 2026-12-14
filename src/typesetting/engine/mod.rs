@@ -1,6 +1,7 @@
 //! The layout engine behind [`crate::host::layout_math`]. It runs the MathML layout algorithms
 //! directly over a host tree.
 
+pub(crate) mod breaks;
 mod enclose;
 pub(crate) mod fallback;
 mod fraction;
@@ -30,28 +31,19 @@ pub fn layout_math<T: MathLayoutHost>(tree: &mut T, root: T::NodeId) -> NodeLayo
     let mut engine = Engine {
         tree,
         in_flat_relayout: false,
+        breaks: None,
     };
     let root_box = engine.layout_node_with_margin(root, Ctx::default(), false, None);
-    let border_origin = Point::new(0.0, -root_box.metrics.ascent);
-    engine
-        .emit(
-            root_box,
-            Point::ZERO,
-            border_origin,
-            &mut Vec::new(),
-            false,
-            true,
-        )
-        .expect("the root box belongs to the root node")
+    Emitter(|id, layout| tree.set_layout(id, layout)).root(&root_box)
 }
 
-/// The inline size (width of the border box) of `node`. Math content has no line breaks, so
-/// this is both the min-content and the max-content size. Nothing is reported to
-/// [`MathLayoutHost::set_layout`].
+/// The unbroken inline size (width of the border box) of `node`. Nothing is reported
+/// to [`MathLayoutHost::set_layout`].
 pub fn intrinsic_inline_size<T: MathLayoutHost>(tree: &mut T, node: T::NodeId) -> f32 {
     let mut engine = Engine {
         tree,
         in_flat_relayout: false,
+        breaks: None,
     };
     engine
         .layout_node_with_margin(node, Ctx::default(), false, None)
@@ -60,6 +52,7 @@ pub fn intrinsic_inline_size<T: MathLayoutHost>(tree: &mut T, node: T::NodeId) -
 }
 
 pub(crate) struct Engine<'t, T: MathLayoutHost> {
+    breaks: Option<breaks::Discovery<T::NodeId>>,
     pub(crate) tree: &'t mut T,
     /// Whether a flat accent is being laid out a second time (see `layout_under_over`).
     pub(crate) in_flat_relayout: bool,
@@ -322,21 +315,44 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
         row.metrics.advance = row.metrics.advance.max(cursor);
         row
     }
+}
+
+struct Emitter<F>(F);
+
+impl<F> Emitter<F> {
+    fn root<Id: Copy>(&mut self, root_box: &LBox<Id>) -> NodeLayout
+    where
+        F: FnMut(Id, NodeLayout),
+    {
+        let border_origin = Point::new(0.0, -root_box.metrics.ascent);
+        self.emit(
+            root_box,
+            Point::ZERO,
+            border_origin,
+            &mut Vec::new(),
+            false,
+            true,
+        )
+        .expect("the root box belongs to the root node")
+    }
 
     /// Converts the box tree into [`NodeLayout`]s and reports them to the host.
     ///
     /// `frame` is the absolute position of the parent's origin. `owner_origin` is the
     /// absolute border-box origin of the nearest enclosing node, which also receives the
     /// fragments painted by node-less boxes.
-    fn emit(
+    fn emit<Id: Copy>(
         &mut self,
-        lbox: Box_<T>,
+        lbox: &LBox<Id>,
         frame: Point,
         owner_origin: Point,
         fragments: &mut Vec<Fragment>,
         suppress_paint: bool,
         return_layout: bool,
-    ) -> Option<NodeLayout> {
+    ) -> Option<NodeLayout>
+    where
+        F: FnMut(Id, NodeLayout),
+    {
         let abs = frame + lbox.origin;
         let suppress_paint = suppress_paint || lbox.phantom;
         match lbox.node {
@@ -346,7 +362,7 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                 let border_origin = Point::new(abs.x + m.left, abs.y - metrics.ascent + m.top);
                 let mut own_fragments = Vec::new();
                 self.emit_content(
-                    lbox.content,
+                    &lbox.content,
                     abs,
                     border_origin,
                     &mut own_fragments,
@@ -367,36 +383,38 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
                     fragments: own_fragments,
                 };
                 if return_layout {
-                    self.tree.set_layout(node, layout.clone());
+                    (self.0)(node, layout.clone());
                     Some(layout)
                 } else {
-                    self.tree.set_layout(node, layout);
+                    (self.0)(node, layout);
                     None
                 }
             }
             None => {
-                self.emit_content(lbox.content, abs, owner_origin, fragments, suppress_paint);
+                self.emit_content(&lbox.content, abs, owner_origin, fragments, suppress_paint);
                 None
             }
         }
     }
 
-    fn emit_content(
+    fn emit_content<Id: Copy>(
         &mut self,
-        content: Content<T::NodeId>,
+        content: &Content<Id>,
         abs: Point,
         owner_origin: Point,
         fragments: &mut Vec<Fragment>,
         suppress_paint: bool,
-    ) {
-        match content {
+    ) where
+        F: FnMut(Id, NodeLayout),
+    {
+        match *content {
             Content::Empty => {}
-            Content::Boxes(children) => {
+            Content::Boxes(ref children) => {
                 for child in children {
                     self.emit(child, abs, owner_origin, fragments, suppress_paint, false);
                 }
             }
-            Content::Glyphs(run) if !suppress_paint => {
+            Content::Glyphs(ref run) if !suppress_paint => {
                 let scale = run.scale;
                 fragments.push(Fragment::Glyphs {
                     origin: abs - owner_origin,

@@ -11,6 +11,8 @@ use formel::host::{
 };
 use formel::shaper::Shaper;
 
+#[path = "host_api/breaks.rs"]
+mod breaks;
 mod util;
 
 type Id = usize;
