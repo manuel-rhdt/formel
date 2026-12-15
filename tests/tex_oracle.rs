@@ -168,14 +168,6 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
         "observed: width, height, depth deltas -24.0 +0.0 +0.0",
     ),
     (
-        "italic-corr-italic-then-space",
-        "observed: width, height, depth deltas -90.0 +0.0 +0.0",
-    ),
-    (
-        "italic-corr-upright-then-space",
-        "observed: width, height, depth deltas -7.0 +0.0 +0.0",
-    ),
-    (
         "op-star",
         "observed: width, height, depth deltas -39.0 +0.0 +0.0",
     ),
@@ -195,7 +187,7 @@ const GLYPH_CHECKED: &[&str] = &[
     "accent-",
     "brace-over-bare",
     "frac-",
-    "italic-corr-letter-fraction",
+    "italic-corr-",
     "op-subset",
     "paren-nested-fraction",
     "sqrt-",
