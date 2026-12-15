@@ -144,22 +144,6 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
         "observed: width, height, depth deltas -13.0 +0.0 +0.0",
     ),
     (
-        "fn-operatorname",
-        "observed: width, height, depth deltas -79.0 +0.0 +0.0",
-    ),
-    (
-        "fn-operatorname-pandoc",
-        "observed: width, height, depth deltas -79.0 +0.0 +0.0",
-    ),
-    (
-        "matrix-bare",
-        "observed: width, height, depth deltas -24.0 +0.0 +0.0",
-    ),
-    (
-        "matrix-2x2",
-        "observed: width, height, depth deltas -24.0 +0.0 +0.0",
-    ),
-    (
         "op-star",
         "observed: width, height, depth deltas -39.0 +0.0 +0.0",
     ),
@@ -180,6 +164,7 @@ const GLYPH_CHECKED: &[&str] = &[
     "brace-over-bare",
     "frac-",
     "italic-corr-",
+    "matrix-",
     "op-subset",
     "paren-fraction",
     "paren-nested-fraction",
