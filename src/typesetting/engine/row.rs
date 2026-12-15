@@ -104,14 +104,9 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             };
             cursor += function_spaces[i] + lspace;
             let is_operator = properties[i].is_some();
-            // Like TeX, keep the preceding correction before an explicit space or
-            // a glyph with its own correction.
-            // Function application supplies its own spacing, even when that spacing is zero.
-            let is_apply_function =
-                is_operator && self.function_application(children[i]) == Some(children[i]);
-            if !is_apply_function {
-                cursor += previous_italic_correction;
-            }
+            // Explicit space and function application spacing add to the
+            // preceding glyph's italic correction rather than replacing it.
+            cursor += previous_italic_correction;
             child_box.origin.x = cursor;
             cursor += child_box.metrics.advance + rspace;
             if let Some(ends) = &mut cursors {
@@ -131,8 +126,11 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             self.breaks.as_mut().unwrap().points = points.unwrap_or_default();
         }
         let mut row_box = LBox::boxes(row);
-        if self.element(node) == Some(MathElement::Math) {
-            // Pack the final correction into the equation width at the math boundary.
+        if matches!(
+            self.element(node),
+            Some(MathElement::Math | MathElement::Mtd)
+        ) {
+            // Include the final correction in the width of the equation or table cell.
             cursor += previous_italic_correction;
             row_box.metrics.italic_correction = 0.0;
         } else if core_child.is_none() {
