@@ -85,6 +85,8 @@ pub(crate) struct LBox<Id> {
     pub phantom: bool,
     /// Whether the rendered character uses TeX's top accent placement.
     pub tex_top_accent: bool,
+    /// A top accent on a character keeps the character's superscript placement.
+    pub accented_character: bool,
 }
 
 impl<Id: Copy> LBox<Id> {
@@ -100,6 +102,7 @@ impl<Id: Copy> LBox<Id> {
             edged: (false, false),
             phantom: false,
             tex_top_accent: false,
+            accented_character: false,
         }
     }
 
@@ -168,6 +171,16 @@ impl<Id: Copy> LBox<Id> {
             }
             _ => false,
         }
+    }
+
+    pub fn is_superscript_character(&self) -> bool {
+        self.accented_character
+            || match &self.content {
+                Content::Boxes(children) => {
+                    matches!(children.as_slice(), [only] if only.is_superscript_character())
+                }
+                _ => self.is_single_glyph(),
+            }
     }
 
     pub fn is_tex_top_accent(&self) -> bool {

@@ -139,12 +139,13 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             });
             let min_shift_up =
                 superscript.metrics.descent + constant(MathConstant::SuperscriptBottomMin);
-            // As in TeX, a single-character nucleus doesn't constrain the shift by its height.
-            let min_shift_from_baseline_drop = if nucleus.is_single_glyph() && !nucleus_is_largeop {
-                0.0
-            } else {
-                nucleus.metrics.ascent - constant(MathConstant::SuperscriptBaselineDropMax)
-            };
+            // A character retains its normal superscript height under a math accent.
+            let min_shift_from_baseline_drop =
+                if nucleus.is_superscript_character() && !nucleus_is_largeop {
+                    0.0
+                } else {
+                    nucleus.metrics.ascent - constant(MathConstant::SuperscriptBaselineDropMax)
+                };
             std_shift_up
                 .max(min_shift_up)
                 .max(min_shift_from_baseline_drop)
@@ -698,7 +699,15 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             nucleus.origin.x + nucleus.metrics.top_accent_attachment
         };
 
+        let accented_character = as_over
+            && placed_as_accent
+            && attachment.is_tex_top_accent()
+            && attachment.is_single_glyph()
+            && nucleus.is_superscript_character()
+            && !nucleus_is_largeop
+            && !nucleus_is_stretchy;
         let mut result = LBox::boxes(vec![nucleus, attachment]);
+        result.accented_character = accented_character;
         result.metrics = Metrics {
             advance,
             italic_correction,

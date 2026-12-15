@@ -391,6 +391,39 @@ fn glyph_reference(reference: &str) -> BTreeMap<&str, Vec<Glyph>> {
 }
 
 #[test]
+fn superscript_height_on_accented_letters() {
+    // a^2 and the same power with a hat on the base, as emitted by math-core.
+    let hat = r#"<mover accent="true"><mi>a</mi><mo stretchy="false">ˆ</mo></mover>"#;
+    TEST_FONT.with(|font| {
+        let power = |base: &str| {
+            let xml = format!("<math><msup>{base}<mn>2</mn></msup></math>");
+            layout_glyphs(&xml, font)
+        };
+        let plain = power("<mi>a</mi>");
+        let exponent = plain.iter().find(|g| g.1 > 0.0).unwrap();
+        let height = |base: &str| {
+            power(base)
+                .into_iter()
+                .find(|g| g.0 == exponent.0)
+                .unwrap()
+                .2
+        };
+        for base in [hat.to_owned(), format!("<mrow>{hat}</mrow>")] {
+            assert!(
+                (height(&base) - exponent.2).abs() < 0.01,
+                "plain: {plain:?}, accented: {:?}",
+                power(&base)
+            );
+        }
+        // A limit or a tall composite base still constrains the script.
+        assert!(height(&hat.replace("true", "false")) > exponent.2);
+        assert!(
+            height(&hat.replace("<mi>a</mi>", "<mfrac><mi>a</mi><mi>b</mi></mfrac>")) > exponent.2
+        );
+    });
+}
+
+#[test]
 fn glyph_positions_match_tex() {
     let tex = glyph_reference(NEWCM_GLYPHS);
     let mathml: BTreeMap<&str, &str> = rows(MATHML).map(|r| (r[0], r[1])).collect();
