@@ -779,11 +779,9 @@ fn math_and_cells_space_a_lone_operator() {
     }
 }
 
-/// MathML Core 3.3.2 (and TeX): the numerator and the denominator are centred by their margin
-/// boxes, and the bar is as wide as the wider one. Not by their ink: that would shift the narrower
-/// part by the difference of the side bearings and the italic overhang of the two.
+/// Centre on the advance including the trailing italic correction, not the ink.
 #[test]
-fn fractions_centre_their_parts_by_advance() {
+fn fractions_centre_their_parts_with_italic_correction() {
     layout_xml("<mfrac><mi>a</mi><mi>b</mi></mfrac>", |doc, layout| {
         let frac = doc.node(doc.root().unwrap()).children[0];
         let parts = &doc.node(frac).children;
@@ -798,7 +796,8 @@ fn fractions_centre_their_parts_by_advance() {
             numerator.location
         );
         assert!(
-            (denominator.location.x - 170.0).abs() < 1e-2,
+            // The 14-unit correction of b shifts its origin left by 7.
+            (denominator.location.x - 163.0).abs() < 1e-2,
             "{:?}",
             denominator.location
         );
@@ -867,13 +866,17 @@ const NULL_DELIMITER_SPACE: f32 = 120.0;
 
 /// Checks the width of the `<mfrac>` of `xml` (the first child of the root) and where its numerator
 /// and denominator are, relative to the fraction.
-fn check_null_delimiter_space(xml: &str) {
+fn check_null_delimiter_space(xml: &str, corrections: [f32; 2]) {
     layout_xml(xml, |doc, layout| {
         let root = doc.root().unwrap();
         let frac = doc.node(root).children[0];
         assert!(matches!(doc.node(frac).element, MathElement::Mfrac));
         let parts = &doc.node(frac).children;
-        let widths: Vec<f32> = parts.iter().map(|&p| layout(p).size.width).collect();
+        let widths: Vec<f32> = parts
+            .iter()
+            .zip(corrections)
+            .map(|(&p, correction)| layout(p).size.width + correction)
+            .collect();
         let bar = widths.iter().cloned().fold(0.0, f32::max);
 
         let frac_layout = layout(frac);
@@ -896,22 +899,48 @@ fn check_null_delimiter_space(xml: &str) {
 
 #[test]
 fn fraction_has_null_delimiter_space_text() {
-    check_null_delimiter_space("<math><mfrac><mi>a</mi><mi>bcd</mi></mfrac></math>");
+    check_null_delimiter_space(
+        "<math><mfrac><mi>a</mi><mi>bcd</mi></mfrac></math>",
+        [0.0, 0.0],
+    );
 }
 
 #[test]
 fn fraction_has_null_delimiter_space_display() {
     check_null_delimiter_space(
         r#"<math display="block"><mfrac><mi>abc</mi><mi>d</mi></mfrac></math>"#,
+        [0.0, 24.0], // italic d in Latin Modern Math
     );
 }
 
 #[test]
 fn fraction_without_bar_has_null_delimiter_space() {
-    // \genfrac{}{}{0pt}{}{a}{b} (and \atop) are generalized fractions as well
     check_null_delimiter_space(
         r#"<math><mfrac linethickness="0"><mi>a</mi><mi>bcd</mi></mfrac></math>"#,
+        [0.0, 0.0],
     );
+    check_null_delimiter_space(
+        r#"<math display="block"><mfrac linethickness="0"><mi>d</mi><mi>abc</mi></mfrac></math>"#,
+        [24.0, 0.0],
+    );
+}
+
+#[test]
+fn fraction_bar_includes_the_wider_parts_correction() {
+    // Italic d advances 520 units, but its correction of 24 makes it wider than a (529).
+    layout_xml("<mfrac><mi>d</mi><mi>a</mi></mfrac>", |doc, layout| {
+        let frac = doc.node(doc.root().unwrap()).children[0];
+        let bar = layout(frac)
+            .fragments
+            .iter()
+            .find_map(|f| match f {
+                Fragment::Rule(rect) => Some(*rect),
+                _ => None,
+            })
+            .expect("fraction bar");
+        assert!((bar.size.width - 544.0).abs() < 1e-2, "{bar:?}");
+        assert!((layout(frac).size.width - (544.0 + 2.0 * NULL_DELIMITER_SPACE)).abs() < 1e-2);
+    });
 }
 
 #[test]

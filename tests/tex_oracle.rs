@@ -136,14 +136,6 @@ const KNOWN_DIFFERENCES: &[(&str, &str)] = &[
     ),
     // Differences measured against the New Computer Modern fixture.
     (
-        "frac-nested",
-        "observed: width, height, depth deltas -8.4 +0.0 +0.0",
-    ),
-    (
-        "paren-nested-fraction",
-        "observed: width, height, depth deltas -8.4 +0.0 +0.0",
-    ),
-    (
         "fn-sin-bracket",
         "observed: width, height, depth deltas -13.0 +0.0 +0.0",
     ),
@@ -189,7 +181,14 @@ const GLYPH_CHECKED: &[&str] = &[
     "frac-",
     "italic-corr-",
     "op-subset",
+    "paren-fraction",
     "paren-nested-fraction",
+    "paren-brace",
+    "fence-bar-tall",
+    "fence-doublebar-tall",
+    "fence-floor-tall",
+    "fence-ceil-tall",
+    "fence-angle-tall",
     "sqrt-",
     "sum-",
     "int-",
@@ -212,23 +211,6 @@ const KNOWN_GLYPH_DIFFERENCES: &[(&str, &str)] = &[
     (
         "size-bigg-cap",
         "verified: the 2393 parenthesis (math-core's 2.470em) vs TeX's 2991",
-    ),
-    // Differences measured against the New Computer Modern fixture.
-    (
-        "frac-display",
-        "observed: glyph 3549: TeX at (163.0, -686.0), formel at (170.0, -686.0)",
-    ),
-    (
-        "frac-nested",
-        "observed: glyph 3548: TeX at (158.5, 677.0), formel at (154.3, 677.0)",
-    ),
-    (
-        "sqrt-of-fraction",
-        "observed: glyph 3549: TeX at (1163.0, -686.0), formel at (1170.0, -686.0)",
-    ),
-    (
-        "paren-nested-fraction",
-        "observed: glyph 6623: TeX at (1721.1, 0.0), formel at (1712.7, 0.0)",
     ),
 ];
 

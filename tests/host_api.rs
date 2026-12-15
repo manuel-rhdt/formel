@@ -2039,7 +2039,7 @@ fn box_model_on_layout_containers() {
 /// margin box (MathML Core 3.3.2, 3.4.2).
 #[test]
 fn box_model_on_children_of_layout_containers() {
-    // numerator and denominator are centred by their margin boxes
+    // The numerator keeps its italic correction outside the margin box.
     let mut doc = Doc::new();
     let (n, d) = (doc.tok(Mi, "a"), doc.tok(Mi, "b"));
     let frac = doc.el(Mfrac, &[n, d]);
@@ -2061,9 +2061,10 @@ fn box_model_on_children_of_layout_containers() {
     assert!(n_rect.origin.x >= frac_rect.origin.x - 1e-3);
     assert!(n_rect.right() <= frac_rect.right() + 1e-3);
     assert!(n_rect.bottom() <= doc.absolute_rect(root, d).origin.y + 1e-3);
-    // margin boxes centred: equal space left and right of the numerator's margin box
+    // The host supplies upright a, with an 11-unit correction at 1000 units/em.
+    let correction = 11.0 * doc.style(n).font_size / 1000.0;
     let left = n_rect.origin.x - BOX.left - frac_rect.origin.x;
-    let right = frac_rect.right() - (n_rect.right() + BOX.right);
+    let right = frac_rect.right() - (n_rect.right() + BOX.right + correction);
     assert_close(left, right);
 
     // a script's box does not touch the base, and the base keeps its size
