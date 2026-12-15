@@ -242,6 +242,9 @@
 //!
 //! - **Accents.** formel decides which scripts are accents from more than the element's attribute
 //!   (see "Accents in the stylesheet").
+//! - **Superscripts on accented letters.** Core uses the full height of the base, including the
+//!   accent, to position a superscript. Like TeX, formel ignores the height of a single-glyph
+//!   top accent on a letter, so the two exponents in `a^2 \hat{a}^2` sit at the same height.
 //! - **Scripts are limits.** A script that is not an accent sits at the font's limit gaps over any
 //!   base, as `\overset` and the labels of braces do in TeX. Core uses these gaps for large
 //!   operators only. The width of an accent depends on its base alone, not on the other script.
