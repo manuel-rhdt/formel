@@ -104,15 +104,12 @@ impl<'t, T: MathLayoutHost> Engine<'t, T> {
             };
             cursor += function_spaces[i] + lspace;
             let is_operator = properties[i].is_some();
-            // Like TeX, keep the preceding correction even before a glyph with its own.
-            // A positive-width spacer supplies its own gap. Empty mspace placeholders
-            // used to control operator form still follow the normal rule.
-            let has_explicit_space = self.element(children[i]) == Some(MathElement::Mspace)
-                && child_box.metrics.advance > 0.0;
+            // Like TeX, keep the preceding correction before an explicit space or
+            // a glyph with its own correction.
             // Function application supplies its own spacing, even when that spacing is zero.
             let is_apply_function =
                 is_operator && self.function_application(children[i]) == Some(children[i]);
-            if !has_explicit_space && !is_apply_function {
+            if !is_apply_function {
                 cursor += previous_italic_correction;
             }
             child_box.origin.x = cursor;
