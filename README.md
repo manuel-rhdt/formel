@@ -18,7 +18,9 @@ modern TeX engines like LuaTeX and XeTeX.
 _formel_ aims to be fast and lean without compromising on typesetting quality.
 
 **Formel is designed to be easy to embed.** Through [`formel::host`][host-api], a host application
-supplies its own DOM and computed styles, and Formel lays out the math for the host to draw.
+supplies its own DOM and computed styles, and Formel lays out the math for the host to draw. An example
+for embedding formel into a HTML/CSS engine is the crate [umbruch](https://github.com/manuel-rhdt/umbruch)
+which generates PDFs from HTML input.
 The optional MathML parser and SVG renderer also make it suitable for standalone use.
 
 [host-api]: https://docs.rs/formel/latest/formel/host/
@@ -73,7 +75,7 @@ only requires a **small WebAssembly bundle of ~600 KB gzipped**.
 Use formel to typeset equations in any website. Just add this script tag:
 
 ```
-<script src="https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@0.4.1/formel-auto.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@manuel-rhdt/formel-wasm@0.5.1/formel-auto.min.js"></script>
 ```
 
 This works by loading formel as WebAssembly, as well as an OpenType math font, and typesetting all equations
